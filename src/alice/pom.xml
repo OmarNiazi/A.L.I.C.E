@@ -47,6 +47,16 @@
 
     <build>
         <plugins>
+            <!-- Force test JVM to UTF-8 — overrides JAVA_TOOL_OPTIONS file.encoding=IBM437 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
+                <configuration>
+                    <argLine>-Dfile.encoding=UTF-8</argLine>
+                </configuration>
+            </plugin>
+
             <!-- JavaFX run plugin: use "mvn javafx:run" or the green play button -->
             <plugin>
                 <groupId>org.openjfx</groupId>

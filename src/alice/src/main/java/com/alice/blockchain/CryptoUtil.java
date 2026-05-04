@@ -1,7 +1,8 @@
 package com.alice.blockchain;
 
+import java.nio.charset.StandardCharsets;
 import java.security.*;
-import java.security.spec.ECGenParameterSpec;
+import java.security.spec.*;
 import java.util.HexFormat;
 
 public class CryptoUtil {
@@ -9,8 +10,10 @@ public class CryptoUtil {
     public static String sha256(String input) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(input.getBytes("UTF-8"));
-            return HexFormat.of().formatHex(hash);
+            byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(64);
+            for (byte b : hash) sb.append(String.format("%02x", b & 0xFF));
+            return sb.toString();
         } catch (Exception e) {
             throw new RuntimeException("SHA-256 failed", e);
         }
@@ -19,7 +22,7 @@ public class CryptoUtil {
     public static KeyPair generateKeyPair() {
         try {
             KeyPairGenerator gen = KeyPairGenerator.getInstance("EC");
-            gen.initialize(new ECGenParameterSpec("secp256k1"), new SecureRandom());
+            gen.initialize(new ECGenParameterSpec("secp256r1"), new SecureRandom());
             return gen.generateKeyPair();
         } catch (Exception e) {
             throw new RuntimeException("Key pair generation failed", e);
@@ -32,5 +35,48 @@ public class CryptoUtil {
 
     public static String privateKeyToHex(PrivateKey privateKey) {
         return HexFormat.of().formatHex(privateKey.getEncoded());
+    }
+
+    public static PrivateKey hexToPrivateKey(String hex) {
+        try {
+            byte[] bytes = HexFormat.of().parseHex(hex);
+            PKCS8EncodedKeySpec spec = new PKCS8EncodedKeySpec(bytes);
+            return KeyFactory.getInstance("EC").generatePrivate(spec);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to decode private key", e);
+        }
+    }
+
+    public static PublicKey hexToPublicKey(String hex) {
+        try {
+            byte[] bytes = HexFormat.of().parseHex(hex);
+            X509EncodedKeySpec spec = new X509EncodedKeySpec(bytes);
+            return KeyFactory.getInstance("EC").generatePublic(spec);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to decode public key", e);
+        }
+    }
+
+    public static String sign(String data, PrivateKey privateKey) {
+        try {
+            Signature signer = Signature.getInstance("SHA256withECDSA");
+            signer.initSign(privateKey);
+            signer.update(data.getBytes("UTF-8"));
+            return HexFormat.of().formatHex(signer.sign());
+        } catch (Exception e) {
+            throw new RuntimeException("Signing failed", e);
+        }
+    }
+
+    public static boolean verify(String data, String signatureHex, String publicKeyHex) {
+        try {
+            PublicKey pubKey = hexToPublicKey(publicKeyHex);
+            Signature verifier = Signature.getInstance("SHA256withECDSA");
+            verifier.initVerify(pubKey);
+            verifier.update(data.getBytes("UTF-8"));
+            return verifier.verify(HexFormat.of().parseHex(signatureHex));
+        } catch (Exception e) {
+            return false;
+        }
     }
 }
