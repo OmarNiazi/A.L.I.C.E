@@ -1,0 +1,15 @@
+# A.L.I.C.E. Database Configuration
+# Copy this file to config.properties and fill in the password.
+# config.properties is gitignored — never commit it.
+#
+# Azure (default):
+db.host=alice-db-server.database.windows.net
+db.port=1433
+db.name=ALICE_Database
+db.user=alice-admin
+db.password=REPLACE_WITH_PASSWORD
+db.encrypt=true
+#
+# Local fallback (swap these values):
+# db.host=localhost\\SQLEXPRESS
+# db.encrypt=false

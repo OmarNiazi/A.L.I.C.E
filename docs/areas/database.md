@@ -1,46 +1,60 @@
 # Database — Setup, Connection & Conventions
 
 ## Instance
-- **Type:** SQL Server Express (free tier)
-- **Instance name:** `LENOVO-LEGION\SQLEXPRESS`
+
+### Azure SQL (Primary — Internet)
+- **Server:** `alice-db-server.database.windows.net`
 - **Database:** `ALICE_Database`
-- **Host machine:** Omar's laptop (LENOVO-LEGION)
+- **Tier:** Free — General Purpose Serverless, Gen5 2 vCores, 100k vCore-seconds/month free
+- **Auto-pause:** 60 min idle (first connection after pause takes ~30s to resume)
+- **Admin login:** `alice-admin` (credentials in `config.properties` — gitignored, share via WhatsApp)
+- **Region:** Southeast Asia
+
+### Local SQL Express (Development fallback)
+- **Instance:** `LENOVO-LEGION\SQLEXPRESS`
+- **Database:** `ALICE_Database`
+- **Service account:** `alice_app` (db_owner on ALICE_Database)
 
 ## Java Connection
-`DBConnection.java` — singleton pattern, reconnects if closed.
+`DBConnection.java` — singleton, reads from `config.properties` on classpath.
 
 ```java
-// Current connection string (to be moved to config.properties before packaging)
-"jdbc:sqlserver://localhost\\SQLEXPRESS:1433;" +
-"databaseName=ALICE_Database;" +
-"user=alice_app;" +
-"password=REPLACE_WITH_LOCAL_PASSWORD;" +
-"encrypt=false;"
+// Built URL format:
+"jdbc:sqlserver://{host}:{port};databaseName={name};user={user};password={password};encrypt={encrypt};trustServerCertificate=true;"
 ```
 
-**Service account:** `alice_app` — dedicated SQL login for the Java app only.
-- Has `db_owner` role on `ALICE_Database`
-- Created once; teammates don't need their own SQL logins
-- Credential will move to `config.properties` before final packaging
+## config.properties
+`src/alice/src/main/resources/config.properties` — **gitignored, never commit**.
+Copy from `config.properties.example` and fill in the password.
 
-## SQL Server Prerequisites (one-time setup per machine)
-These must be configured for the app to connect:
+```properties
+# Azure (default):
+db.host=alice-db-server.database.windows.net
+db.port=1433
+db.name=ALICE_Database
+db.user=alice-admin
+db.password=<get from Omar via WhatsApp>
+db.encrypt=true
 
-1. **SQL Server Browser service** must be Running (disabled by default on Express)
-   - `services.msc` → SQL Server Browser → Startup: Automatic → Start
-2. **TCP/IP must be enabled** on port 1433
-   - SQL Server Configuration Manager → Protocols for SQLEXPRESS → TCP/IP → Enabled
-   - IP Addresses tab → IPAll → TCP Port = 1433, TCP Dynamic Ports = (empty)
-3. **SQL Server (SQLEXPRESS) service** must be Running
-4. **SQL Server Authentication mode** must be enabled
-   - SSMS → right-click server → Properties → Security → SQL Server and Windows Auth mode
+# Local fallback (swap these values):
+# db.host=localhost\\SQLEXPRESS
+# db.encrypt=false
+```
 
-## Internet Access (Remote Connections) — NOT YET DONE
-Required before teammates can connect. Steps when ready:
-1. Windows Firewall → inbound rule for TCP port 1433
-2. Router → port-forward 1433 to host machine's local IP
-3. Optional: DDNS (e.g. no-ip.com) if public IP is dynamic
-4. Teammates set DB host in `config.properties` to Omar's public IP/hostname
+## Azure SQL Scripts
+- `database/alice_database_setup_azure.sql` — schema only, no DROP/CREATE/USE (Azure-compatible)
+- `database/alice_seed_data_azure.sql` — seed data, no USE statement
+
+Run via Azure Portal → Query editor (preview), or SSMS connected to Azure server.
+
+## Local SQL Server Scripts
+- `database/alice_database_setup.sql` — drops and recreates ALICE_Database (local only)
+- `database/alice_seed_data.sql` — seed data with USE statement (local only)
+
+**Must be run as Windows Authentication** — `alice_app` cannot DROP/CREATE databases.
+
+**Known blocker (local only):** DROP DATABASE fails if any connection is active.
+Resolution: restart SQL Server service via `services.msc`, then immediately run the script.
 
 ## Schema — Key Changes from Original Design
 The `Users` table was extended during implementation:
@@ -53,15 +67,8 @@ password_hash   VARCHAR(64)    NOT NULL   -- SHA-256 hex, lowercase
 
 New stored procedure added: `dbo.sp_LoginUser(@username, @password_hash)` — returns user row if credentials match.
 
-## Resetting the Database
-The setup script (`database/alice_database_setup.sql`) drops and recreates the database.
-**Must be run as Windows Authentication** — the `alice_app` service account does not have sysadmin rights and cannot DROP/CREATE databases.
-
-**Known blocker:** The DROP DATABASE step fails if any connection to ALICE_Database is active.
-Resolution: restart SQL Server service via `services.msc`, then immediately run the script before anything reconnects.
-
 ## Seed Users
-Loaded by `database/alice_seed_data.sql`. Passwords are hashed using `HASHBYTES('SHA2_256', ...)`.
+Loaded by seed scripts. Passwords are SHA-256 hashed.
 
 | Username | Password | Role |
 |---|---|---|
@@ -70,5 +77,6 @@ Loaded by `database/alice_seed_data.sql`. Passwords are hashed using `HASHBYTES(
 | `bob` | `Bob123!` | COURIER |
 | `charlie` | `Charlie123!` | RECEIVER |
 
-## SSMS Access
-Use **Windows Authentication** for all admin/schema work in SSMS. The `alice-admin` SQL login exists but is not needed day-to-day — Windows Auth has full sysadmin rights on this machine.
+## Resetting Azure SQL
+Run `alice_database_setup_azure.sql` via Query editor — drops all objects and recreates.
+Then run `alice_seed_data_azure.sql`.

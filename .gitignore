@@ -4,4 +4,5 @@ target/
 *.class
 .idea/
 *.iml
+src/alice/src/main/resources/config.properties
 
