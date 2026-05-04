@@ -6,8 +6,9 @@ This file provides guidance to AI agents and automated tools when working with c
 
 **A.L.I.C.E.** (Asset Ledger and Identity Chain for Enterprises) — a blockchain-based shipment tracking desktop application. Java implementation is in progress; all design artifacts are complete. See [project-design.md](docs/project-design.md) for the full architecture reference.
 
-**Team:** 3-person project
+**Team:** 3-person project (all 3 are Admins in the system)
 **Repository:** https://github.com/OmarNiazi/A.L.I.C.E
+**Deployment model:** Central SQL Server hosted on one machine; all users (admins + regular users) connect to it over the internet. Role-based access enforced in controllers — Admins see all views, regular users (Sender/Courier/Receiver) see only their relevant UCs.
 
 ---
 

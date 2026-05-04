@@ -4,6 +4,38 @@ Architecture and design reference for the Java implementation. Source `.puml` di
 
 ---
 
+## Deployment Model
+
+A.L.I.C.E. is a delivery management company application. One central SQL Server is hosted on a designated machine (currently the lead developer's). All clients — admins and regular users — run the JavaFX desktop app and connect to this central database over the internet.
+
+```
+                    Central Host (Omar's Machine)
+                  ┌─────────────────────────────┐
+                  │  SQL Server — ALICE_Database │  ← single source of truth
+                  └──────────────┬──────────────┘
+                                 │ Internet
+          ┌──────────────────────┼──────────────────────┐
+          ▼                      ▼                      ▼
+   Admin Desktop           User Desktop           User Desktop
+   (JavaFX app)            (JavaFX app)           (JavaFX app)
+   all views + rights      role-scoped views      role-scoped views
+```
+
+**Roles:**
+
+| Role | Who | UC Access |
+|---|---|---|
+| `ADMIN` | 3 developers | All 12 UCs — full system access |
+| `SENDER` | Company staff | UC-03, UC-09, UC-10 |
+| `COURIER` | Delivery personnel | UC-04, UC-06, UC-09, UC-10 |
+| `RECEIVER` | Recipients | UC-05, UC-06, UC-09, UC-10 |
+
+Role is stored in the `users` table and loaded at login (UC-02). Controllers check the active session's role before exposing operations.
+
+**Effect on P2P / NetworkService:** Because all clients share one central database, node-to-node sync (UC-07) and block broadcasting via `NetworkService` are not required for the base implementation. `NetworkService` is retained in the design for architectural completeness but is low priority for the initial build.
+
+---
+
 ## Five-Layer Architecture
 
 | Layer | Java Package | Role |
@@ -499,6 +531,22 @@ Notes: NetSvc calls [Peer Nodes] for ping/height/download. Block.computeHash() c
                                          │ + getListeningPort(): int    │
                                          └──────────────────────────────┘
 ```
+
+---
+
+### Users & Roles (Central DB)
+
+```
+  ┌───────────────────────────────┐
+  │ users                         │  (SQL table, not a domain class)
+  ├───────────────────────────────┤
+  │ - public_key: NVARCHAR (PK)   │
+  │ - friendly_name: NVARCHAR     │
+  │ - role: NVARCHAR              │  -- ADMIN | SENDER | COURIER | RECEIVER
+  └───────────────────────────────┘
+```
+
+Loaded by `SessionController` at login. Stored in `AuthenticationSession` for the duration of the session. All controllers read `session.getRole()` to gate operations.
 
 ---
 
