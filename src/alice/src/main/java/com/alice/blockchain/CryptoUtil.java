@@ -11,9 +11,7 @@ public class CryptoUtil {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder(64);
-            for (byte b : hash) sb.append(String.format("%02x", b & 0xFF));
-            return sb.toString();
+            return HexFormat.of().formatHex(hash);
         } catch (Exception e) {
             throw new RuntimeException("SHA-256 failed", e);
         }
@@ -61,7 +59,7 @@ public class CryptoUtil {
         try {
             Signature signer = Signature.getInstance("SHA256withECDSA");
             signer.initSign(privateKey);
-            signer.update(data.getBytes("UTF-8"));
+            signer.update(data.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(signer.sign());
         } catch (Exception e) {
             throw new RuntimeException("Signing failed", e);
@@ -73,7 +71,7 @@ public class CryptoUtil {
             PublicKey pubKey = hexToPublicKey(publicKeyHex);
             Signature verifier = Signature.getInstance("SHA256withECDSA");
             verifier.initVerify(pubKey);
-            verifier.update(data.getBytes("UTF-8"));
+            verifier.update(data.getBytes(StandardCharsets.UTF_8));
             return verifier.verify(HexFormat.of().parseHex(signatureHex));
         } catch (Exception e) {
             return false;

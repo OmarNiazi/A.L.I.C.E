@@ -26,7 +26,7 @@ public class CryptoUtilTest {
     @Test
     void sha256_knownVector_abc_matchesNistExpected() {
         assertEquals(
-            "ba7816bf8f01cfea414140de5dae2ec73b00361bbef0469332d0ba6ac5be53ce",
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
             CryptoUtil.sha256("abc")
         );
     }
@@ -84,7 +84,7 @@ public class CryptoUtilTest {
 
     @Test
     void publicKeyToHex_output_isNonEmptyHexString() {
-        assertTrue(publicKeyHex.length() > 0);
+        assertFalse(publicKeyHex.isEmpty());
         assertTrue(publicKeyHex.matches("[0-9a-f]+"), "Public key hex must be lowercase hex");
     }
 
