@@ -41,10 +41,64 @@ Role is stored in the `users` table and loaded at login (UC-02). Controllers che
 | Layer | Java Package | Role |
 |---|---|---|
 | Actor | — | User, Courier, Receiver, Admin (external to system) |
-| Controller | `alice.controller` | One class per UC; receives all actor-facing system operations |
-| Service | `alice.service` | 5 stateless Pure Fabrications; hide infrastructure details |
-| Domain | `alice.domain` | Core business objects with state and logic |
-| External | — | NTP Server, Peer Nodes (outside system boundary) |
+| Controller / UI | `com.alice.ui` | JavaFX controllers — one per screen; handle user events and navigate scenes |
+| Service | `com.alice.service` | Business logic and orchestration (AuthService, ShipmentService, …) |
+| Domain / Model | `com.alice.model` + `com.alice.blockchain` | Core business objects (User, ShipmentAsset, Block, …) and crypto utilities |
+| Infrastructure | `com.alice.db` | Database access — DBConnection singleton + DAO classes |
+| External | — | SQL Server (central DB), NTP Server, Peer Nodes (outside system boundary) |
+
+---
+
+## Implementation Status
+
+| UC | Name | Status |
+|---|---|---|
+| UC-01 | Generate Cryptographic Wallet | Partial — key pair generated at registration; no dedicated wallet screen |
+| UC-02 | Authenticate Session | **Done** — login screen + username/password auth (see deviation below) |
+| UC-03 | Initiate Shipment | Not started |
+| UC-04 | Accept Custody | Not started |
+| UC-05 | Confirm Delivery | Not started |
+| UC-06 | Report Damage | Not started |
+| UC-07 | Node Sync / Broadcast | Deprioritised — not needed with central DB model |
+| UC-08 | Register User | **Done** — registration screen with key pair generation |
+| UC-09 | Get Asset Status | Not started |
+| UC-10 | View Audit Trail | Not started |
+| UC-11 | Run Integrity Check | Not started |
+| UC-12 | Admin: Manage Users | Not started |
+
+---
+
+## Design Deviations
+
+These are intentional departures from the original sequence diagrams, recorded here so future sessions don't re-litigate them.
+
+### UC-02: Authentication changed to username/password
+**Original design:** User logs in by providing their private key file; system derives public key and looks up the session.
+**Actual implementation:** User logs in with username + password (hashed with SHA-256, checked against `Users` table). Key pair is still generated at registration and the private key file is saved — but it is used for transaction signing, not for login.
+**Reason:** Private-key-only login is unfamiliar UX and loses the session permanently if the file is lost. Username/password bridges the usability gap.
+
+### Users table schema extended
+**Original design:** `Users(public_key, friendly_name, role, created_at)`
+**Actual schema:** `Users(public_key, username, password_hash, friendly_name, role, created_at)`
+Two columns added to support username/password login. Public key remains the primary key.
+
+### NetworkService / P2P deprioritised
+All clients share one central SQL Server, so node-to-node sync (UC-07) and block broadcasting are not needed. `NetworkService` is retained in the design for architectural completeness but will not be implemented.
+
+---
+
+## Implementation Conventions
+
+| Convention | Value |
+|---|---|
+| Password hashing | SHA-256 via `java.security.MessageDigest`, lowercase 64-char hex |
+| Key pair algorithm | EC secp256k1 via `java.security.KeyPairGenerator` |
+| Public key storage | Hex-encoded DER, truncated to 130 chars (`VARCHAR(130)`) |
+| Private key delivery | Saved to `.txt` file by user at registration — never stored in DB |
+| Scene navigation | `App.loadScene("screen.fxml")` — static method, CSS auto-applied |
+| Session state | `AuthService.getCurrentUser()` — static field, cleared on logout |
+| DB connection | Singleton in `DBConnection.get()` — reconnects if closed |
+| Run method | `mvn javafx:run` only — direct IntelliJ run breaks JavaFX module path |
 
 ---
 

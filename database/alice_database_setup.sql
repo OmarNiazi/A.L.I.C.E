@@ -141,6 +141,8 @@ GO
 
 CREATE TABLE dbo.Users (
     public_key      VARCHAR(130)    NOT NULL PRIMARY KEY,
+    username        NVARCHAR(50)    NOT NULL UNIQUE,
+    password_hash   VARCHAR(64)     NOT NULL,
     friendly_name   NVARCHAR(100)   NOT NULL,
     role            VARCHAR(20)     NOT NULL,
     created_at      DATETIME2(3)    NOT NULL DEFAULT SYSUTCDATETIME(),
@@ -287,13 +289,26 @@ BEGIN
 END;
 GO
 
--- UC-02: load user role at login
+-- UC-02: login by username + password hash
+CREATE PROCEDURE dbo.sp_LoginUser
+    @username      NVARCHAR(50),
+    @password_hash VARCHAR(64)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT public_key, username, friendly_name, role
+    FROM dbo.Users
+    WHERE username = @username AND password_hash = @password_hash;
+END;
+GO
+
+-- UC-02: load user by public key
 CREATE PROCEDURE dbo.sp_GetUser
     @public_key VARCHAR(130)
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT public_key, friendly_name, role
+    SELECT public_key, username, friendly_name, role
     FROM dbo.Users
     WHERE public_key = @public_key;
 END;

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.alice.ui.RegisterController"
+      alignment="CENTER" spacing="0"
+      prefWidth="420" prefHeight="620"
+      styleClass="root">
+
+    <!-- Header -->
+    <VBox alignment="CENTER" spacing="6" styleClass="header">
+        <Label text="A.L.I.C.E" styleClass="app-title"/>
+        <Label text="Asset Ledger and Identity Chain for Enterprises" styleClass="app-subtitle"/>
+    </VBox>
+
+    <!-- Form -->
+    <VBox alignment="CENTER" spacing="12" styleClass="form-box">
+        <Label text="Create Account" styleClass="form-title"/>
+
+        <VBox spacing="4">
+            <Label text="Full Name" styleClass="field-label"/>
+            <TextField fx:id="friendlyNameField" promptText="Your display name" styleClass="input-field"/>
+        </VBox>
+
+        <VBox spacing="4">
+            <Label text="Username" styleClass="field-label"/>
+            <TextField fx:id="usernameField" promptText="Choose a username" styleClass="input-field"/>
+        </VBox>
+
+        <VBox spacing="4">
+            <Label text="Password" styleClass="field-label"/>
+            <PasswordField fx:id="passwordField" promptText="At least 6 characters" styleClass="input-field"/>
+        </VBox>
+
+        <VBox spacing="4">
+            <Label text="Confirm Password" styleClass="field-label"/>
+            <PasswordField fx:id="confirmPasswordField" promptText="Repeat password" styleClass="input-field"/>
+        </VBox>
+
+        <VBox spacing="4">
+            <Label text="Role" styleClass="field-label"/>
+            <ComboBox fx:id="roleComboBox" styleClass="input-field" maxWidth="Infinity"/>
+        </VBox>
+
+        <Label fx:id="errorLabel"   styleClass="error-label"   wrapText="true"/>
+        <Label fx:id="successLabel" styleClass="success-label" wrapText="true"/>
+
+        <Button text="Register" onAction="#onRegister" styleClass="primary-btn" maxWidth="Infinity"/>
+        <Button text="Back to Login" onAction="#onBackToLogin" styleClass="secondary-btn" maxWidth="Infinity"/>
+    </VBox>
+
+</VBox>

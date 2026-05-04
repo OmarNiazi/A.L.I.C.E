@@ -1,0 +1,96 @@
+.root {
+    -fx-background-color: #0f1117;
+    -fx-font-family: "Segoe UI", sans-serif;
+}
+
+.header {
+    -fx-background-color: #1a1d27;
+    -fx-padding: 28 0 28 0;
+    -fx-pref-width: infinity;
+}
+
+.app-title {
+    -fx-text-fill: #4f9eff;
+    -fx-font-size: 32px;
+    -fx-font-weight: bold;
+    -fx-letter-spacing: 4px;
+}
+
+.app-subtitle {
+    -fx-text-fill: #6b7280;
+    -fx-font-size: 11px;
+}
+
+.form-box {
+    -fx-padding: 32 40 32 40;
+    -fx-pref-width: infinity;
+}
+
+.form-title {
+    -fx-text-fill: #e5e7eb;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 0 8 0;
+}
+
+.field-label {
+    -fx-text-fill: #9ca3af;
+    -fx-font-size: 12px;
+}
+
+.input-field {
+    -fx-background-color: #1f2333;
+    -fx-text-fill: #e5e7eb;
+    -fx-prompt-text-fill: #4b5563;
+    -fx-border-color: #2d3148;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 10 12 10 12;
+    -fx-font-size: 13px;
+    -fx-pref-height: 38px;
+}
+
+.input-field:focused {
+    -fx-border-color: #4f9eff;
+}
+
+.primary-btn {
+    -fx-background-color: #4f9eff;
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 6;
+    -fx-padding: 10 0 10 0;
+    -fx-cursor: hand;
+}
+
+.primary-btn:hover {
+    -fx-background-color: #3b82f6;
+}
+
+.secondary-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: #4f9eff;
+    -fx-font-size: 12px;
+    -fx-border-color: #2d3148;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 8 0 8 0;
+    -fx-cursor: hand;
+}
+
+.secondary-btn:hover {
+    -fx-border-color: #4f9eff;
+}
+
+.error-label {
+    -fx-text-fill: #ef4444;
+    -fx-font-size: 12px;
+    -fx-min-height: 16px;
+}
+
+.success-label {
+    -fx-text-fill: #22c55e;
+    -fx-font-size: 12px;
+    -fx-min-height: 16px;
+}

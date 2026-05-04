@@ -25,11 +25,12 @@ GO
 -- Users (registered participants)
 -- ============================================================
 
-INSERT INTO dbo.Users (public_key, friendly_name, role) VALUES
-('04' + REPLICATE('a', 128), 'Alice',   'SENDER'),
-('04' + REPLICATE('b', 128), 'Bob',     'COURIER'),
-('04' + REPLICATE('c', 128), 'Charlie', 'RECEIVER'),
-('04' + REPLICATE('d', 128), 'Omar',    'ADMIN');
+-- Passwords: alice=Alice123!, bob=Bob123!, charlie=Charlie123!, omar=Admin123!
+INSERT INTO dbo.Users (public_key, username, password_hash, friendly_name, role) VALUES
+('04' + REPLICATE('a', 128), 'alice',   LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', 'Alice123!'),   2)), 'Alice',   'SENDER'),
+('04' + REPLICATE('b', 128), 'bob',     LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', 'Bob123!'),     2)), 'Bob',     'COURIER'),
+('04' + REPLICATE('c', 128), 'charlie', LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', 'Charlie123!'), 2)), 'Charlie', 'RECEIVER'),
+('04' + REPLICATE('d', 128), 'omar',    LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', 'Admin123!'),   2)), 'Omar',    'ADMIN');
 GO
 
 -- ============================================================

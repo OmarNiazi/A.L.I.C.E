@@ -13,9 +13,38 @@ This file provides guidance to AI agents and automated tools when working with c
 ---
 
 ## Tech Stack
-- **Language:** Java
+- **Language:** Java 21
+- **UI:** JavaFX 21 (FXML + CSS)
+- **Build:** Maven (`src/alice/pom.xml`)
+- **Database:** SQL Server Express — instance `LENOVO-LEGION\SQLEXPRESS`, DB `ALICE_Database`
+- **DB Driver:** mssql-jdbc 12.6
 - **Architecture:** 5-layer Model
 - **Design Patterns:** GRASP, GoF
+
+## How to Run
+**Always via Maven — never IntelliJ's green play button.**
+```
+cd src/alice
+mvn javafx:run
+```
+Or use the IntelliJ Maven panel → Plugins → javafx → javafx:run.
+Direct run gives: `Error: JavaFX runtime components are missing`
+
+## Package Structure
+```
+com.alice.db/         ← DBConnection (singleton), DAOs
+com.alice.blockchain/ ← CryptoUtil (SHA-256, EC key pairs)
+com.alice.model/      ← Plain Java objects (User, ...)
+com.alice.service/    ← Business logic (AuthService, ...)
+com.alice.ui/         ← JavaFX controllers + App.java
+resources/fxml/       ← One .fxml per screen
+resources/css/        ← styles.css (single shared dark theme)
+```
+
+## DB Connection
+Service account: `alice_app` / `REPLACE_WITH_LOCAL_PASSWORD` — hardcoded in `DBConnection.java`.
+To be moved to `config.properties` before packaging as installer.
+See `docs/areas/database.md` for full setup details and known blockers.
 
 ---
 

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.text.*?>
+
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.alice.ui.LoginController"
+      alignment="CENTER" spacing="0"
+      prefWidth="420" prefHeight="520"
+      styleClass="root">
+
+    <!-- Header -->
+    <VBox alignment="CENTER" spacing="6" styleClass="header">
+        <Label text="A.L.I.C.E" styleClass="app-title"/>
+        <Label text="Asset Ledger and Identity Chain for Enterprises" styleClass="app-subtitle"/>
+    </VBox>
+
+    <!-- Form -->
+    <VBox alignment="CENTER" spacing="14" styleClass="form-box">
+        <Label text="Sign In" styleClass="form-title"/>
+
+        <VBox spacing="4">
+            <Label text="Username" styleClass="field-label"/>
+            <TextField fx:id="usernameField" promptText="Enter username" styleClass="input-field"/>
+        </VBox>
+
+        <VBox spacing="4">
+            <Label text="Password" styleClass="field-label"/>
+            <PasswordField fx:id="passwordField" promptText="Enter password" styleClass="input-field"/>
+        </VBox>
+
+        <Label fx:id="errorLabel" styleClass="error-label" wrapText="true"/>
+
+        <Button text="Login" onAction="#onLogin" styleClass="primary-btn" maxWidth="Infinity"/>
+        <Button text="Create Account" onAction="#onRegister" styleClass="secondary-btn" maxWidth="Infinity"/>
+    </VBox>
+
+</VBox>
