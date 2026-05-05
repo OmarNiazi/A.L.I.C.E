@@ -16,7 +16,20 @@
 - **Service account:** `alice_app` (db_owner on ALICE_Database)
 
 ## Java Connection
-`DBConnection.java` — singleton, reads from `config.properties` on classpath.
+
+### Via REST API (primary — new path)
+
+Desktop clients should connect through the `alice-api` REST API rather than directly to Azure SQL. This eliminates per-client firewall rules.
+
+```
+Desktop App  →  HTTP  →  alice-api (Azure App Service)  →  JDBC  →  Azure SQL
+```
+
+See [docs/areas/api.md](api.md) for endpoint reference.
+
+### Direct JDBC (legacy — desktop module only)
+
+`DBConnection.java` — singleton, reads from `config.properties` on classpath. Still used by the desktop module while the ApiClient migration is pending.
 
 ```java
 // Built URL format:

@@ -1,0 +1,119 @@
+package com.alice.api;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+
+/**
+ * Thin HTTP client for the alice-api REST API.
+ *
+ * Change BASE_URL to "http://localhost:8080" to hit a locally running instance.
+ * All methods are stateless — session state (currentUser) is managed by AuthService.
+ */
+public class ApiClient {
+
+    /** Base URL of the deployed alice-api. Swap for http://localhost:8080 in local dev. */
+    private static final String BASE_URL =
+        "https://alice-api-ecd6fmexb3csacf5.southeastasia-01.azurewebsites.net";
+
+    // HttpClient and Gson are both thread-safe — safe as static singletons.
+    private static final HttpClient HTTP = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(30))
+        .build();
+
+    private static final Gson GSON = new Gson();
+
+    // ── Login ──────────────────────────────────────────────────────────────────
+
+    /**
+     * Authenticates a user.
+     *
+     * @return {@link LoginResult} on success, {@code null} on 401 (bad credentials)
+     * @throws IOException on network failure or unexpected HTTP status
+     */
+    public LoginResult login(String username, String password) throws IOException {
+        record Payload(String username, String password) {}
+        HttpResponse<String> res = post("/api/auth/login", GSON.toJson(new Payload(username, password)));
+
+        return switch (res.statusCode()) {
+            case 200 -> {
+                JsonObject j = GSON.fromJson(res.body(), JsonObject.class);
+                yield new LoginResult(
+                    j.get("publicKey").getAsString(),
+                    j.get("username").getAsString(),
+                    j.get("friendlyName").getAsString(),
+                    j.get("role").getAsString()
+                );
+            }
+            case 401 -> null;
+            default  -> throw new IOException(
+                "Login failed (" + res.statusCode() + "): " + res.body());
+        };
+    }
+
+    // ── Register ───────────────────────────────────────────────────────────────
+
+    /**
+     * Registers a new user. Key-pair generation and password hashing happen server-side.
+     *
+     * @return {@link RegisterResult} on success (includes the one-time private key)
+     * @throws IllegalArgumentException on 400 (username already taken)
+     * @throws IOException on network failure or unexpected HTTP status
+     */
+    public RegisterResult register(String username, String password,
+                                   String friendlyName, String role) throws IOException {
+        record Payload(String username, String password, String friendlyName, String role) {}
+        HttpResponse<String> res = post("/api/auth/register",
+            GSON.toJson(new Payload(username, password, friendlyName, role)));
+
+        return switch (res.statusCode()) {
+            case 200 -> {
+                JsonObject j = GSON.fromJson(res.body(), JsonObject.class);
+                JsonObject u = j.getAsJsonObject("user");
+                yield new RegisterResult(
+                    u.get("publicKey").getAsString(),
+                    u.get("username").getAsString(),
+                    u.get("friendlyName").getAsString(),
+                    u.get("role").getAsString(),
+                    j.get("privateKey").getAsString()
+                );
+            }
+            case 400 -> throw new IllegalArgumentException(res.body().strip());
+            default  -> throw new IOException(
+                "Registration failed (" + res.statusCode() + "): " + res.body());
+        };
+    }
+
+    // ── HTTP helper ────────────────────────────────────────────────────────────
+
+    private HttpResponse<String> post(String path, String jsonBody) throws IOException {
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(BASE_URL + path))
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+            // 60s allows for Azure SQL auto-pause resume (~30-60s on first connection)
+            .timeout(Duration.ofSeconds(60))
+            .build();
+        try {
+            return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("HTTP request interrupted", e);
+        }
+    }
+
+    // ── Result types ───────────────────────────────────────────────────────────
+
+    public record LoginResult(String publicKey, String username,
+                              String friendlyName, String role) {}
+
+    public record RegisterResult(String publicKey, String username,
+                                 String friendlyName, String role,
+                                 String privateKey) {}
+}

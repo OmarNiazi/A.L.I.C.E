@@ -111,3 +111,44 @@ Integration tests in [`AuthServiceTest`](../../src/alice/src/test/java/com/alice
 - Logout: clears currentUser, clears privateKey
 
 Run with `.\mvnw test "-Dtest=AuthServiceTest" "-Dgroups=integration"`.
+
+---
+
+## REST API Auth (alice-api)
+
+The `alice-api` module exposes the same login/register logic over HTTP for desktop clients that cannot whitelist Azure SQL. The API auth layer is **stateless** — no `currentUser` field exists on the server side.
+
+### API Login Flow
+```
+Desktop ApiClient.login(username, password)
+  → POST /api/auth/login  { "username": "...", "password": "..." }
+      → AuthService.login()
+          → CryptoUtil.sha256(password)
+          → UserDAO.login() → sp_LoginUser
+      → 200 UserResponse | 401 | 500
+  → Desktop stores User locally (replaces AuthService.currentUser)
+```
+
+### API Register Flow
+```
+Desktop ApiClient.register(username, password, name, role)
+  → POST /api/auth/register  { "username": "...", "password": "...", "friendlyName": "...", "role": "..." }
+      → AuthService.register()
+          → UserDAO.usernameExists()
+          → CryptoUtil.generateKeyPair()       // secp256r1
+          → CryptoUtil.sha256(password)
+          → UserDAO.register() → INSERT INTO Users
+      → 200 RegisterResponse (includes privateKey) | 400 | 500
+  → Desktop saves privateKey, stores User locally
+```
+
+### Key differences from desktop AuthService
+
+| Aspect | Desktop AuthService | API AuthService |
+|---|---|---|
+| Session state | `static currentUser` field | None — stateless |
+| Called by | JavaFX controllers / ConsoleApp | HTTP clients (future ApiClient.java) |
+| Transport | Direct method call | HTTP/JSON |
+| `ADMIN` registration | Blocked in UI | Blocked in API (role rejected) |
+
+Full endpoint reference: [docs/areas/api.md](api.md).

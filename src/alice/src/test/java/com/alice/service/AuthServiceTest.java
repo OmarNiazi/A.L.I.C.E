@@ -16,6 +16,8 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
 
     private final AuthService authService = new AuthService();
 
+    // Direct DB access for test cleanup — DBConnection still works for this.
+    // AuthService itself no longer uses DBConnection; it goes through the API.
     @BeforeEach
     void cleanUsers() throws SQLException {
         AuthService.logout();
@@ -35,7 +37,7 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
     // ── Login ─────────────────────────────────────────────────────────────────
 
     @Test
-    void login_validCredentials_returnsUserWithCorrectFields() throws SQLException {
+    void login_validCredentials_returnsUserWithCorrectFields() throws Exception {
         authService.register("auth_user1", "password1", "Auth User One", "SENDER");
         AuthService.logout();
 
@@ -50,7 +52,7 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
-    void login_wrongPassword_returnsNull() throws SQLException {
+    void login_wrongPassword_returnsNull() throws Exception {
         authService.register("auth_user2", "password1", "Auth User Two", "COURIER");
         AuthService.logout();
 
@@ -60,14 +62,14 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
-    void login_nonexistentUsername_returnsNull() throws SQLException {
+    void login_nonexistentUsername_returnsNull() throws Exception {
         User user = authService.login("no_such_user", "anypassword");
 
         assertNull(user);
     }
 
     @Test
-    void login_successfulLogin_setsCurrentUser() throws SQLException {
+    void login_successfulLogin_setsCurrentUser() throws Exception {
         authService.register("auth_user3", "password1", "Auth User Three", "RECEIVER");
         AuthService.logout();
         assertNull(AuthService.getCurrentUser());
@@ -79,7 +81,7 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
-    void login_failedLogin_doesNotSetCurrentUser() throws SQLException {
+    void login_failedLogin_doesNotSetCurrentUser() throws Exception {
         authService.register("auth_user4", "password1", "Auth User Four", "SENDER");
         AuthService.logout();
 
@@ -91,7 +93,7 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
     // ── Register ──────────────────────────────────────────────────────────────
 
     @Test
-    void register_validInput_userCanLoginAfterRegistration() throws SQLException {
+    void register_validInput_userCanLoginAfterRegistration() throws Exception {
         authService.register("auth_user5", "securePass1", "Auth User Five", "COURIER");
         AuthService.logout();
 
@@ -103,7 +105,7 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
-    void register_duplicateUsername_throwsIllegalArgumentException() throws SQLException {
+    void register_duplicateUsername_throwsIllegalArgumentException() throws Exception {
         authService.register("auth_user6", "pass123", "Auth User Six", "SENDER");
 
         assertThrows(IllegalArgumentException.class, () ->
@@ -112,7 +114,7 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
-    void register_successfulRegistration_setsCurrentUser() throws SQLException {
+    void register_successfulRegistration_setsCurrentUser() throws Exception {
         authService.register("auth_user7", "pass123", "Auth User Seven", "RECEIVER");
 
         assertNotNull(AuthService.getCurrentUser());
@@ -122,7 +124,7 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
-    void register_successfulRegistration_setsPrivateKey() throws SQLException {
+    void register_successfulRegistration_setsPrivateKey() throws Exception {
         authService.register("auth_user8", "pass123", "Auth User Eight", "SENDER");
 
         assertNotNull(AuthService.getCurrentPrivateKey());
@@ -132,7 +134,7 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
     // ── Logout / Session teardown ─────────────────────────────────────────────
 
     @Test
-    void logout_afterLogin_clearsCurrentUser() throws SQLException {
+    void logout_afterLogin_clearsCurrentUser() throws Exception {
         authService.register("auth_user9", "pass123", "Auth User Nine", "SENDER");
         assertNotNull(AuthService.getCurrentUser());
 
@@ -142,7 +144,7 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
-    void logout_afterRegister_clearsPrivateKey() throws SQLException {
+    void logout_afterRegister_clearsPrivateKey() throws Exception {
         authService.register("auth_user10", "pass123", "Auth User Ten", "COURIER");
         assertNotNull(AuthService.getCurrentPrivateKey());
 

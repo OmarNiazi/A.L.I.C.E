@@ -10,7 +10,7 @@ If you are a human teammate, see [README.md](README.md) instead.
 
 - **Repository:** https://github.com/OmarNiazi/A.L.I.C.E
 - **Team:** 3 people, all `ADMIN` users in the system. See [memory/team.md](memory/team.md).
-- **Deployment:** One central Azure SQL Database; all desktop clients connect to it over the internet. Role-based access (`ADMIN` / `SENDER` / `COURIER` / `RECEIVER`) enforced in controllers.
+- **Deployment:** One central Azure SQL Database. Desktop clients connect via the `alice-api` REST API (Azure App Service), which forwards requests to Azure SQL over JDBC. Direct JDBC from the desktop is legacy — being migrated. Role-based access (`ADMIN` / `SENDER` / `COURIER` / `RECEIVER`) enforced in controllers.
 
 ## Tech Stack
 
@@ -22,6 +22,7 @@ If you are a human teammate, see [README.md](README.md) instead.
 - **Test Framework:** JUnit Jupiter 5
 - **Architecture:** 5-layer (UI → Service → Domain/Model → Infrastructure)
 - **Patterns:** GRASP + GoF
+- **REST API:** Spring Boot 3.3.0 (`alice-api/` module) — deployed on Azure App Service B1 Basic. Acts as the network-accessible DB proxy so desktop clients never need Azure SQL firewall rules.
 
 ## How to Run
 
@@ -41,6 +42,7 @@ Direct IntelliJ run on the JavaFX app gives `Error: JavaFX runtime components ar
 ## Package Structure
 
 ```
+com.alice.api         ← ApiClient (HTTP wrapper for alice-api REST API)
 com.alice.blockchain  ← Wallet, Block, Blockchain, CryptoUtil, Transaction (+4 subtypes)
 com.alice.db          ← DBConnection (singleton), DAOs (UserDAO, BlockDAO, ShipmentAssetDAO, TransactionDAO)
 com.alice.model       ← User, ShipmentAsset (plain POJOs)
@@ -48,14 +50,18 @@ com.alice.service     ← AuthService (more services coming as UCs are implement
 com.alice.ui          ← JavaFX controllers + App.java (UI entry) + ConsoleApp.java (console entry)
 resources/fxml/       ← one .fxml per screen
 resources/css/        ← styles.css (single shared dark theme)
-resources/config.properties  ← GITIGNORED — copy from /config.properties.example
+resources/config.properties  ← GITIGNORED — still needed for integration tests (DBConnection)
 ```
 
 ## DB Connection
 
-`DBConnection.java` is a singleton that reads `/config.properties` from the classpath at static-init time and builds the JDBC URL. **No credentials are hardcoded in code.**
+**Desktop auth now goes through the REST API** — `AuthService` calls `ApiClient` (HTTP) instead of `UserDAO` directly. `DBConnection.java` is kept for:
+- Integration test cleanup (direct `DELETE` in `@BeforeEach`)
+- Future UC DAOs (ShipmentAssetDAO, BlockDAO, etc.) until those are also moved to the API
 
-Tests run against the same DB as the live app. Integration tests are tagged `@Tag("integration")` and clean up via `DatabaseIntegrationTest.setupDatabase()`. See [docs/runbooks/azure-sql.md](docs/runbooks/azure-sql.md).
+`DBConnection.java` reads `/config.properties` from the classpath at static-init time. **No credentials are hardcoded.**
+
+Integration tests are tagged `@Tag("integration")` and clean up via `DatabaseIntegrationTest.setupDatabase()`. See [docs/runbooks/azure-sql.md](docs/runbooks/azure-sql.md).
 
 ## Key Files for Context
 
@@ -77,7 +83,8 @@ A.L.I.C.E/
 ├── CLAUDE.md                  ← thin pointer to AGENTS.md + Claude-specific style
 ├── README.md                  ← human-facing entry point
 ├── config.properties.example  ← DB credential template
-├── src/alice/                 ← Maven project
+├── src/alice/                 ← Desktop app Maven project (JavaFX + console runner)
+├── alice-api/                 ← REST API Maven project (Spring Boot, deployed to Azure App Service)
 ├── database/                  ← Azure + local SQL setup/seed scripts
 ├── docs/                      ← architecture, decisions, runbooks
 ├── memory/                    ← project state, session log, team

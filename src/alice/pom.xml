@@ -36,6 +36,13 @@
             <version>12.6.0.jre11</version>
         </dependency>
 
+        <!-- Gson — JSON parsing for ApiClient (no transitive deps, ~290 KB) -->
+        <dependency>
+            <groupId>com.google.code.gson</groupId>
+            <artifactId>gson</artifactId>
+            <version>2.10.1</version>
+        </dependency>
+
         <!-- JUnit (testing) -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
