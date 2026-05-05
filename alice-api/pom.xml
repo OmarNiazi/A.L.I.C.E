@@ -28,6 +28,12 @@
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
+        <!-- JDBC support + HikariCP + DataSource auto-configuration -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+
         <!-- SQL Server JDBC Driver (same version as desktop app) -->
         <dependency>
             <groupId>com.microsoft.sqlserver</groupId>
