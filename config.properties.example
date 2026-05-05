@@ -1,0 +1,29 @@
+# A.L.I.C.E. Database Configuration — TEMPLATE
+#
+# This file is committed to git as a template. The real file lives at
+#   src/alice/src/main/resources/config.properties
+# and is gitignored. Copy this file there and fill in db.password.
+#
+# How to install:
+#   1. Copy this file to src/alice/src/main/resources/config.properties
+#   2. Replace REPLACE_WITH_PASSWORD with the real password (ask Omar via WhatsApp)
+#   3. Save. The app reads config.properties from the classpath at startup.
+#
+# To switch between Azure (default) and the local SQL Express fallback,
+# uncomment the appropriate block.
+
+# ── Azure SQL (default — used by all teammates) ─────────────────────────────
+db.host=alice-db-server.database.windows.net
+db.port=1433
+db.name=ALICE_Database
+db.user=alice-admin
+db.password=REPLACE_WITH_PASSWORD
+db.encrypt=true
+
+# ── Local SQL Express (fallback for offline dev) ────────────────────────────
+# db.host=localhost\\SQLEXPRESS
+# db.port=1433
+# db.name=ALICE_Database
+# db.user=alice_app
+# db.password=REPLACE_WITH_LOCAL_PASSWORD
+# db.encrypt=false

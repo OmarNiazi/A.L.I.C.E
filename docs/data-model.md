@@ -1,0 +1,206 @@
+# Data Model
+
+Readable reference for the database schema. The authoritative source is [`database/alice_database_setup_azure.sql`](../database/alice_database_setup_azure.sql) — if this doc and the SQL ever disagree, the SQL wins. File a fix on the doc.
+
+The schema is grouped into **3 layers**:
+
+| Layer | Purpose | Tables |
+|---|---|---|
+| 1 — Chain mirror | Append-only projection of the blockchain | `Block`, `LedgerTransaction`, `ShipmentAsset`, `CustodyRecord`, `DeliveryReceipt`, `DamageAssessment` |
+| 2 — Users & identity | Account info, address book | `Users`, `IdentityAlias` |
+| 3 — Operational | Sessions, audit logs | `AuthenticationSession`, `IntegrityCheckLog` |
+
+---
+
+## Layer 1 — Chain Mirror
+
+> **Append-only.** Source of truth is the blockchain object in memory; this layer is a query-optimised projection. Rule: never `UPDATE` or `DELETE` here, except `ShipmentAsset.current_*` columns which track latest state.
+
+### `Block`
+The chain. One row per mined block.
+
+| Column | Type | Notes |
+|---|---|---|
+| `block_height` | `INT PK` | 0 is genesis |
+| `block_hash` | `CHAR(64) UNIQUE` | SHA-256 hex; matches `Block.computeHash()` |
+| `previous_hash` | `CHAR(64)` | Links to previous block's `block_hash`. `'0'.repeat(64)` for genesis. |
+| `merkle_root` | `CHAR(64)` | Optional; computed across all txs in block |
+| `block_timestamp` | `DATETIME2(3)` | Wall-clock at mining |
+| `nonce` | `BIGINT` | Reserved for proof-of-work; currently null |
+| `miner_public_key` | `VARCHAR(130)` | Miner identity; currently null |
+| `transaction_count` | `INT` | Denormalised count |
+| `synced_at` | `DATETIME2(3)` | When this row was inserted |
+
+Index: `ix_block_previoushash` on `previous_hash`.
+
+### `ShipmentAsset`
+The thing being shipped. Identified by UUID.
+
+| Column | Type | Notes |
+|---|---|---|
+| `asset_id` | `UNIQUEIDENTIFIER PK` | UUID |
+| `sender_public_key` | `VARCHAR(130)` | Original sender |
+| `intended_receiver_public_key` | `VARCHAR(130)` | Intended recipient |
+| `metadata_json` | `NVARCHAR(MAX)` | Free-form: weight, dimensions, fragility, etc. |
+| `current_holder_public_key` | `VARCHAR(130)` | Mutable; updated on custody transfer |
+| `current_status` | `VARCHAR(20)` | Mutable; one of `CREATED`, `IN_TRANSIT`, `DELIVERED`, `DAMAGED`, `DELIVERED_DAMAGED` |
+| `is_damaged` | `BIT` | Mutable; set by damage report |
+| `genesis_timestamp` | `DATETIME2(3)` | When the asset was created |
+| `last_updated` | `DATETIME2(3)` | Touched on every state change |
+
+Indexes: holder, status, sender, receiver.
+
+### `LedgerTransaction`
+One row per signed transaction in any block.
+
+| Column | Type | Notes |
+|---|---|---|
+| `tx_id` | `BIGINT IDENTITY PK` | Synthetic |
+| `tx_hash` | `CHAR(64) UNIQUE` | SHA-256(payload + signature) |
+| `block_height` | `INT FK→Block` | Which block contains this tx |
+| `sequence_in_block` | `INT` | Position within the block |
+| `asset_id` | `UNIQUEIDENTIFIER FK→ShipmentAsset` | Which asset this tx affects |
+| `tx_type` | `VARCHAR(20)` | One of `GENESIS`, `CUSTODY_TRANSFER`, `DELIVERY`, `DAMAGE_FLAG` |
+| `sender_public_key` | `VARCHAR(130)` | Tx author (for custody this is the *from*) |
+| `receiver_public_key` | `VARCHAR(130)` | Optional |
+| `signature` | `VARCHAR(512)` | EC-DSA hex signature of `formatPayload()` |
+| `tx_timestamp` | `DATETIME2(3)` | Transaction time |
+| `payload_json` | `NVARCHAR(MAX)` | Optional human-readable payload |
+
+Constraints: `chk_tx_type` enforces the four types; `uq_tx_blockseq` prevents duplicate (block, sequence) pairs.
+
+Subtype tables (each `1:1` with a `LedgerTransaction` row by `tx_id`):
+
+- **`CustodyRecord`** — `from_public_key`, `to_public_key`, `transfer_timestamp`, `signature`
+- **`DeliveryReceipt`** — `receiver_public_key`, `delivery_status` (`DELIVERED` | `DELIVERED_DAMAGED`), `final_signature`, `delivered_at`. Unique on `asset_id`: an asset has at most one delivery.
+- **`DamageAssessment`** — `reported_by_public_key`, `damage_description`, `reported_at`
+
+---
+
+## Layer 2 — Users & Identity
+
+### `Users`
+Registered participants. Public key is the primary key.
+
+| Column | Type | Notes |
+|---|---|---|
+| `public_key` | `VARCHAR(130) PK` | EC public key, hex-encoded DER, truncated to 130 chars |
+| `username` | `NVARCHAR(50) UNIQUE` | Login handle |
+| `password_hash` | `VARCHAR(64)` | SHA-256 hex (lowercase). See ADR-003. |
+| `friendly_name` | `NVARCHAR(100)` | Display name |
+| `role` | `VARCHAR(20)` | One of `ADMIN`, `SENDER`, `COURIER`, `RECEIVER` (`chk_role`) |
+| `created_at` | `DATETIME2(3)` | Registration time |
+
+Index: `ix_users_role`.
+
+> Schema deviation from the original design: `username` and `password_hash` were added during implementation. See [ADR-002](decisions/ADR-002-hybrid-auth-password-plus-keypair.md).
+
+### `IdentityAlias`
+Per-user address book entries — friendly names for other people's public keys.
+
+| Column | Type | Notes |
+|---|---|---|
+| `alias_id` | `INT IDENTITY PK` | Synthetic |
+| `owner_pk` | `VARCHAR(130) FK→Users` | Who owns this alias entry |
+| `friendly_name` | `NVARCHAR(100)` | "Mom", "Office", etc. |
+| `mapped_public_key` | `VARCHAR(130)` | The public key being aliased |
+| `notes` | `NVARCHAR(500)` | Optional |
+| `created_at` | `DATETIME2(3)` | When the alias was added |
+
+Unique constraint: `(owner_pk, mapped_public_key)` — one alias per (owner, target) pair.
+
+Used by UC-11.
+
+---
+
+## Layer 3 — Operational
+
+### `AuthenticationSession`
+Login session log.
+
+| Column | Type | Notes |
+|---|---|---|
+| `session_id` | `UNIQUEIDENTIFIER PK` | Auto-generated |
+| `public_key` | `VARCHAR(130) FK→Users` | Who is logged in |
+| `role` | `VARCHAR(20)` | Snapshotted at login |
+| `login_time` | `DATETIME2(3)` | Auto |
+| `logout_time` | `DATETIME2(3)` NULL | Set on logout |
+| `is_active` | `BIT` | `1` until logout |
+| `ip_address` | `VARCHAR(45)` | Optional |
+
+Currently the Java code does NOT write to this table — `AuthService` keeps session state in static fields only. This table exists for a future audit-trail feature.
+
+### `IntegrityCheckLog`
+UC-11 results.
+
+| Column | Type | Notes |
+|---|---|---|
+| `check_id` | `BIGINT IDENTITY PK` | |
+| `performed_at` | `DATETIME2(3)` | Auto |
+| `performed_by_public_key` | `VARCHAR(130)` | Optional |
+| `blocks_checked` | `INT` | |
+| `result` | `VARCHAR(20)` | `INTACT` / `TAMPERED` / `INCOMPLETE` (`chk_integrity_result`) |
+| `mismatched_block_height` | `INT` | If `TAMPERED` |
+| `notes` | `NVARCHAR(500)` | |
+
+---
+
+## Views
+
+### `vw_AssetCurrentStatus`
+`ShipmentAsset` joined with `Users` on holder/sender/receiver public keys. Adds `holder_name`, `sender_name`, `receiver_name`. Use for UC-09 (asset status display).
+
+### `vw_AssetAuditTrail`
+`LedgerTransaction` joined with `Block` and `Users` on sender/receiver. Use for UC-10 (audit trail).
+
+---
+
+## Stored procedures
+
+| Proc | Used by | What it returns |
+|---|---|---|
+| `sp_LoginUser(@username, @password_hash)` | `UserDAO.login()` | One `Users` row if credentials match, else empty |
+| `sp_GetUser(@public_key)` | UC-12, future | One `Users` row |
+| `sp_GetAllUsers` | UC-12, future | All users |
+| `sp_GetAssetStatus(@asset_id)` | UC-09, future | One `vw_AssetCurrentStatus` row |
+| `sp_GetAssetTrail(@asset_id)` | UC-10, future | All txs for the asset, ordered |
+| `sp_GetMyAssets(@public_key)` | Dashboard, future | All assets currently held by the given pk |
+
+---
+
+## FK dependency graph (for cleanup ordering)
+
+When wiping the DB by hand or in test cleanup, delete in this order:
+
+```
+IntegrityCheckLog          (no FKs from elsewhere)
+AuthenticationSession      → Users
+DamageAssessment           → LedgerTransaction, ShipmentAsset
+DeliveryReceipt            → LedgerTransaction, ShipmentAsset
+CustodyRecord              → LedgerTransaction, ShipmentAsset
+LedgerTransaction          → Block, ShipmentAsset
+Block
+ShipmentAsset
+IdentityAlias              → Users
+Users
+```
+
+This is the order used in [`alice_seed_data_azure.sql`](../database/alice_seed_data_azure.sql) and in [`DatabaseIntegrationTest.setupDatabase()`](../src/alice/src/test/java/com/alice/db/DatabaseIntegrationTest.java).
+
+---
+
+## Mapping: Java domain ↔ DB tables
+
+| Java class | DB table | DAO |
+|---|---|---|
+| `User` | `Users` | `UserDAO` |
+| `ShipmentAsset` | `ShipmentAsset` | `ShipmentAssetDAO` |
+| `Block` | `Block` | `BlockDAO` |
+| `Transaction` (abstract) | `LedgerTransaction` + subtype table | `TransactionDAO` |
+| `InitiateTransaction` | `LedgerTransaction` (`GENESIS`) | `TransactionDAO` |
+| `CustodyTransferTransaction` | `LedgerTransaction` + `CustodyRecord` | `TransactionDAO` |
+| `DeliveryTransaction` | `LedgerTransaction` + `DeliveryReceipt` | `TransactionDAO` |
+| `DamageReportTransaction` | `LedgerTransaction` + `DamageAssessment` | `TransactionDAO` |
+| `IdentityAlias` | `IdentityAlias` | not yet implemented |
+| `AuthenticationSession` (domain) | `AuthenticationSession` | not yet implemented |
+| `Blockchain` (in-memory list) | reconstructed from `Block` + `LedgerTransaction` | `BlockDAO.getByBlockHeight()` etc. |

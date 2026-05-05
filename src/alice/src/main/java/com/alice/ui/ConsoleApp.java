@@ -1,0 +1,220 @@
+package com.alice.ui;
+
+import com.alice.model.User;
+import com.alice.service.AuthService;
+
+import java.util.Scanner;
+
+public class ConsoleApp {
+
+    private static final Scanner sc = new Scanner(System.in);
+    private static final AuthService authService = new AuthService();
+
+    public static void main(String[] args) {
+        System.out.println("=============================");
+        System.out.println("        A . L . I . C . E   ");
+        System.out.println("=============================");
+
+        while (true) {
+            mainMenu();
+        }
+    }
+
+    // ── Main menu ─────────────────────────────────────────────────────────────
+
+    private static void mainMenu() {
+        System.out.println("\n1. Login");
+        System.out.println("2. Register");
+        System.out.println("0. Exit");
+        System.out.print("> ");
+
+        switch (sc.nextLine().trim()) {
+            case "1" -> doLogin();
+            case "2" -> doRegister();
+            case "0" -> { System.out.println("Goodbye."); System.exit(0); }
+            default  -> System.out.println("Invalid option.");
+        }
+    }
+
+    // ── Login ─────────────────────────────────────────────────────────────────
+
+    private static void doLogin() {
+        System.out.println("\n--- Login ---");
+        System.out.print("Username: ");
+        String username = sc.nextLine().trim();
+        System.out.print("Password: ");
+        String password = sc.nextLine();
+
+        try {
+            User user = authService.login(username, password);
+            if (user == null) {
+                System.out.println("Invalid username or password.");
+                return;
+            }
+            System.out.println("\nWelcome, " + user.getFriendlyName() + " [" + user.getRole() + "]");
+            roleMenu(user);
+        } catch (Exception e) {
+            System.out.println("Connection error: " + e.getMessage());
+        }
+    }
+
+    // ── Register ──────────────────────────────────────────────────────────────
+
+    private static void doRegister() {
+        System.out.println("\n--- Register ---");
+
+        System.out.print("Username: ");
+        String username = sc.nextLine().trim();
+
+        System.out.print("Password: ");
+        String password = sc.nextLine();
+        System.out.print("Confirm password: ");
+        String confirm = sc.nextLine();
+
+        if (!password.equals(confirm)) {
+            System.out.println("Passwords do not match.");
+            return;
+        }
+        if (password.length() < 6) {
+            System.out.println("Password must be at least 6 characters.");
+            return;
+        }
+
+        System.out.print("Full name: ");
+        String name = sc.nextLine().trim();
+
+        System.out.println("Role:");
+        System.out.println("  1. SENDER");
+        System.out.println("  2. COURIER");
+        System.out.println("  3. RECEIVER");
+        System.out.print("> ");
+        String role = switch (sc.nextLine().trim()) {
+            case "1" -> "SENDER";
+            case "2" -> "COURIER";
+            case "3" -> "RECEIVER";
+            default  -> null;
+        };
+        if (role == null) {
+            System.out.println("Invalid role selection.");
+            return;
+        }
+
+        try {
+            System.out.println("\nRegistering...");
+            User user = authService.register(username, password, name, role);
+
+            System.out.println("\n==============================");
+            System.out.println("       YOUR PRIVATE KEY       ");
+            System.out.println("==============================");
+            System.out.println(AuthService.getCurrentPrivateKey());
+            System.out.println("==============================");
+            System.out.println("WARNING: Copy this now. It will not be shown again.");
+            System.out.print("\nPress ENTER to continue...");
+            sc.nextLine();
+
+            System.out.println("\nAuto-login as " + user.getFriendlyName() + " [" + user.getRole() + "]");
+            roleMenu(user);
+
+        } catch (IllegalArgumentException e) {
+            System.out.println("Registration failed: " + e.getMessage());
+        } catch (Exception e) {
+            System.out.println("Error: " + e.getMessage());
+        }
+    }
+
+    // ── Role dispatch ─────────────────────────────────────────────────────────
+
+    private static void roleMenu(User user) {
+        switch (user.getRole()) {
+            case ADMIN    -> adminMenu(user);
+            case SENDER   -> senderMenu(user);
+            case COURIER  -> courierMenu(user);
+            case RECEIVER -> receiverMenu(user);
+        }
+    }
+
+    // ── Admin menu ────────────────────────────────────────────────────────────
+
+    private static void adminMenu(User user) {
+        while (true) {
+            System.out.println("\n=== ADMIN MENU — " + user.getFriendlyName() + " ===");
+            System.out.println("1.  Initiate Shipment         [not yet implemented]");
+            System.out.println("2.  Accept Custody            [not yet implemented]");
+            System.out.println("3.  Confirm Delivery          [not yet implemented]");
+            System.out.println("4.  Report Damage             [not yet implemented]");
+            System.out.println("5.  Sync Node                 [not yet implemented]");
+            System.out.println("6.  Run Integrity Check       [not yet implemented]");
+            System.out.println("7.  Get Asset Status          [not yet implemented]");
+            System.out.println("8.  View Audit Trail          [not yet implemented]");
+            System.out.println("9.  Manage Identities         [not yet implemented]");
+            System.out.println("10. Manage Node Configuration [not yet implemented]");
+            System.out.println("11. Manage Users              [not yet implemented]");
+            System.out.println("0.  Logout");
+            System.out.print("> ");
+
+            String choice = sc.nextLine().trim();
+            if (choice.equals("0")) { doLogout(); return; }
+            System.out.println("[Coming soon]");
+        }
+    }
+
+    // ── Sender menu ───────────────────────────────────────────────────────────
+
+    private static void senderMenu(User user) {
+        while (true) {
+            System.out.println("\n=== SENDER MENU — " + user.getFriendlyName() + " ===");
+            System.out.println("1. Initiate Shipment [not yet implemented]");
+            System.out.println("2. Get Asset Status  [not yet implemented]");
+            System.out.println("3. View Audit Trail  [not yet implemented]");
+            System.out.println("0. Logout");
+            System.out.print("> ");
+
+            String choice = sc.nextLine().trim();
+            if (choice.equals("0")) { doLogout(); return; }
+            System.out.println("[Coming soon]");
+        }
+    }
+
+    // ── Courier menu ──────────────────────────────────────────────────────────
+
+    private static void courierMenu(User user) {
+        while (true) {
+            System.out.println("\n=== COURIER MENU — " + user.getFriendlyName() + " ===");
+            System.out.println("1. Accept Custody   [not yet implemented]");
+            System.out.println("2. Report Damage    [not yet implemented]");
+            System.out.println("3. Get Asset Status [not yet implemented]");
+            System.out.println("4. View Audit Trail [not yet implemented]");
+            System.out.println("0. Logout");
+            System.out.print("> ");
+
+            String choice = sc.nextLine().trim();
+            if (choice.equals("0")) { doLogout(); return; }
+            System.out.println("[Coming soon]");
+        }
+    }
+
+    // ── Receiver menu ─────────────────────────────────────────────────────────
+
+    private static void receiverMenu(User user) {
+        while (true) {
+            System.out.println("\n=== RECEIVER MENU — " + user.getFriendlyName() + " ===");
+            System.out.println("1. Confirm Delivery [not yet implemented]");
+            System.out.println("2. Report Damage    [not yet implemented]");
+            System.out.println("3. Get Asset Status [not yet implemented]");
+            System.out.println("4. View Audit Trail [not yet implemented]");
+            System.out.println("0. Logout");
+            System.out.print("> ");
+
+            String choice = sc.nextLine().trim();
+            if (choice.equals("0")) { doLogout(); return; }
+            System.out.println("[Coming soon]");
+        }
+    }
+
+    // ── Logout ────────────────────────────────────────────────────────────────
+
+    private static void doLogout() {
+        AuthService.logout();
+        System.out.println("Logged out.");
+    }
+}

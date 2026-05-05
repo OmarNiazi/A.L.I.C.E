@@ -42,8 +42,9 @@ public class AuthService {
         userDAO.register(publicKeyHex, username, passwordHash, friendlyName, role);
 
         currentPrivateKeyHex = privateKeyHex;
+        currentUser = new User(publicKeyHex, username, friendlyName, User.Role.valueOf(role));
 
-        return new User(publicKeyHex, username, friendlyName, User.Role.valueOf(role));
+        return currentUser;
     }
 
     public static User getCurrentUser()          { return currentUser; }
