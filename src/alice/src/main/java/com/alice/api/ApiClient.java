@@ -135,6 +135,9 @@ public class ApiClient {
         );
 
         HttpResponse<String> res = post("/api/shipments/initiate", GSON.toJson(p));
-        return res.statusCode() == 200;
+        if (res.statusCode() == 200) {
+            return true;
+        }
+        throw new IOException("Initiate shipment failed (" + res.statusCode() + "): " + res.body());
     }
 }
