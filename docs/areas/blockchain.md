@@ -115,19 +115,19 @@ Both checks are required — testing only one is insufficient (see testing conve
 
 ## Lifecycle of a signed transaction
 
-Walk-through using UC-03 (initiate shipment):
+Walk-through using UC-03 (initiate shipment), current API-backed implementation:
 
 ```
 1. ShipmentService creates ShipmentAsset(senderPK, receiverPK, metadata)
 2. ShipmentService creates InitiateTransaction(asset.id, senderPK, receiverPK, metadata, ts)
 3. ShipmentService asks the sender's Wallet to sign tx.formatPayload() → signature
 4. tx.setSignature(signature)
-5. blockchain.createBlock(tx) returns a finalised Block whose Merkle root + currentHash include the tx's hash
-6. ShipmentAssetDAO.insert(asset) — Layer 1 mirror
-7. BlockDAO.insertBlock(block) — also writes LedgerTransaction (+ subtype table) for each tx
+5. ShipmentService sends the signed tx fields to alice-api via ApiClient
+6. alice-api computes txHash, merkleRoot, and blockHash using the same formulas as the domain classes
+7. alice-api inserts ShipmentAsset, Block, and LedgerTransaction in one DB transaction
 ```
 
-Flip steps 3 and 4 and the chain hash diverges from the signed payload, breaking verifiability.
+Older direct-DAO code may still create a local `Blockchain` and call `BlockDAO`, but migrated UCs should follow the API-backed path above. Flip steps 3 and 4 and the chain hash diverges from the signed payload, breaking verifiability.
 
 ---
 
@@ -139,7 +139,15 @@ The chain lives in memory (`Blockchain` object). The DB is an append-only mirror
 - `LedgerTransaction` row per `Transaction`
 - Subtype table row per typed transaction (`CustodyRecord` / `DeliveryReceipt` / `DamageAssessment`)
 
-`BlockDAO.insertBlock()` cascades to `TransactionDAO.insertTransaction()` for each tx in the block. Subtype writes are dispatched by `instanceof` checks in `TransactionDAO.insertSubtype()`.
+In the desktop legacy DAO path, `BlockDAO.insertBlock()` cascades to `TransactionDAO.insertTransaction()` for each tx in the block. Subtype writes are dispatched by `instanceof` checks in `TransactionDAO.insertSubtype()`.
+
+In the API-backed path, `alice-api` DAOs write the same DB mirror directly. They must preserve the same invariants:
+
+- `tx_hash = sha256(tx.formatPayload() + signature)`
+- `merkle_root = sha256(concat(tx_hash...))`
+- `block_hash = sha256(height + previousHash + merkleRoot + blockTimestamp)`
+- the stored `block_timestamp` must be the same value used in `block_hash`
+- parent rows must be inserted before child rows (`ShipmentAsset` and `Block` before `LedgerTransaction`)
 
 To rebuild the in-memory chain from the DB:
 ```
@@ -180,6 +188,9 @@ These are enforced by `CryptoUtilTest`, `WalletTest`, and the per-subtype transa
 | Calling `tx.computeHash()` before signing | Hash includes `signature == null`, so it differs from the persisted tx_hash |
 | Putting JSON metadata directly into `formatPayload()` | Large metadata bloats every signature; hash it first like `InitiateTransaction.formatPayload()` does |
 | Forgetting to add the new tx type to `chk_tx_type` | DB rejects insert with check constraint failure |
+| Recomputing hash formulas differently in alice-api | The DB write may return 200 OK but future integrity checks fail |
+| Using a different block timestamp for hashing and persistence | Stored `block_hash` cannot be recomputed from DB rows |
+| Verifying with truncated DB public keys | `CryptoUtil.verify()` needs the full DER public key hex, not the current 130-char truncated value |
 
 ---
 

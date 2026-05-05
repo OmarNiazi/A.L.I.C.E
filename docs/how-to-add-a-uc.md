@@ -1,206 +1,295 @@
 # How to Add a Use Case
 
-Recipe for implementing UC-03 through UC-12 (UC-01, UC-02, UC-08 are done; UC-07 is deprioritised). Most use cases share the same shape:
+Recipe for implementing UC-04 through UC-12. UC-01, UC-02, UC-03, and UC-08 are already implemented or partially implemented; UC-07 is deprioritised because the central API/database deployment does not need peer sync for the base build.
 
-> User triggers an operation → service builds a transaction → wallet signs it → blockchain records it → DAO persists it → DB is updated.
+Most mutating use cases now follow this path:
 
-Pick UC-03 (Initiate Shipment) as the worked example below. The other UCs that mutate the chain (UC-04, UC-05, UC-06) follow exactly the same pattern with a different `Transaction` subtype. Read-only UCs (UC-09, UC-10, UC-11) skip the signing step.
+```text
+User action
+  -> Desktop service builds a domain transaction
+  -> Wallet/private key signs the transaction payload
+  -> ApiClient posts the signed request
+  -> alice-api controller accepts it
+  -> alice-api DAO persists it to Azure SQL
+```
+
+Read-only use cases still go through the API, but skip transaction signing.
 
 ---
 
-## Before you start
+## Before You Start
 
 Read these in order:
-1. The **sequence diagram** for the UC in [project-design.md](project-design.md) — this is the contract.
-2. The **classes involved** per the controller→service/domain map in `project-design.md`.
-3. The **conventions** in [conventions.md](conventions.md) — where new code goes, error handling.
-4. The **testing conventions** in [src/alice/src/test/java/CLAUDE.md](../src/alice/src/test/java/CLAUDE.md).
+
+1. The UC sequence diagram in [project-design.md](project-design.md).
+2. The [API-backed UC implementation pattern](project-design.md#api-backed-uc-implementation-pattern).
+3. The relevant area docs: [api](areas/api.md), [blockchain](areas/blockchain.md), [database](areas/database.md), and [console-app](areas/console-app.md).
+4. [conventions.md](conventions.md) for package layout and error handling.
+5. [src/alice/src/test/java/CLAUDE.md](../src/alice/src/test/java/CLAUDE.md) for test rules.
+6. [troubleshooting.md](troubleshooting.md) if any part of Desktop/ConsoleApp -> API -> Azure SQL is already failing.
 
 ---
 
-## The 6-step recipe (UC-03 walkthrough)
+## Step 1 - Domain Object
 
-### Step 1 — Domain object (skip if reusing existing)
+Reuse existing domain types whenever possible.
 
-For UC-03, the existing `ShipmentAsset` and `InitiateTransaction` are sufficient. Nothing to add.
+Existing mutating transaction subtypes:
 
-If your UC needs a new transaction subtype, add it to `com.alice.blockchain`:
+| UC | Transaction |
+|---|---|
+| UC-03 Initiate Shipment | `InitiateTransaction` |
+| UC-04 Accept Custody | `CustodyTransferTransaction` |
+| UC-05 Confirm Delivery | `DeliveryTransaction` |
+| UC-06 Report Damage | `DamageReportTransaction` |
+
+If a future UC needs a new transaction subtype:
+
+1. Add it under `com.alice.blockchain`.
+2. Extend `Transaction`.
+3. Define a deterministic `formatPayload()`.
+4. Add tests for determinism, tamper detection, and signature verification.
+5. Add the `tx_type` value to the DB check constraint in `database/alice_database_setup_azure.sql`.
+
+Do not change existing `formatPayload()` formulas casually. Persisted signatures and hashes depend on them.
+
+---
+
+## Step 2 - Desktop Service
+
+Desktop services live in `src/alice/src/main/java/com/alice/service`.
+
+For API-backed UCs, the desktop service should:
+
+- Accept already-validated UI/console inputs.
+- Build the relevant domain transaction.
+- Decode/use the private key on the client side.
+- Sign `tx.formatPayload()`.
+- Set the signature before any hash is computed or persisted.
+- Call `ApiClient`.
+
+It should not:
+
+- Import JavaFX.
+- Write directly to SQL for migrated flows.
+- Swallow API failures.
+- Return only `false` when the API provides a useful error body.
+
+Skeleton:
 
 ```java
-public class MyNewTransaction extends Transaction {
-    private final String someField;
+public class CustodyService {
+    private final ApiClient apiClient;
 
-    public MyNewTransaction(String assetId, String someField, long timestamp) {
-        super(assetId, "MY_TYPE", timestamp);
-        this.someField = someField;
+    public CustodyService(ApiClient apiClient) {
+        this.apiClient = apiClient;
     }
 
-    @Override
-    public String formatPayload() {
-        return "MY_TYPE|" + assetId + "|" + someField + "|" + timestamp;
-    }
-
-    public String getSomeField() { return someField; }
-}
-```
-
-Also add the type string to `LedgerTransaction.tx_type` check constraint (`chk_tx_type`) in [`alice_database_setup_azure.sql`](../database/alice_database_setup_azure.sql) — and run a schema migration if the DB already exists.
-
-### Step 2 — Service class
-
-One service per UC family. For UC-03, create `com.alice.service.ShipmentService`:
-
-```java
-package com.alice.service;
-
-import com.alice.blockchain.*;
-import com.alice.db.*;
-import com.alice.model.ShipmentAsset;
-
-import java.security.PrivateKey;
-import java.sql.SQLException;
-
-public class ShipmentService {
-
-    private final ShipmentAssetDAO assetDAO = new ShipmentAssetDAO();
-    private final BlockDAO blockDAO = new BlockDAO();
-    private final Blockchain chain;
-
-    public ShipmentService(Blockchain chain) {
-        this.chain = chain;
-    }
-
-    public ShipmentAsset initiateShipment(String senderPK, String receiverPK,
-                                          String metadataJson, PrivateKey senderPrivateKey)
-            throws SQLException {
-        // 1. Create the asset
-        ShipmentAsset asset = new ShipmentAsset(senderPK, receiverPK, metadataJson);
-
-        // 2. Build the genesis transaction
-        InitiateTransaction tx = new InitiateTransaction(
-            asset.getAssetId(), senderPK, receiverPK, metadataJson, asset.getGenesisTimestamp()
+    public String acceptCustody(String assetId, String fromPK, String courierPK, String privateKeyHex)
+            throws Exception {
+        CustodyTransferTransaction tx = new CustodyTransferTransaction(
+            assetId, fromPK, courierPK, System.currentTimeMillis()
         );
 
-        // 3. Sign it
-        String signature = CryptoUtil.sign(tx.formatPayload(), senderPrivateKey);
-        tx.setSignature(signature);
+        PrivateKey privateKey = CryptoUtil.hexToPrivateKey(privateKeyHex);
+        tx.setSignature(CryptoUtil.sign(tx.formatPayload(), privateKey));
 
-        // 4. Add to blockchain
-        Block block = chain.createBlock(tx);
-
-        // 5. Persist (asset first because of FK)
-        assetDAO.insert(asset);
-        blockDAO.insertBlock(block);
-
-        return asset;
+        return apiClient.acceptCustody(tx);
     }
 }
 ```
 
-### Step 3 — Persistence (skip if existing DAOs cover it)
+---
 
-For UC-03, `ShipmentAssetDAO.insert()` and `BlockDAO.insertBlock()` (which delegates to `TransactionDAO`) already exist.
+## Step 3 - ApiClient and API Boundary
 
-If you need a new DAO method, add it to the relevant DAO. Don't create a new class unless you're mapping a new table.
+Add a method to desktop `com.alice.api.ApiClient`.
 
-### Step 4 — Wire into the console runner
+Rules:
 
-Add a menu option in [`ConsoleApp.senderMenu()`](../src/alice/src/main/java/com/alice/ui/ConsoleApp.java):
+- The path must exactly match the API controller mapping.
+- Serialize a request DTO that matches the API request record/class.
+- For non-2xx responses, throw an `IOException` containing status code and response body.
+
+Example failure handling:
 
 ```java
-case "1" -> doInitiateShipment(user);
+if (res.statusCode() == 200) {
+    return result;
+}
+throw new IOException("Accept custody failed (" + res.statusCode() + "): " + res.body());
 ```
 
-And implement `doInitiateShipment`:
+Add matching API classes under `alice-api/src/main/java/com/alice/api`:
+
+- `dto/*Request.java`
+- `controller/*Controller.java`
+- `db/*DAO.java`
+
+Controllers should return useful response bodies for failures. If a DAO throws `SQLException`, keep enough detail for ConsoleApp and Azure Log stream diagnosis.
+
+---
+
+## Step 4 - API Persistence
+
+API DAOs own database writes for migrated UCs.
+
+Before writing SQL:
+
+1. Read `database/alice_database_setup_azure.sql`.
+2. Identify parent/child FK order.
+3. Identify check constraints such as `chk_tx_type`.
+4. Identify fields that must match blockchain domain formulas.
+
+For multi-table writes:
+
+- Use one JDBC transaction.
+- Insert parent rows before child rows.
+- Roll back on failure.
+- Use parameterized SQL only.
+- Use `try-with-resources`.
+
+For blockchain writes, compare the API calculation with the domain contract:
+
+```text
+payload    = tx.formatPayload()
+txHash     = sha256(payload + signature)
+merkleRoot = sha256(concat(txHash...))
+blockHash  = sha256(height + previousHash + merkleRoot + blockTimestamp)
+```
+
+Use the same timestamp in the hash that you persist in `Block.block_timestamp`.
+
+---
+
+## Step 5 - ConsoleApp Wiring
+
+ConsoleApp is a temporary but useful real-path runner.
+
+Add the menu option for the role allowed to perform the UC. The handler should only:
+
+1. Prompt for input.
+2. Call a service.
+3. Print success/failure.
+
+No SQL, blockchain persistence, or HTTP request construction should live in `ConsoleApp`.
+
+Pattern:
 
 ```java
-private static void doInitiateShipment(User user) {
-    System.out.print("Receiver public key: ");
-    String receiverPK = sc.nextLine().trim();
+case "1" -> doAcceptCustody(user);
 
-    System.out.print("Metadata (JSON): ");
-    String metadata = sc.nextLine();
+private static void doAcceptCustody(User user) {
+    System.out.print("Asset ID: ");
+    String assetId = sc.nextLine().trim();
 
-    System.out.print("Path to your private key file: ");
-    String keyFile = sc.nextLine().trim();
-    PrivateKey priv = CryptoUtil.hexToPrivateKey(Files.readString(Path.of(keyFile)).strip());
+    System.out.print("Current holder public key: ");
+    String fromPK = sc.nextLine().trim();
+
+    System.out.print("Private key hex: ");
+    String privateKeyHex = sc.nextLine().trim();
 
     try {
-        ShipmentAsset asset = shipmentService.initiateShipment(
-            user.getPublicKey(), receiverPK, metadata, priv
+        String result = custodyService.acceptCustody(
+            assetId, fromPK, user.getPublicKey(), privateKeyHex
         );
-        System.out.println("Shipment created. Asset ID: " + asset.getAssetId());
+        System.out.println("Done: " + result);
     } catch (Exception e) {
         System.out.println("Failed: " + e.getMessage());
     }
 }
 ```
 
-(Wire `shipmentService` as a static field in `ConsoleApp`.)
+---
 
-### Step 5 — Tests
+## Step 6 - Tests and Smoke Verification
 
-In `src/test/java/com/alice/service/ShipmentServiceTest.java`:
+Unit tests:
 
-- **Happy path** — `initiateShipment_validInput_persistsAssetAndBlock`
-- **Failure path** — at least one (e.g. `initiateShipment_unknownReceiver_throwsX`, depending on validation)
-- **Determinism** — `formatPayload()` of the resulting tx should be deterministic; sign-then-verify should round-trip
+- Domain tests for new or changed transaction behavior.
+- Desktop service tests with a capturing/fake `ApiClient`.
+- Controller tests with a fake DAO.
 
-Extend `DatabaseIntegrationTest` and tag `@Tag("integration")`. Pattern:
+Do not stop there for persistence UCs. Mocked tests do not prove the deployed workflow.
 
-```java
-@Tag("integration")
-public class ShipmentServiceTest extends DatabaseIntegrationTest {
-    private final ShipmentService svc = new ShipmentService(new Blockchain());
+For DB-backed API changes, add at least one of:
 
-    @Test
-    void initiateShipment_validInput_persistsAssetAndBlock() throws Exception {
-        KeyPair kp = CryptoUtil.generateKeyPair();
-        String senderPK = CryptoUtil.publicKeyToHex(kp.getPublic());
-        // ... arrange Users rows for sender + receiver ...
-        ShipmentAsset asset = svc.initiateShipment(senderPK, receiverPK, "{}", kp.getPrivate());
-        assertNotNull(new ShipmentAssetDAO().getById(asset.getAssetId()));
-    }
-}
+- API DAO integration test against the real schema.
+- Manual smoke test through ConsoleApp while Azure Log stream is open.
+
+Deployment verification:
+
+1. Push to `main`.
+2. Wait for GitHub Actions deploy to finish.
+3. Open Azure Portal -> `alice-api` -> Log stream.
+4. Run the ConsoleApp flow.
+5. Confirm the expected `POST` path and HTTP status.
+
+Interpretation:
+
+| Signal | Meaning |
+|---|---|
+| No request in Log stream | Desktop did not reach API |
+| `404 NOT_FOUND` | Route missing or stale deployment |
+| `500 INTERNAL_SERVER_ERROR` | Controller/DAO/DB failed |
+| `200 OK` but bad later reads | Persistence shape may violate domain contract |
+
+---
+
+## Step 7 - JavaFX Controller
+
+When the GUI is ready, the JavaFX controller should call the same desktop service used by ConsoleApp.
+
+Rules:
+
+- Controller handles UI state and messages.
+- Service handles business orchestration.
+- API handles persistence.
+- Do not duplicate service logic in JavaFX.
+
+---
+
+## Read-Only UCs
+
+UC-09, UC-10, and UC-11 query state instead of signing a new transaction.
+
+Recommended shape:
+
+```text
+ConsoleApp / JavaFX controller
+  -> desktop service
+  -> ApiClient GET/POST
+  -> API controller
+  -> API DAO
+  -> Azure SQL
 ```
 
-Run it: `.\mvnw test "-Dtest=ShipmentServiceTest" "-Dgroups=integration"`.
-
-### Step 6 — JavaFX controller (when GUI ready)
-
-This step lands when Umer integrates the GUI. The controller calls the same `ShipmentService.initiateShipment()` from a button handler — no service-layer changes required.
-
-Mark the menu option in `senderMenu()` as `[GUI: see ShipmentController]` once the GUI version exists, and remove the console-only path if the GUI fully supersedes it.
+UC-11 integrity check is special: it must rebuild enough blockchain state from DB rows to call `Blockchain.isChainValid()` or an equivalent verifier, then write an `IntegrityCheckLog` row.
 
 ---
 
-## Read-only UCs (UC-09, UC-10, UC-11)
+## When Done
 
-These don't sign or persist — they query. Recipe collapses to:
-
-1. **Service** — `AssetTrackingService.getAssetStatus(assetId)` returns `ShipmentAsset` from `ShipmentAssetDAO.getById()` (or runs `sp_GetAssetStatus`).
-2. **Console wiring** — print result.
-3. **Tests** — fewer; mostly happy path + "not found".
-
-UC-11 (integrity check) is special: call `Blockchain.isChainValid()` after rebuilding the chain from `BlockDAO`/`TransactionDAO`. Log the result to `IntegrityCheckLog`.
-
----
-
-## When you're done
-
-1. **All tests green:** `.\mvnw test "-Dgroups=integration"`
-2. **Update the UC status table** in [project-design.md](project-design.md#implementation-status)
-3. **Run `/handoff`** (or update [memory/project-state.md](../memory/project-state.md) manually) so the next session knows what shifted.
-4. **No new ADR needed** unless you made a non-obvious design choice (e.g. denormalising a column, adding a new dependency).
+1. Run focused tests.
+2. Run any available real-path smoke/integration check.
+3. Update [project-design.md](project-design.md#implementation-status).
+4. Update [docs/areas/api.md](areas/api.md).
+5. Update [docs/areas/console-app.md](areas/console-app.md) if ConsoleApp changed.
+6. Update [memory/project-state.md](../memory/project-state.md) and [memory/session-log.md](../memory/session-log.md) during handoff.
+7. Add an ADR only for non-obvious architectural choices.
 
 ---
 
-## Common pitfalls
+## Common Pitfalls
 
 | Pitfall | Symptom | Fix |
 |---|---|---|
-| Asset inserted after Block | FK constraint failure | Insert `ShipmentAsset` first, then `Block` (which inserts transactions referencing the asset) |
-| `tx.setSignature()` after `tx.computeHash()` | Hash differs from what gets persisted | Sign first, then compute hash, then persist |
-| Service holds JavaFX state | Imports `javafx.*` in service layer | Refactor — service must not know about UI |
-| New tx type works but UC-11 fails | Forgot to update `chk_tx_type` constraint | Schema migration: `ALTER TABLE` to drop and re-add the check constraint |
-| Test "leaks" data | Forgot to extend `DatabaseIntegrationTest` | Always extend it for DB integration tests |
+| Endpoint works locally but Azure returns 404 | Stale App Service JAR or route mismatch | Push, wait for deploy, compare `ApiClient` path with controller mapping |
+| Ledger row inserted before parent rows | FK constraint failure | Insert parent rows before child rows |
+| `tx.setSignature()` after hashing/persistence | Hash differs from signed payload | Sign first, then compute/persist hashes |
+| API recomputes block hash differently than domain | Future integrity check fails | Compare API logic with `Block` and `Transaction` domain methods |
+| Client returns only `false` on API failure | Console hides SQL/controller error | Throw with HTTP status and response body |
+| Service imports JavaFX | Service cannot be reused by ConsoleApp | Move UI logic to controller/ConsoleApp |
+| New tx type omitted from DB constraint | SQL check constraint failure | Update `chk_tx_type` and migrate Azure schema |
+| Mocked tests pass but deployed flow fails | Test skipped HTTP/API/SQL boundary | Add real-path smoke/integration coverage |
+| Public key verification fails later | DB has truncated public key | Decide on full-key storage or fingerprint strategy before strict verification |

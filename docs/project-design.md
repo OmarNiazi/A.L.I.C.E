@@ -6,19 +6,19 @@ Architecture and design reference for the Java implementation. Source `.puml` di
 
 ## Deployment Model
 
-A.L.I.C.E. is a delivery management company application. One central SQL Server is hosted on a designated machine (currently the lead developer's). All clients — admins and regular users — run the JavaFX desktop app and connect to this central database over the internet.
+A.L.I.C.E. is a delivery management company application. One Azure SQL Database is the central source of truth. Desktop clients do **not** connect to Azure SQL directly for new features; they call the `alice-api` REST API, and the API owns JDBC access to Azure SQL.
 
 ```
-                    Central Host (Omar's Machine)
-                  ┌─────────────────────────────┐
-                  │  SQL Server — ALICE_Database │  ← single source of truth
-                  └──────────────┬──────────────┘
-                                 │ Internet
-          ┌──────────────────────┼──────────────────────┐
-          ▼                      ▼                      ▼
-   Admin Desktop           User Desktop           User Desktop
-   (JavaFX app)            (JavaFX app)           (JavaFX app)
-   all views + rights      role-scoped views      role-scoped views
+   Desktop / ConsoleApp
+   (JavaFX app or text runner)
+            │ HTTPS
+            ▼
+   alice-api REST API
+   (Azure App Service)
+            │ JDBC
+            ▼
+   Azure SQL Database
+   ALICE_Database
 ```
 
 **Roles:**
@@ -55,7 +55,7 @@ Role is stored in the `users` table and loaded at login (UC-02). Controllers che
 |---|---|---|
 | UC-01 | Generate Cryptographic Wallet | Partial — key pair generated at registration; no dedicated wallet screen |
 | UC-02 | Authenticate Session | **Done** — login screen + username/password auth (see deviation below) |
-| UC-03 | Initiate Shipment | Not started |
+| UC-03 | Initiate Shipment | **Done (console + REST API)** — desktop signs transaction; API persists shipment, block, ledger row |
 | UC-04 | Accept Custody | Not started |
 | UC-05 | Confirm Delivery | Not started |
 | UC-06 | Report Damage | Not started |
@@ -67,6 +67,44 @@ Role is stored in the `users` table and loaded at login (UC-02). Controllers che
 | UC-12 | Admin: Manage Users | Not started |
 
 ---
+
+## API-Backed UC Implementation Pattern
+
+New use cases should use the REST API path unless there is a documented reason not to.
+
+```text
+Desktop controller or ConsoleApp
+  -> desktop service
+  -> ApiClient
+  -> alice-api controller
+  -> alice-api DAO
+  -> Azure SQL
+```
+
+Responsibilities:
+
+| Layer | Owns |
+|---|---|
+| UI / ConsoleApp | Collect input, display success/failure, never perform business persistence |
+| Desktop service | Build domain transaction, load/use private key, sign payload, call `ApiClient` |
+| `ApiClient` | Serialize DTO, call exact API route, preserve HTTP status and response body on failure |
+| API controller | Validate request boundary, return meaningful 4xx/5xx responses |
+| API DAO | Persist rows in FK-safe order using transactions |
+| Domain classes | Define canonical payload/hash/signature formulas |
+
+Checklist for every API-backed UC:
+
+1. Add/update the desktop service method and keep it UI-agnostic.
+2. Add/update `ApiClient` method; do not collapse failures to `false` without the status/body.
+3. Add API DTO, controller route, and DAO method.
+4. Compare `ApiClient` path with controller `@RequestMapping` + method mapping.
+5. Compare DAO insert order with `database/alice_database_setup_azure.sql` foreign keys.
+6. Compare API hash/signature/timestamp logic with `com.alice.blockchain` domain methods.
+7. Add focused unit tests plus at least one real-path smoke/integration check when persistence is involved.
+8. Update `docs/areas/api.md`, `docs/areas/console-app.md`, and this UC status table.
+9. After deploy, verify Azure Log stream shows the expected request and status.
+
+Known architectural risk: `Users.public_key` is currently `VARCHAR(130)`, while full DER-encoded EC public keys are longer. Writes can succeed even when future signature verification would fail against truncated keys. Before adding strict API-side signature verification, decide whether to store full public keys, add a fingerprint column, or migrate the schema.
 
 ## Design Deviations
 
@@ -97,7 +135,7 @@ All clients share one central SQL Server, so node-to-node sync (UC-07) and block
 | Private key delivery | Saved to `.txt` file by user at registration — never stored in DB |
 | Scene navigation | `App.loadScene("screen.fxml")` — static method, CSS auto-applied |
 | Session state | `AuthService.getCurrentUser()` — static field, cleared on logout |
-| DB connection | Singleton in `DBConnection.get()` — reconnects if closed |
+| DB connection | New desktop flows use `ApiClient` -> `alice-api`; `DBConnection.get()` remains for legacy DAO tests/direct fallback |
 | Run method | `mvn javafx:run` only — direct IntelliJ run breaks JavaFX module path |
 
 ---

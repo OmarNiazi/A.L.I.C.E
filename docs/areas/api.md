@@ -30,16 +30,19 @@ Every push to `main` triggers: Maven build → upload JAR → deploy to App Serv
 com.alice.api
 ├── AliceApiApplication.java        ← @SpringBootApplication entry point
 ├── controller/
-│   └── AuthController.java         ← @RestController, /api/auth/*
+│   ├── AuthController.java         ← @RestController, /api/auth/*
+│   └── ShipmentController.java     ← @RestController, /api/shipments/*
 ├── service/
 │   └── AuthService.java            ← business logic (stateless)
 ├── db/
-│   └── UserDAO.java                ← DataSource injection, try-with-resources per call
+│   ├── UserDAO.java                ← DataSource injection, try-with-resources per call
+│   └── ShipmentDAO.java            ← UC-03 shipment/block/ledger persistence
 ├── model/
 │   └── User.java                   ← POJO + Role enum (ADMIN/SENDER/COURIER/RECEIVER)
 ├── dto/
 │   ├── LoginRequest.java
 │   ├── RegisterRequest.java
+│   ├── ShipmentRequest.java
 │   ├── UserResponse.java
 │   └── RegisterResponse.java
 └── util/
@@ -123,6 +126,50 @@ Valid `role` values: `SENDER`, `COURIER`, `RECEIVER`. `ADMIN` is not permitted v
 
 ---
 
+### POST /api/shipments/initiate
+
+Creates a shipment asset and the first ledger entry for that asset. The desktop service builds and signs an `InitiateTransaction`; the API persists the asset, block, and ledger row in one DB transaction.
+
+**Request:**
+```json
+{
+  "assetId":      "87593cb4-a476-48dd-bdac-1bad0b10862a",
+  "senderPK":     "3059301306072a8648ce3d020106082a8648ce3d030107...",
+  "receiverPK":   "04cccccccccccccccccccccccccccccccccccccccccccc...",
+  "metadataJson": "{\"item\":\"Laptop\"}",
+  "timestamp":    1714935157000,
+  "signature":    "3045022100..."
+}
+```
+
+**Responses:**
+
+| Status | Body | Meaning |
+|---|---|---|
+| 200 | empty | Shipment persisted |
+| 500 | `"Database error: ..."` | DB insert failed, schema drift, FK order issue, or connection failure |
+
+Persistence order matters:
+
+```text
+ShipmentAsset -> Block -> LedgerTransaction
+```
+
+`LedgerTransaction.block_height` references `Block.block_height`, and `LedgerTransaction.asset_id` references `ShipmentAsset.asset_id`, so parent rows must be inserted before the ledger row.
+
+Hashing must match the desktop domain contract:
+
+```text
+payload    = InitiateTransaction.formatPayload()
+txHash     = sha256(payload + signature)
+merkleRoot = sha256(txHash)              # one transaction block
+blockHash  = sha256(height + previousHash + merkleRoot + blockTimestamp)
+```
+
+If this endpoint returns `404` in Azure Log stream, the deployed App Service JAR does not contain the route yet. If it returns `500`, the route exists and `ShipmentDAO` or Azure SQL failed. See [troubleshooting](../troubleshooting.md#desktop--consoleapp--api--database-workflow-fails).
+
+---
+
 ## Configuration — Environment Variables
 
 The API reads all DB config from environment variables set in Azure App Service → Settings → Environment variables.
@@ -152,6 +199,8 @@ No credentials are hardcoded. The `application.properties` file uses `${VAR:defa
 **Same crypto as desktop** — `CryptoUtil.sha256()` uses `MessageDigest("SHA-256")` with UTF-8 bytes, identical to the desktop module. Password hashes are compatible. Key pairs use `secp256r1` (same as desktop).
 
 **Public key truncation** — `publicKeyToHex()` returns a full DER-encoded EC key (~182 hex chars). The `Users.public_key` column is `VARCHAR(130)`, so `AuthService.register()` truncates to 130 characters. This is consistent with the desktop's registration flow.
+
+**API owns persistence for migrated UCs** — desktop services should build/sign domain requests and call `ApiClient`; API DAOs should perform DB writes. Direct desktop JDBC is legacy for migrated flows.
 
 ---
 
@@ -187,13 +236,16 @@ Authentication uses a user-assigned managed identity; credentials are stored as 
 
 ## Relationship to Desktop Module
 
-The desktop app (`src/alice/`) currently connects directly to Azure SQL via `DBConnection.java`. The migration plan is:
+The desktop app (`src/alice/`) is being migrated away from direct Azure SQL access.
 
-1. Add `ApiClient.java` to the desktop module — thin HTTP client wrapping these endpoints.
-2. Update `AuthService` in the desktop to call `ApiClient` instead of `UserDAO` directly.
-3. Remove `DBConnection.java` and the desktop's `UserDAO.java` once all UCs are wired through the API.
+Implemented through the API:
+- UC-02 login/register via `AuthService` -> `ApiClient` -> `/api/auth/*`
+- UC-03 initiate shipment via `ShipmentService` -> `ApiClient` -> `/api/shipments/initiate`
 
-This is **not yet implemented**. The desktop still uses direct JDBC today.
+Still direct/legacy:
+- DB integration test cleanup uses `DBConnection`
+- Older DAOs remain in `src/alice/src/main/java/com/alice/db` until all UCs move to the API
+- Future UCs should prefer the API-backed pattern in [project-design](../project-design.md#api-backed-uc-implementation-pattern)
 
 ---
 

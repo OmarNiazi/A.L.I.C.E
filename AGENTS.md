@@ -46,7 +46,7 @@ com.alice.api         ← ApiClient (HTTP wrapper for alice-api REST API)
 com.alice.blockchain  ← Wallet, Block, Blockchain, CryptoUtil, Transaction (+4 subtypes)
 com.alice.db          ← DBConnection (singleton), DAOs (UserDAO, BlockDAO, ShipmentAssetDAO, TransactionDAO)
 com.alice.model       ← User, ShipmentAsset (plain POJOs)
-com.alice.service     ← AuthService (more services coming as UCs are implemented)
+com.alice.service     ← AuthService, ShipmentService (more services coming as UCs are implemented)
 com.alice.ui          ← JavaFX controllers + App.java (UI entry) + ConsoleApp.java (console entry)
 resources/fxml/       ← one .fxml per screen
 resources/css/        ← styles.css (single shared dark theme)
@@ -55,9 +55,9 @@ resources/config.properties  ← GITIGNORED — still needed for integration tes
 
 ## DB Connection
 
-**Desktop auth now goes through the REST API** — `AuthService` calls `ApiClient` (HTTP) instead of `UserDAO` directly. `DBConnection.java` is kept for:
+**Desktop auth and UC-03 shipment initiation now go through the REST API** — `AuthService` and `ShipmentService` call `ApiClient` (HTTP) instead of DAOs directly. `DBConnection.java` is kept for:
 - Integration test cleanup (direct `DELETE` in `@BeforeEach`)
-- Future UC DAOs (ShipmentAssetDAO, BlockDAO, etc.) until those are also moved to the API
+- Legacy/direct DAO tests and future UC DAOs until those are also moved to the API
 
 `DBConnection.java` reads `/config.properties` from the classpath at static-init time. **No credentials are hardcoded.**
 
@@ -67,11 +67,12 @@ Integration tests are tagged `@Tag("integration")` and clean up via `DatabaseInt
 
 | File | Why it matters |
 |---|---|
-| [docs/project-design.md](docs/project-design.md) | Authoritative architecture — sequence diagrams, class hierarchies, GRASP map |
+| [docs/project-design.md](docs/project-design.md) | Authoritative architecture — sequence diagrams, API-backed UC pattern, class hierarchies, GRASP map |
 | [memory/project-state.md](memory/project-state.md) | Current phase, focus, blockers, last 5 sessions |
 | [memory/index.md](memory/index.md) | Map of all knowledge artifacts |
 | [src/alice/src/test/java/CLAUDE.md](src/alice/src/test/java/CLAUDE.md) | Testing conventions — prime directive: fix code, not the test |
 | [docs/conventions.md](docs/conventions.md) | Naming, package layout, where new code goes |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | First stop when builds, API calls, DB writes, tests, or deployment behaviour break |
 
 ---
 
@@ -93,11 +94,14 @@ A.L.I.C.E/
 
 ## Ground Rules
 
-- **Single source of truth:** [docs/project-design.md](docs/project-design.md) is the authoritative design reference. Consult it before implementing any class or method.
+- **Single source of truth:** [docs/project-design.md](docs/project-design.md) is the authoritative design reference. Consult it before implementing any class or method, especially the API-backed UC implementation pattern for UC-04 onward.
 - **Decision records:** Every significant architectural choice is captured in `docs/decisions/` as a numbered ADR. Use the `/adr` slash command to start a new one.
 - **Index integrity:** [memory/index.md](memory/index.md) is the authoritative map of all knowledge artifacts. Any new doc file must be registered there before session handoff.
 - **Git metadata:** Only human teammates appear as authors / co-authors in commits. AI agents are not credited.
 - **Testing:** Tests fix the code, not the assertion. See [src/alice/src/test/java/CLAUDE.md](src/alice/src/test/java/CLAUDE.md).
+- **Troubleshooting first:** When something breaks, read [docs/troubleshooting.md](docs/troubleshooting.md) before proposing or applying fixes. For Desktop/ConsoleApp → API → Azure SQL failures, identify the failing boundary from logs/status codes first (no request in Azure Log stream, `404`, `500`, bad `200 OK`, etc.).
+- **Preserve diagnostic detail:** Do not collapse API failures to generic booleans/messages. Surface HTTP status codes and response bodies at the client boundary so SQL/controller errors can be diagnosed from ConsoleApp output.
+- **API persistence discipline:** For API-backed UCs, compare controller paths with `ApiClient`, DAO insert order with DB foreign keys, and hash/signature/timestamp logic with the canonical domain classes before changing code. Mocked unit tests do not prove deployed API + Azure SQL behaviour.
 - **Risky actions:** Confirm with the user before destructive operations (DROP DATABASE, force-push, deleting unfamiliar files, etc.).
 
 ## AI Persistent Memory System

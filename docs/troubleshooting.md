@@ -173,6 +173,108 @@ API reached the DB but the query failed. Causes:
 - Azure SQL schema out of sync (e.g. `sp_LoginUser` dropped) — re-run `alice_database_setup_azure.sql`
 - DB quota exhausted (100k vCore-seconds/month) — check Portal → `ALICE_Database` → Compute + storage
 
+### Desktop / ConsoleApp → API → Database workflow fails
+
+Current network path:
+
+```text
+Desktop or ConsoleApp
+  -> ApiClient
+  -> HTTPS request to alice-api
+  -> Spring controller
+  -> API DAO
+  -> Azure SQL over JDBC
+```
+
+Do not debug this as one large failure. Locate the boundary that failed.
+
+#### Console shows connection error or timeout
+
+The request likely did not complete at the HTTP layer.
+
+Likely causes:
+- App Service stopped, restarting, or cold-starting.
+- Azure SQL auto-paused and the first DB-backed request is waiting for wake-up.
+- Network/DNS/firewall issue on the desktop machine.
+- `ApiClient.BASE_URL` points to an old App Service URL.
+
+Diagnosis:
+- Open Azure Log stream before retrying from ConsoleApp.
+- If no request appears in Log stream, the desktop did not reach the API.
+- If the request appears but takes 30-60 seconds before DB logs, Azure SQL was waking up.
+
+#### Azure Log stream shows `404 NOT_FOUND`
+
+The request reached the API host, but Spring did not find a matching route.
+
+Likely causes:
+- The endpoint exists locally but the commit was not pushed.
+- GitHub Actions deploy has not completed.
+- Azure App Service is still running an older JAR.
+- Client path and controller path do not match exactly.
+
+Diagnosis:
+- Compare `ApiClient` path with the controller `@RequestMapping` + method mapping.
+- Check GitHub Actions for the latest `main` deploy.
+- Restart `alice-api` if Azure still serves an old route table after a successful deploy.
+
+#### Azure Log stream shows `500 INTERNAL_SERVER_ERROR`
+
+The route exists. Spring entered the controller, then service/DAO/database logic failed.
+
+Likely causes:
+- SQL FK insert order is wrong. Parent rows must exist before child rows.
+- Java DAO insert order does not match schema constraints.
+- DB schema in Azure differs from the schema expected by the current Java code.
+- Hash/signature/timestamp data persisted by the API does not match the domain formula.
+- Required App Service environment variables are missing or wrong.
+- Concurrent writes race on a manually computed ID or height, such as `MAX(block_height) + 1`.
+
+Diagnosis:
+- Make the desktop client include HTTP status and response body in thrown errors.
+- Check the API controller catch block. If it returns `"Database error: ..."`, preserve that message at the client boundary.
+- Read the schema first, then the DAO. Most API 500s in this project come from FK order or schema drift.
+- For blockchain writes, compare API-side hash construction with the canonical domain methods in `com.alice.blockchain`.
+
+#### Request returns `200 OK` but later reads or integrity checks are wrong
+
+The write succeeded physically, but the stored data may not match the domain contract.
+
+Likely causes:
+- Block hash was computed from different values than the values stored in SQL.
+- `block_timestamp` stored in SQL differs from the timestamp used in `block_hash`.
+- API used `txHash` directly as the merkle root, while `Block.computeMerkleRoot()` hashes the concatenated transaction hashes.
+- Transaction count, sequence number, or current asset status was not updated consistently.
+- API duplicated domain formulas instead of reusing or matching the domain implementation exactly.
+
+Diagnosis:
+- Recompute hashes from the persisted DB rows and compare with stored hashes.
+- Check `Block.computeHash()`, `Block.computeMerkleRoot()`, and the transaction subtype `formatPayload()` before changing API persistence logic.
+- Treat payload/hash/signature formats as stable contracts. Small formula changes break historical verification.
+
+#### Unit tests pass but the deployed workflow fails
+
+This usually means the tests mocked the failing boundary.
+
+Examples:
+- Desktop service tests may mock `ApiClient`, so they do not hit HTTP or Azure.
+- Controller tests may mock the DAO, so they do not exercise SQL constraints.
+- DAO tests may pass locally but Azure may have a different schema.
+
+Diagnosis:
+- Add at least one integration test or manual smoke test that follows the real path.
+- For API DB bugs, test the real DAO against the real schema.
+- For deployment bugs, trust Azure Log stream over local unit tests.
+
+#### Public key and signature pitfalls
+
+Current registration truncates public keys to fit `Users.public_key VARCHAR(130)`. Full DER-encoded public key hex is longer, and `CryptoUtil.verify()` needs the full key. A write can appear successful if the API stores signatures without verifying them, but later signature verification can fail.
+
+Take care:
+- Do not assume a DB-stored truncated public key can verify ECDSA signatures.
+- Before adding API-side signature verification, decide whether to store full public keys, store a key fingerprint separately, or change the schema.
+- Keep private keys client-side only. The API should receive signatures, not private keys.
+
 ### AuthServiceTest integration tests fail with IOException / timeout
 
 `AuthServiceTest` now tests end-to-end through the API. Tests require:

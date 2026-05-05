@@ -6,9 +6,9 @@
 
 ## Why it exists
 
-The JavaFX UI is being implemented by Umer in parallel with the backend. To verify the auth flow + service-layer business logic without waiting for the GUI, `ConsoleApp` drives the same services from a `Scanner`/`System.out` shell.
+The JavaFX UI is being implemented by Umer in parallel with the backend. To verify auth and use-case service logic without waiting for the GUI, `ConsoleApp` drives the same services from a `Scanner`/`System.out` shell.
 
-Architectural payoff: anything `ConsoleApp` calls (`AuthService`, `UserDAO`, future `ShipmentService`, etc.) is inherently UI-agnostic. When the GUI lands, its controllers call the same methods — no service-layer changes required.
+Architectural payoff: anything `ConsoleApp` calls (`AuthService`, `ShipmentService`, future UC services, etc.) is UI-agnostic. When the GUI lands, its controllers call the same service methods — no service-layer changes required.
 
 ---
 
@@ -35,7 +35,7 @@ Right-click [`ConsoleApp.java`](../../src/alice/src/main/java/com/alice/ui/Conso
 | Register (UC-08) | ✅ Done — `AuthService.register()`, prints private key to console, auto-login on success |
 | Logout | ✅ Done — `AuthService.logout()`, returns to main menu |
 | Role-aware menu | ✅ Skeleton — separate menu per role; all UC options present but stubbed |
-| Initiate Shipment (UC-03) | ⏳ Stub `[Coming soon]` |
+| Initiate Shipment (UC-03) | ✅ Done — uses `ShipmentService.initiateShipment()` and `ApiClient` |
 | Accept Custody (UC-04) | ⏳ Stub |
 | Confirm Delivery (UC-05) | ⏳ Stub |
 | Report Damage (UC-06) | ⏳ Stub |
@@ -83,11 +83,20 @@ Press ENTER to continue...
 Auto-login as Omar Niazi [SENDER]
 
 === SENDER MENU — Omar Niazi ===
-1. Initiate Shipment [not yet implemented]
+1. Initiate Shipment
 2. Get Asset Status  [not yet implemented]
 3. View Audit Trail  [not yet implemented]
 0. Logout
 >
+
+--- Initiate Shipment (UC-03) ---
+Enter Receiver's Public Key: 04cccc...
+Enter Shipment Metadata (e.g. {"item":"Laptop"}): {"item":"Laptop"}
+Enter your Private Key (Hex) to sign the transaction: 3041...
+Processing...
+
+SUCCESS: Shipment Initiated!
+Asset ID: 87593cb4-a476-48dd-bdac-1bad0b10862a
 ```
 
 Logging out returns to the main menu, where the user can log back in (or as someone else).
@@ -96,36 +105,29 @@ Logging out returns to the main menu, where the user can log back in (or as some
 
 ## Adding behaviour to a stubbed menu option
 
-Walk-through for UC-03 (sender menu, option 1):
+For future UCs, follow the API-backed pattern in [project-design](../project-design.md#api-backed-uc-implementation-pattern). ConsoleApp should collect input, call a service, and print the result. It should not contain DB or blockchain persistence logic.
+
+Generic pattern:
 
 ```java
 // Before
 case "1" -> { /* fallthrough to "[Coming soon]" */ }
 
 // After
-case "1" -> doInitiateShipment(user);
+case "1" -> doSomeUseCase(user);
 
-private static void doInitiateShipment(User user) {
-    System.out.print("Receiver public key: ");
-    String receiverPK = sc.nextLine().trim();
-    System.out.print("Metadata JSON: ");
-    String metadata  = sc.nextLine();
-    System.out.print("Path to your private-key file: ");
-    String keyPath   = sc.nextLine().trim();
+private static void doSomeUseCase(User user) {
+    System.out.print("Asset ID: ");
+    String assetId = sc.nextLine().trim();
 
     try {
-        PrivateKey priv = CryptoUtil.hexToPrivateKey(Files.readString(Path.of(keyPath)).strip());
-        ShipmentAsset asset = shipmentService.initiateShipment(
-            user.getPublicKey(), receiverPK, metadata, priv
-        );
-        System.out.println("Shipment created. Asset ID: " + asset.getAssetId());
+        String result = someService.perform(user, assetId);
+        System.out.println("Done: " + result);
     } catch (Exception e) {
         System.out.println("Failed: " + e.getMessage());
     }
 }
 ```
-
-(Wire `shipmentService` once as a static field at the top of `ConsoleApp`.)
 
 See [docs/how-to-add-a-uc.md](../how-to-add-a-uc.md) for the full per-UC recipe.
 
