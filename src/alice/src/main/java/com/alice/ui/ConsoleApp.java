@@ -2,13 +2,17 @@ package com.alice.ui;
 
 import com.alice.model.User;
 import com.alice.service.AuthService;
+import com.alice.service.ShipmentService;
+import com.alice.api.ApiClient;
 
 import java.util.Scanner;
 
 public class ConsoleApp {
 
     private static final Scanner sc = new Scanner(System.in);
+    private static final ApiClient apiClient = new ApiClient();
     private static final AuthService authService = new AuthService();
+    private static final ShipmentService shipmentService = new ShipmentService(apiClient);
 
     public static void main(String[] args) {
         System.out.println("=============================");
@@ -138,7 +142,7 @@ public class ConsoleApp {
     private static void adminMenu(User user) {
         while (true) {
             System.out.println("\n=== ADMIN MENU — " + user.getFriendlyName() + " ===");
-            System.out.println("1.  Initiate Shipment         [not yet implemented]");
+            System.out.println("1.  Initiate Shipment");
             System.out.println("2.  Accept Custody            [not yet implemented]");
             System.out.println("3.  Confirm Delivery          [not yet implemented]");
             System.out.println("4.  Report Damage             [not yet implemented]");
@@ -154,6 +158,7 @@ public class ConsoleApp {
 
             String choice = sc.nextLine().trim();
             if (choice.equals("0")) { doLogout(); return; }
+            if (choice.equals("1")) { doInitiateShipment(user); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -163,7 +168,7 @@ public class ConsoleApp {
     private static void senderMenu(User user) {
         while (true) {
             System.out.println("\n=== SENDER MENU — " + user.getFriendlyName() + " ===");
-            System.out.println("1. Initiate Shipment [not yet implemented]");
+            System.out.println("1. Initiate Shipment");
             System.out.println("2. Get Asset Status  [not yet implemented]");
             System.out.println("3. View Audit Trail  [not yet implemented]");
             System.out.println("0. Logout");
@@ -171,6 +176,7 @@ public class ConsoleApp {
 
             String choice = sc.nextLine().trim();
             if (choice.equals("0")) { doLogout(); return; }
+            if (choice.equals("1")) { doInitiateShipment(user); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -216,5 +222,35 @@ public class ConsoleApp {
     private static void doLogout() {
         AuthService.logout();
         System.out.println("Logged out.");
+    }
+
+    // ── UC-03: Initiate Shipment ──────────────────────────────────────────────
+
+    private static void doInitiateShipment(User user) {
+        System.out.println("\n--- Initiate Shipment (UC-03) ---");
+        
+        System.out.print("Enter Receiver's Public Key: ");
+        String receiverPK = sc.nextLine().trim();
+        
+        System.out.print("Enter Shipment Metadata (e.g. {\"item\":\"Laptop\"}): ");
+        String metadata = sc.nextLine().trim();
+        
+        String privateKeyConfig = AuthService.getCurrentPrivateKey();
+        if (privateKeyConfig == null) {
+            System.out.print("Enter your Private Key (Hex) to sign the transaction: ");
+            privateKeyConfig = sc.nextLine().trim();
+        } else {
+            System.out.println("Using Private Key from session...");
+        }
+
+        try {
+            System.out.println("Processing...");
+            String assetId = shipmentService.initiateShipment(user, receiverPK, metadata, privateKeyConfig);
+            System.out.println("\n✅ SUCCESS: Shipment Initiated!");
+            System.out.println("Asset ID: " + assetId);
+        } catch (Exception e) {
+            System.out.println("\n❌ ERROR: Failed to initiate shipment.");
+            System.out.println("Reason: " + e.getMessage());
+        }
     }
 }

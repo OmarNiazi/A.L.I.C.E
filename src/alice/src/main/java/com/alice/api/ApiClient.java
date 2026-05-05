@@ -116,4 +116,25 @@ public class ApiClient {
     public record RegisterResult(String publicKey, String username,
                                  String friendlyName, String role,
                                  String privateKey) {}
+
+    // ── Shipments ──────────────────────────────────────────────────────────────
+
+    /**
+     * UC-03: Initiate Shipment.
+     */
+    public boolean initiateShipment(com.alice.blockchain.InitiateTransaction tx, String metadataJson) throws IOException {
+        record Payload(String assetId, String senderPK, String receiverPK, String metadataJson, long timestamp, String signature) {}
+
+        Payload p = new Payload(
+            tx.getAssetId(),
+            tx.getSenderPK(),
+            tx.getReceiverPK(),
+            tx.getMetadataJson(),
+            tx.getTimestamp(),
+            tx.getSignature()
+        );
+
+        HttpResponse<String> res = post("/api/shipments/initiate", GSON.toJson(p));
+        return res.statusCode() == 200;
+    }
 }
