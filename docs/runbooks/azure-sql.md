@@ -137,6 +137,27 @@ For Java DAO compatibility, also update the relevant DAO + tests in the same com
 
 ---
 
+## 2026-05-06 migration — public_key VARCHAR(130) → VARCHAR(200)
+
+**Why:** secp256r1 X.509 DER hex is 182 chars. Old `VARCHAR(130)` forced API-side truncation, which broke ECDSA signature verification — blocking UC-04..UC-06. Widened to `VARCHAR(200)` (18-char margin) and dropped truncation in `alice-api/.../service/AuthService.register`.
+
+**Apply on Azure SQL** (via Portal Query editor or Azure Data Studio):
+
+Easiest path — full reset (kills the one sample shipment, reseeds 4 admins):
+
+1. Run the DROP block from "Resetting the schema" → "Full reset" above.
+2. Run [`database/alice_database_setup_azure.sql`](../../database/alice_database_setup_azure.sql) (already updated to VARCHAR(200)).
+3. Run [`database/alice_seed_data_azure.sql`](../../database/alice_seed_data_azure.sql) (already updated).
+4. Smoke check: `SELECT TOP 1 public_key FROM dbo.Users;` — confirm column is VARCHAR(200) via `EXEC sp_help 'dbo.Users';`.
+5. Push the alice-api code (already on disk locally, drop-truncation commit) → GitHub Actions deploys.
+6. Verify: register a new user via ConsoleApp → log into Azure SQL → `SELECT LEN(public_key) FROM dbo.Users WHERE username = '<new>';` should return 182.
+
+**Online ALTER alternative** (preserves existing data, but ~20 ALTER statements needed because of FK references on `IdentityAlias.owner_pk` and `AuthenticationSession.public_key`). Skip unless the sample shipment matters — it does not.
+
+**Existing seed admins** (alice/bob/charlie/omar) keep their `'04' + 'X'*128` placeholder keys. Those are 130 chars — still fit in VARCHAR(200) — but are NOT decodable as DER, so they cannot have signatures verified. They remain login-only test users. Any UC needing signature verification must use a freshly registered user.
+
+---
+
 ## Rotating the password
 
 If the `alice-admin` password is ever leaked (config.properties committed, etc.):

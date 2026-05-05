@@ -88,6 +88,13 @@ public class CryptoUtilTest {
         assertTrue(publicKeyHex.matches("[0-9a-f]+"), "Public key hex must be lowercase hex");
     }
 
+    // Pins schema column width: secp256r1 X.509 SubjectPublicKeyInfo DER = 91 bytes = 182 hex chars.
+    // Users.public_key is VARCHAR(200) — widening this constant requires schema migration.
+    @Test
+    void publicKeyToHex_secp256r1_x509Der_hexLengthIs182() {
+        assertEquals(182, publicKeyHex.length());
+    }
+
     // ── Hex round-trips ───────────────────────────────────────────────────────
 
     @Test

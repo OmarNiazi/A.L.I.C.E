@@ -28,7 +28,7 @@ RegisterController.onRegister()    OR    ConsoleApp.doRegister()
   → AuthService.register(username, password, name, role)
       → UserDAO.usernameExists(username)        // reject duplicates → IllegalArgumentException
       → CryptoUtil.generateKeyPair()            // EC secp256r1
-      → CryptoUtil.publicKeyToHex()             // truncated to 130 chars
+      → CryptoUtil.publicKeyToHex()             // 182-char X.509 DER hex, no truncation
       → CryptoUtil.sha256(password)
       → UserDAO.register(pk, username, hash, name, role)
       → AuthService.currentPrivateKeyHex = privateKey
@@ -92,7 +92,7 @@ JavaFX dashboards currently use a placeholder `DashboardController`. Each will g
 
 ## Key Pair Convention
 - Algorithm: EC `secp256r1` (P-256). Note: the original design referenced `secp256k1` (Bitcoin's curve); we use `secp256r1` because it's supported by JDK SunEC by default.
-- Public key: hex-encoded DER format, truncated to 130 chars, stored as `Users.public_key VARCHAR(130) PRIMARY KEY`
+- Public key: hex-encoded X.509 DER format, full-length 182 chars, stored as `Users.public_key VARCHAR(200) PRIMARY KEY` (18-char margin)
 - Private key: hex-encoded DER format. JavaFX flow saves it to a `.txt` file via `FileChooser`. Console flow prints it to stdout — user copies it manually.
 - Private keys are NEVER stored in the DB.
 - Used for: signing blockchain transactions (custody transfer, delivery confirmation, damage report).

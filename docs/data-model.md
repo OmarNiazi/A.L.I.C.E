@@ -27,7 +27,7 @@ The chain. One row per mined block.
 | `merkle_root` | `CHAR(64)` | Optional; computed across all txs in block |
 | `block_timestamp` | `DATETIME2(3)` | Wall-clock at mining |
 | `nonce` | `BIGINT` | Reserved for proof-of-work; currently null |
-| `miner_public_key` | `VARCHAR(130)` | Miner identity; currently null |
+| `miner_public_key` | `VARCHAR(200)` | Miner identity; currently null |
 | `transaction_count` | `INT` | Denormalised count |
 | `synced_at` | `DATETIME2(3)` | When this row was inserted |
 
@@ -39,10 +39,10 @@ The thing being shipped. Identified by UUID.
 | Column | Type | Notes |
 |---|---|---|
 | `asset_id` | `UNIQUEIDENTIFIER PK` | UUID |
-| `sender_public_key` | `VARCHAR(130)` | Original sender |
-| `intended_receiver_public_key` | `VARCHAR(130)` | Intended recipient |
+| `sender_public_key` | `VARCHAR(200)` | Original sender |
+| `intended_receiver_public_key` | `VARCHAR(200)` | Intended recipient |
 | `metadata_json` | `NVARCHAR(MAX)` | Free-form: weight, dimensions, fragility, etc. |
-| `current_holder_public_key` | `VARCHAR(130)` | Mutable; updated on custody transfer |
+| `current_holder_public_key` | `VARCHAR(200)` | Mutable; updated on custody transfer |
 | `current_status` | `VARCHAR(20)` | Mutable; one of `CREATED`, `IN_TRANSIT`, `DELIVERED`, `DAMAGED`, `DELIVERED_DAMAGED` |
 | `is_damaged` | `BIT` | Mutable; set by damage report |
 | `genesis_timestamp` | `DATETIME2(3)` | When the asset was created |
@@ -61,11 +61,11 @@ One row per signed transaction in any block.
 | `sequence_in_block` | `INT` | Position within the block |
 | `asset_id` | `UNIQUEIDENTIFIER FK→ShipmentAsset` | Which asset this tx affects |
 | `tx_type` | `VARCHAR(20)` | One of `GENESIS`, `CUSTODY_TRANSFER`, `DELIVERY`, `DAMAGE_FLAG` |
-| `sender_public_key` | `VARCHAR(130)` | Tx author (for custody this is the *from*) |
-| `receiver_public_key` | `VARCHAR(130)` | Optional |
+| `sender_public_key` | `VARCHAR(200)` | Tx author (for custody this is the *from*) |
+| `receiver_public_key` | `VARCHAR(200)` | Optional |
 | `signature` | `VARCHAR(512)` | EC-DSA hex signature of `formatPayload()` |
 | `tx_timestamp` | `DATETIME2(3)` | Transaction time |
-| `payload_json` | `NVARCHAR(MAX)` | Optional human-readable payload |
+| `payload_json` | `NVARCHAR(MAX)` | Raw signed payload (`tx.formatPayload()`); used by UC-11 to recompute `tx_hash` without per-UC payload formatters in the API. |
 
 Constraints: `chk_tx_type` enforces the four types; `uq_tx_blockseq` prevents duplicate (block, sequence) pairs.
 
@@ -84,7 +84,7 @@ Registered participants. Public key is the primary key.
 
 | Column | Type | Notes |
 |---|---|---|
-| `public_key` | `VARCHAR(130) PK` | EC public key, hex-encoded DER, truncated to 130 chars |
+| `public_key` | `VARCHAR(200) PK` | EC public key, hex-encoded X.509 DER (secp256r1, 182 chars). 18 chars margin. |
 | `username` | `NVARCHAR(50) UNIQUE` | Login handle |
 | `password_hash` | `VARCHAR(64)` | SHA-256 hex (lowercase). See ADR-003. |
 | `friendly_name` | `NVARCHAR(100)` | Display name |
@@ -101,9 +101,9 @@ Per-user address book entries — friendly names for other people's public keys.
 | Column | Type | Notes |
 |---|---|---|
 | `alias_id` | `INT IDENTITY PK` | Synthetic |
-| `owner_pk` | `VARCHAR(130) FK→Users` | Who owns this alias entry |
+| `owner_pk` | `VARCHAR(200) FK→Users` | Who owns this alias entry |
 | `friendly_name` | `NVARCHAR(100)` | "Mom", "Office", etc. |
-| `mapped_public_key` | `VARCHAR(130)` | The public key being aliased |
+| `mapped_public_key` | `VARCHAR(200)` | The public key being aliased |
 | `notes` | `NVARCHAR(500)` | Optional |
 | `created_at` | `DATETIME2(3)` | When the alias was added |
 
@@ -121,7 +121,7 @@ Login session log.
 | Column | Type | Notes |
 |---|---|---|
 | `session_id` | `UNIQUEIDENTIFIER PK` | Auto-generated |
-| `public_key` | `VARCHAR(130) FK→Users` | Who is logged in |
+| `public_key` | `VARCHAR(200) FK→Users` | Who is logged in |
 | `role` | `VARCHAR(20)` | Snapshotted at login |
 | `login_time` | `DATETIME2(3)` | Auto |
 | `logout_time` | `DATETIME2(3)` NULL | Set on logout |
@@ -137,7 +137,7 @@ UC-11 results.
 |---|---|---|
 | `check_id` | `BIGINT IDENTITY PK` | |
 | `performed_at` | `DATETIME2(3)` | Auto |
-| `performed_by_public_key` | `VARCHAR(130)` | Optional |
+| `performed_by_public_key` | `VARCHAR(200)` | Optional |
 | `blocks_checked` | `INT` | |
 | `result` | `VARCHAR(20)` | `INTACT` / `TAMPERED` / `INCOMPLETE` (`chk_integrity_result`) |
 | `mismatched_block_height` | `INT` | If `TAMPERED` |

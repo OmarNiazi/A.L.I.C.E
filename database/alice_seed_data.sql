@@ -41,9 +41,9 @@ GO
 -- Block 3: Charlie confirms delivery
 -- ============================================================
 
-DECLARE @alice_pk   VARCHAR(130) = '04' + REPLICATE('a', 128);
-DECLARE @bob_pk     VARCHAR(130) = '04' + REPLICATE('b', 128);
-DECLARE @charlie_pk VARCHAR(130) = '04' + REPLICATE('c', 128);
+DECLARE @alice_pk   VARCHAR(200) = '04' + REPLICATE('a', 128);
+DECLARE @bob_pk     VARCHAR(200) = '04' + REPLICATE('b', 128);
+DECLARE @charlie_pk VARCHAR(200) = '04' + REPLICATE('c', 128);
 
 DECLARE @asset_id UNIQUEIDENTIFIER = 'aaaaaaaa-bbbb-cccc-dddd-111111111111';
 

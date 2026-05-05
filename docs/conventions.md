@@ -68,8 +68,8 @@ Add a comment **only** when the *why* is non-obvious — a hidden constraint, a 
 
 ```java
 // Good — explains the why
-// Truncate to 130 chars to fit VARCHAR(130) in dbo.Users.public_key
-if (publicKeyHex.length() > 130) publicKeyHex = publicKeyHex.substring(0, 130);
+// Hold update lock until commit so no concurrent writer reads the same MAX(block_height)
+"SELECT ISNULL(MAX(block_height), 0) FROM dbo.Block WITH (UPDLOCK, HOLDLOCK)"
 
 // Bad — restates the code
 // Loop through all transactions

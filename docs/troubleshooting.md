@@ -268,12 +268,13 @@ Diagnosis:
 
 #### Public key and signature pitfalls
 
-Current registration truncates public keys to fit `Users.public_key VARCHAR(130)`. Full DER-encoded public key hex is longer, and `CryptoUtil.verify()` needs the full key. A write can appear successful if the API stores signatures without verifying them, but later signature verification can fail.
+Public keys are stored full-length: `Users.public_key VARCHAR(200)` holds the 182-char secp256r1 X.509 DER hex with margin. `AuthService.register()` no longer truncates. ECDSA verification (`CryptoUtil.verify`) works against any registered user's stored public key.
+
+Legacy admins seeded as `'04' + REPLICATE('a', 128)` (130 chars) are NOT decodable as DER and cannot have their signatures verified. They are placeholder login-only users for UC-09/UC-10 dashboard data. Any UC that requires signature verification must use a freshly-registered user (whose `Users.public_key` is real DER).
 
 Take care:
-- Do not assume a DB-stored truncated public key can verify ECDSA signatures.
-- Before adding API-side signature verification, decide whether to store full public keys, store a key fingerprint separately, or change the schema.
 - Keep private keys client-side only. The API should receive signatures, not private keys.
+- Width regression guard: `CryptoUtilTest.publicKeyToHex_secp256r1_x509Der_hexLengthIs182` pins the 182-char invariant. If you change curves or encoding, that test fires.
 
 ### AuthServiceTest integration tests fail with IOException / timeout
 

@@ -16,7 +16,7 @@ CREATE TABLE dbo.Block (
     merkle_root         CHAR(64)        NULL,
     block_timestamp     DATETIME2(3)    NOT NULL,
     nonce               BIGINT          NULL,
-    miner_public_key    VARCHAR(130)    NULL,
+    miner_public_key    VARCHAR(200)    NULL,
     transaction_count   INT             NOT NULL DEFAULT 0,
     synced_at           DATETIME2(3)    NOT NULL DEFAULT SYSUTCDATETIME()
 );
@@ -27,10 +27,10 @@ GO
 
 CREATE TABLE dbo.ShipmentAsset (
     asset_id                        UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
-    sender_public_key               VARCHAR(130)     NOT NULL,
-    intended_receiver_public_key    VARCHAR(130)     NOT NULL,
+    sender_public_key               VARCHAR(200)     NOT NULL,
+    intended_receiver_public_key    VARCHAR(200)     NOT NULL,
     metadata_json                   NVARCHAR(MAX)    NULL,
-    current_holder_public_key       VARCHAR(130)     NOT NULL,
+    current_holder_public_key       VARCHAR(200)     NOT NULL,
     current_status                  VARCHAR(20)      NOT NULL DEFAULT 'CREATED',
     is_damaged                      BIT              NOT NULL DEFAULT 0,
     genesis_timestamp               DATETIME2(3)     NOT NULL,
@@ -54,8 +54,8 @@ CREATE TABLE dbo.LedgerTransaction (
     sequence_in_block   INT                 NOT NULL,
     asset_id            UNIQUEIDENTIFIER    NOT NULL,
     tx_type             VARCHAR(20)         NOT NULL,
-    sender_public_key   VARCHAR(130)        NOT NULL,
-    receiver_public_key VARCHAR(130)        NULL,
+    sender_public_key   VARCHAR(200)        NOT NULL,
+    receiver_public_key VARCHAR(200)        NULL,
     signature           VARCHAR(512)        NOT NULL,
     tx_timestamp        DATETIME2(3)        NOT NULL,
     payload_json        NVARCHAR(MAX)       NULL,
@@ -76,8 +76,8 @@ CREATE TABLE dbo.CustodyRecord (
     custody_id          BIGINT              IDENTITY(1,1) NOT NULL PRIMARY KEY,
     tx_id               BIGINT              NOT NULL UNIQUE,
     asset_id            UNIQUEIDENTIFIER    NOT NULL,
-    from_public_key     VARCHAR(130)        NOT NULL,
-    to_public_key       VARCHAR(130)        NOT NULL,
+    from_public_key     VARCHAR(200)        NOT NULL,
+    to_public_key       VARCHAR(200)        NOT NULL,
     transfer_timestamp  DATETIME2(3)        NOT NULL,
     signature           VARCHAR(512)        NOT NULL,
     CONSTRAINT fk_custody_tx    FOREIGN KEY (tx_id)    REFERENCES dbo.LedgerTransaction(tx_id),
@@ -92,7 +92,7 @@ CREATE TABLE dbo.DamageAssessment (
     damage_id               BIGINT              IDENTITY(1,1) NOT NULL PRIMARY KEY,
     tx_id                   BIGINT              NOT NULL UNIQUE,
     asset_id                UNIQUEIDENTIFIER    NOT NULL,
-    reported_by_public_key  VARCHAR(130)        NOT NULL,
+    reported_by_public_key  VARCHAR(200)        NOT NULL,
     damage_description      NVARCHAR(500)       NOT NULL,
     reported_at             DATETIME2(3)        NOT NULL,
     CONSTRAINT fk_damage_tx    FOREIGN KEY (tx_id)    REFERENCES dbo.LedgerTransaction(tx_id),
@@ -107,7 +107,7 @@ CREATE TABLE dbo.DeliveryReceipt (
     receipt_id          BIGINT              IDENTITY(1,1) NOT NULL PRIMARY KEY,
     tx_id               BIGINT              NOT NULL UNIQUE,
     asset_id            UNIQUEIDENTIFIER    NOT NULL UNIQUE,
-    receiver_public_key VARCHAR(130)        NOT NULL,
+    receiver_public_key VARCHAR(200)        NOT NULL,
     delivery_status     VARCHAR(20)         NOT NULL,
     final_signature     VARCHAR(512)        NOT NULL,
     delivered_at        DATETIME2(3)        NOT NULL,
@@ -122,7 +122,7 @@ GO
 -- ============================================================
 
 CREATE TABLE dbo.Users (
-    public_key      VARCHAR(130)    NOT NULL PRIMARY KEY,
+    public_key      VARCHAR(200)    NOT NULL PRIMARY KEY,
     username        NVARCHAR(50)    NOT NULL UNIQUE,
     password_hash   VARCHAR(64)     NOT NULL,
     friendly_name   NVARCHAR(100)   NOT NULL,
@@ -137,9 +137,9 @@ GO
 
 CREATE TABLE dbo.IdentityAlias (
     alias_id            INT             IDENTITY(1,1) NOT NULL PRIMARY KEY,
-    owner_pk            VARCHAR(130)    NOT NULL,
+    owner_pk            VARCHAR(200)    NOT NULL,
     friendly_name       NVARCHAR(100)   NOT NULL,
-    mapped_public_key   VARCHAR(130)    NOT NULL,
+    mapped_public_key   VARCHAR(200)    NOT NULL,
     notes               NVARCHAR(500)   NULL,
     created_at          DATETIME2(3)    NOT NULL DEFAULT SYSUTCDATETIME(),
     CONSTRAINT fk_alias_owner    FOREIGN KEY (owner_pk) REFERENCES dbo.Users(public_key),
@@ -156,7 +156,7 @@ GO
 
 CREATE TABLE dbo.AuthenticationSession (
     session_id  UNIQUEIDENTIFIER NOT NULL PRIMARY KEY DEFAULT NEWID(),
-    public_key  VARCHAR(130)     NOT NULL,
+    public_key  VARCHAR(200)     NOT NULL,
     role        VARCHAR(20)      NOT NULL,
     login_time  DATETIME2(3)     NOT NULL DEFAULT SYSUTCDATETIME(),
     logout_time DATETIME2(3)     NULL,
@@ -172,7 +172,7 @@ GO
 CREATE TABLE dbo.IntegrityCheckLog (
     check_id                BIGINT          IDENTITY(1,1) NOT NULL PRIMARY KEY,
     performed_at            DATETIME2(3)    NOT NULL DEFAULT SYSUTCDATETIME(),
-    performed_by_public_key VARCHAR(130)    NULL,
+    performed_by_public_key VARCHAR(200)    NULL,
     blocks_checked          INT             NOT NULL,
     result                  VARCHAR(20)     NOT NULL,
     mismatched_block_height INT             NULL,
@@ -252,7 +252,7 @@ END;
 GO
 
 CREATE PROCEDURE dbo.sp_GetMyAssets
-    @public_key VARCHAR(130)
+    @public_key VARCHAR(200)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -275,7 +275,7 @@ END;
 GO
 
 CREATE PROCEDURE dbo.sp_GetUser
-    @public_key VARCHAR(130)
+    @public_key VARCHAR(200)
 AS
 BEGIN
     SET NOCOUNT ON;

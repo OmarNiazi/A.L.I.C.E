@@ -104,7 +104,9 @@ Checklist for every API-backed UC:
 8. Update `docs/areas/api.md`, `docs/areas/console-app.md`, and this UC status table.
 9. After deploy, verify Azure Log stream shows the expected request and status.
 
-Known architectural risk: `Users.public_key` is currently `VARCHAR(130)`, while full DER-encoded EC public keys are longer. Writes can succeed even when future signature verification would fail against truncated keys. Before adding strict API-side signature verification, decide whether to store full public keys, add a fingerprint column, or migrate the schema.
+Public keys are stored full-length in `Users.public_key VARCHAR(200)` (182-char secp256r1 X.509 DER hex + 18-char margin). API-side ECDSA verification is unblocked but not yet enforced — when UC-04..UC-06 add `CryptoUtil.verify` checks, they can rely on the stored key being decodable.
+
+Pre-existing seed admins (`alice/bob/charlie/omar`) use 130-char placeholder keys (`'04' + 'X'*128`) and are NOT decodable as DER. They are login-only test users. Any UC requiring signature verification must use a freshly registered user.
 
 ## Design Deviations
 
@@ -130,8 +132,8 @@ All clients share one central SQL Server, so node-to-node sync (UC-07) and block
 | Convention | Value |
 |---|---|
 | Password hashing | SHA-256 via `java.security.MessageDigest`, lowercase 64-char hex |
-| Key pair algorithm | EC secp256k1 via `java.security.KeyPairGenerator` |
-| Public key storage | Hex-encoded DER, truncated to 130 chars (`VARCHAR(130)`) |
+| Key pair algorithm | EC secp256r1 via `java.security.KeyPairGenerator` (NIST P-256) |
+| Public key storage | Hex-encoded X.509 DER, full-length 182 chars (`VARCHAR(200)`, 18-char margin) |
 | Private key delivery | Saved to `.txt` file by user at registration — never stored in DB |
 | Scene navigation | `App.loadScene("screen.fxml")` — static method, CSS auto-applied |
 | Session state | `AuthService.getCurrentUser()` — static field, cleared on logout |

@@ -35,10 +35,6 @@ public class AuthService {
         String privateKeyHex  = CryptoUtil.privateKeyToHex(keyPair.getPrivate());
         String passwordHash   = CryptoUtil.sha256(password);
 
-        if (publicKeyHex.length() > 130) {
-            publicKeyHex = publicKeyHex.substring(0, 130);
-        }
-
         userDAO.register(publicKeyHex, username, passwordHash, friendlyName, role);
 
         return new RegisterResponse(
