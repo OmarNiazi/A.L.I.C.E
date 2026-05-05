@@ -140,6 +140,75 @@ The `JAVA_TOOL_OPTIONS` environment variable is forcing a non-UTF-8 encoding. Th
 
 ---
 
+## REST API (alice-api)
+
+### Login / register hangs for 30-60 seconds, then succeeds
+
+Normal. Azure SQL serverless auto-pauses after 60 min idle. The API holds the connection attempt open until the DB wakes up (~30-60s). No action needed — just wait.
+
+If it hangs indefinitely (>90s): check the App Service is running (Azure Portal → `alice-api` → Overview → Status = Running).
+
+### `Connection error: connect timed out` or similar IOException in ConsoleApp
+
+The App Service is unreachable. Common causes:
+
+1. **App Service stopped** — Portal → `alice-api` → Overview → Start.
+2. **IPv6 routing broken** — If you recently changed network or re-enabled IPv6, GitHub and Azure endpoints may be unreachable. Fix: disable IPv6 on the Wi-Fi adapter (ncpa.cpl → adapter properties → uncheck IPv6). This was a confirmed blocker on the dev machine.
+3. **GitHub Actions deploy failed mid-way** — App Service may be in a bad state. Portal → `alice-api` → Restart, then wait 60s.
+
+### `Connection error: (503) / ApplicationError`
+
+App Service is up but the JAR crashed on startup. Check the log stream:
+
+Portal → `alice-api` → **Log stream** — look for the error.
+
+Most common cause: missing or wrong `DB_PASSWORD` env var.
+
+Fix: Portal → `alice-api` → Settings → Environment variables → verify `DB_PASSWORD` is set and correct. Apply → app restarts automatically.
+
+### `Login failed (500): Database error: ...`
+
+API reached the DB but the query failed. Causes:
+- Wrong `DB_USER` or `DB_PASSWORD` in App Service env vars
+- Azure SQL schema out of sync (e.g. `sp_LoginUser` dropped) — re-run `alice_database_setup_azure.sql`
+- DB quota exhausted (100k vCore-seconds/month) — check Portal → `ALICE_Database` → Compute + storage
+
+### AuthServiceTest integration tests fail with IOException / timeout
+
+`AuthServiceTest` now tests end-to-end through the API. Tests require:
+- Internet access from the machine running them
+- App Service running and healthy
+- Azure SQL not exhausted
+
+If the App Service is down or sleeping, tests will time out after 60s per call. Fix the App Service first, then re-run.
+
+Note: `cleanUsers()` still uses `DBConnection` directly (direct JDBC for cleanup) — so `config.properties` is still required to run integration tests, even though `AuthService` itself no longer uses it.
+
+### "How do I see what requests hit the API in real time?"
+
+Azure Portal → `alice-api` → **Log stream** → connect → log in from ConsoleApp. You should see:
+
+```
+DEBUG  POST "/api/auth/login", parameters={}
+INFO   HikariPool-1 - Start completed.   ← only on first request after idle
+DEBUG  Completed 200 OK
+```
+
+DispatcherServlet DEBUG logging is already enabled in `application.properties`.
+
+### The API URL changed / App Service was recreated
+
+`ApiClient.java` has the URL hardcoded:
+
+```java
+private static final String BASE_URL =
+    "https://alice-api-ecd6fmexb3csacf5.southeastasia-01.azurewebsites.net";
+```
+
+If the App Service is ever recreated (different name), update this constant and commit. The URL is stable as long as the App Service name `alice-api` and slot `Production` don't change.
+
+---
+
 ## Auth flow
 
 ### Registered a user, then logged out, now can't log in
