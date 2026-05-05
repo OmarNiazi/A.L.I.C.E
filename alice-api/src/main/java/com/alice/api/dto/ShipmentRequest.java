@@ -6,6 +6,7 @@ public record ShipmentRequest(
     String receiverPK,
     String metadataJson,
     long timestamp,
-    String signature
+    String signature,
+    String payload
 ) {}
 

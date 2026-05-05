@@ -123,7 +123,7 @@ public class ApiClient {
      * UC-03: Initiate Shipment.
      */
     public boolean initiateShipment(com.alice.blockchain.InitiateTransaction tx, String metadataJson) throws IOException {
-        record Payload(String assetId, String senderPK, String receiverPK, String metadataJson, long timestamp, String signature) {}
+        record Payload(String assetId, String senderPK, String receiverPK, String metadataJson, long timestamp, String signature, String payload) {}
 
         Payload p = new Payload(
             tx.getAssetId(),
@@ -131,7 +131,8 @@ public class ApiClient {
             tx.getReceiverPK(),
             tx.getMetadataJson(),
             tx.getTimestamp(),
-            tx.getSignature()
+            tx.getSignature(),
+            tx.formatPayload()
         );
 
         HttpResponse<String> res = post("/api/shipments/initiate", GSON.toJson(p));

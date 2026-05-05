@@ -138,9 +138,12 @@ Creates a shipment asset and the first ledger entry for that asset. The desktop 
   "receiverPK":   "04cccccccccccccccccccccccccccccccccccccccccccc...",
   "metadataJson": "{\"item\":\"Laptop\"}",
   "timestamp":    1714935157000,
-  "signature":    "3045022100..."
+  "signature":    "3045022100...",
+  "payload":      "GENESIS|<assetId>|<senderPK>|<receiverPK>|<sha256(metadataJson)>|<timestamp>"
 }
 ```
+
+The `payload` field is the exact string the desktop signed (`InitiateTransaction.formatPayload()`). The API does NOT recompute it per UC; it uses the client-supplied `payload` for `tx_hash` and persists it in `LedgerTransaction.payload_json`. This keeps per-UC payload formulas in one place (the domain) so UC-04..UC-06 plug into the same flow.
 
 **Responses:**
 
@@ -157,14 +160,15 @@ ShipmentAsset -> Block -> LedgerTransaction
 
 `LedgerTransaction.block_height` references `Block.block_height`, and `LedgerTransaction.asset_id` references `ShipmentAsset.asset_id`, so parent rows must be inserted before the ledger row.
 
-Hashing must match the desktop domain contract:
+Hashing on the API side:
 
 ```text
-payload    = InitiateTransaction.formatPayload()
-txHash     = sha256(payload + signature)
-merkleRoot = sha256(txHash)              # one transaction block
+txHash     = sha256(req.payload + req.signature)        # payload supplied by client
+merkleRoot = sha256(txHash)                              # one transaction block
 blockHash  = sha256(height + previousHash + merkleRoot + blockTimestamp)
 ```
+
+`block_timestamp` is the API's `System.currentTimeMillis()` at insert time; `tx_timestamp` is the client-signed `req.timestamp`. UC-11 reconstruction reads both columns separately.
 
 If this endpoint returns `404` in Azure Log stream, the deployed App Service JAR does not contain the route yet. If it returns `500`, the route exists and `ShipmentDAO` or Azure SQL failed. See [troubleshooting](../troubleshooting.md#desktop--consoleapp--api--database-workflow-fails).
 
@@ -198,7 +202,7 @@ No credentials are hardcoded. The `application.properties` file uses `${VAR:defa
 
 **Same crypto as desktop** — `CryptoUtil.sha256()` uses `MessageDigest("SHA-256")` with UTF-8 bytes, identical to the desktop module. Password hashes are compatible. Key pairs use `secp256r1` (same as desktop).
 
-**Public key truncation** — `publicKeyToHex()` returns a full DER-encoded EC key (~182 hex chars). The `Users.public_key` column is `VARCHAR(130)`, so `AuthService.register()` truncates to 130 characters. This is consistent with the desktop's registration flow.
+**Full public key storage** — `publicKeyToHex()` returns a 182-char secp256r1 X.509 DER hex. `Users.public_key VARCHAR(200)` stores it untruncated (18-char margin). `AuthService.register()` does NOT truncate. This unblocks ECDSA verification for UC-04..UC-06.
 
 **API owns persistence for migrated UCs** — desktop services should build/sign domain requests and call `ApiClient`; API DAOs should perform DB writes. Direct desktop JDBC is legacy for migrated flows.
 

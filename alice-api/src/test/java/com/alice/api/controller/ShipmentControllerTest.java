@@ -27,7 +27,7 @@ class ShipmentControllerTest {
 
         mockDao = new ShipmentDAO(null) {
             @Override
-            public void insertShipment(String assetId, String senderPK, String receiverPK, String metadataJson, long timestamp, String signature) throws SQLException {
+            public void insertShipment(String assetId, String senderPK, String receiverPK, String metadataJson, long timestamp, String signature, String payload) throws SQLException {
                 if (simulateSqlException) {
                     throw new SQLException("Simulated connection failure");
                 }
@@ -42,7 +42,7 @@ class ShipmentControllerTest {
 
     @Test
     void initiateShipment_validRequest_returnsOk200() {
-        ShipmentRequest req = new ShipmentRequest("asset1", "sender", "recv", "{}", 1000L, "sig");
+        ShipmentRequest req = new ShipmentRequest("asset1", "sender", "recv", "{}", 1000L, "sig", "GENESIS|asset1|sender|recv|hash|1000");
         ResponseEntity<?> res = controller.initiateShipment(req);
         assertEquals(HttpStatus.OK, res.getStatusCode());
     }
@@ -50,7 +50,7 @@ class ShipmentControllerTest {
     @Test
     void initiateShipment_sqlExceptionInDao_returns500() {
         simulateSqlException = true;
-        ShipmentRequest req = new ShipmentRequest("asset1", "sender", "recv", "{}", 1000L, "sig");
+        ShipmentRequest req = new ShipmentRequest("asset1", "sender", "recv", "{}", 1000L, "sig", "GENESIS|asset1|sender|recv|hash|1000");
         ResponseEntity<?> res = controller.initiateShipment(req);
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
     }
@@ -58,7 +58,7 @@ class ShipmentControllerTest {
     @Test
     void initiateShipment_sqlExceptionInDao_bodyContainsErrorMessage() {
         simulateSqlException = true;
-        ShipmentRequest req = new ShipmentRequest("asset1", "sender", "recv", "{}", 1000L, "sig");
+        ShipmentRequest req = new ShipmentRequest("asset1", "sender", "recv", "{}", 1000L, "sig", "GENESIS|asset1|sender|recv|hash|1000");
         ResponseEntity<?> res = controller.initiateShipment(req);
         assertTrue(res.getBody().toString().contains("Database error"));
         assertTrue(res.getBody().toString().contains("Simulated connection failure"));
@@ -67,7 +67,7 @@ class ShipmentControllerTest {
     @Test
     void initiateShipment_runtimeExceptionInDao_returns500() {
         simulateGenericException = true;
-        ShipmentRequest req = new ShipmentRequest("asset1", "sender", "recv", "{}", 1000L, "sig");
+        ShipmentRequest req = new ShipmentRequest("asset1", "sender", "recv", "{}", 1000L, "sig", "GENESIS|asset1|sender|recv|hash|1000");
         ResponseEntity<?> res = controller.initiateShipment(req);
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
     }
@@ -75,7 +75,7 @@ class ShipmentControllerTest {
     @Test
     void initiateShipment_nullAssetId_throwsIllegalArgumentInDao_returns500() {
         // ShipmentController implicitly catches all Exceptions mapping to 500
-        ShipmentRequest req = new ShipmentRequest(null, "sender", "recv", "{}", 1000L, "sig");
+        ShipmentRequest req = new ShipmentRequest(null, "sender", "recv", "{}", 1000L, "sig", "GENESIS|null|sender|recv|hash|1000");
         ResponseEntity<?> res = controller.initiateShipment(req);
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("Asset ID null"));

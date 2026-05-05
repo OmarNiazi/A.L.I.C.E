@@ -24,7 +24,8 @@ public class ShipmentController {
                 req.receiverPK(),
                 req.metadataJson(),
                 req.timestamp(),
-                req.signature()
+                req.signature(),
+                req.payload()
             );
             return ResponseEntity.ok().build();
         } catch (Exception e) {
