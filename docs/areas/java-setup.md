@@ -19,7 +19,7 @@ src/alice/                  ← Maven project root
     │   └── resources/
     │       ├── config.properties     ← gitignored — copy from /config.properties.example
     │       ├── fxml/                 ← One .fxml file per screen
-    │       └── css/styles.css        ← Single shared dark theme
+    │       └── css/styles.css        ← Single shared theme (modern-classic, see gui.md)
     └── test/java/                    ← Mirror of main package structure
 ```
 
@@ -69,22 +69,7 @@ FXML files live in `src/main/resources/fxml/`. CSS is auto-applied in `App.loadS
 ## CSS Conventions
 Single file: `styles.css`. Don't add per-screen stylesheets — extend existing classes.
 
-| Class | Used on |
-|---|---|
-| `.root` | Root VBox of every screen |
-| `.header` | Top banner with app title |
-| `.app-title` | "A.L.I.C.E" heading |
-| `.app-subtitle` | Tagline below the title |
-| `.form-box` | Form container VBox |
-| `.form-title` | Form section heading |
-| `.field-label` | Label above an input |
-| `.input-field` | TextFields, PasswordFields, ComboBoxes |
-| `.primary-btn` | Main action button (blue fill) |
-| `.secondary-btn` | Secondary action (transparent, blue border) |
-| `.error-label` | Red error messages |
-| `.success-label` | Green success messages |
-
-Theme is dark mode — see the colour palette at the top of `styles.css`.
+Theme is **modern-classic** — white/grey with orange accents, beveled borders. See [docs/areas/gui.md](gui.md) for the full design system reference, colour token table, bevel technique, and class inventory.
 
 ## Screens Built
 | FXML | Controller | Status |

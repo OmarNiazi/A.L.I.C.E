@@ -1,38 +1,81 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.scene.text.*?>
+<?import javafx.geometry.*?>
 
 <VBox xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.alice.ui.LoginController"
-      alignment="CENTER" spacing="0"
-      prefWidth="420" prefHeight="520"
-      styleClass="root">
+      styleClass="appwin"
+      prefWidth="460" prefHeight="534">
 
-    <!-- Header -->
-    <VBox alignment="CENTER" spacing="6" styleClass="header">
-        <Label text="A.L.I.C.E" styleClass="app-title"/>
-        <Label text="Asset Ledger and Identity Chain for Enterprises" styleClass="app-subtitle"/>
-    </VBox>
+    <!-- Content area -->
+    <VBox styleClass="content-area" spacing="14" VBox.vgrow="ALWAYS">
 
-    <!-- Form -->
-    <VBox alignment="CENTER" spacing="14" styleClass="form-box">
-        <Label text="Sign In" styleClass="form-title"/>
+        <!-- Branding header -->
+        <HBox alignment="CENTER_LEFT" spacing="12">
+            <VBox.margin><Insets bottom="4"/></VBox.margin>
+            <Label text="A" styleClass="brand-icon"/>
+            <VBox spacing="2">
+                <Label text="A.L.I.C.E." styleClass="brand-title"/>
+                <Label text="Asset Ledger and Identity Chain for Enterprises"
+                       styleClass="brand-subtitle"/>
+            </VBox>
+        </HBox>
 
-        <VBox spacing="4">
-            <Label text="Username" styleClass="field-label"/>
-            <TextField fx:id="usernameField" promptText="Enter username" styleClass="input-field"/>
+        <!-- Sign In group box -->
+        <VBox styleClass="group" spacing="10">
+            <VBox.margin><Insets top="8"/></VBox.margin>
+            <Label text="SIGN IN" styleClass="group-title">
+                <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+            </Label>
+
+            <VBox spacing="4">
+                <Label text="Username" styleClass="field-label"/>
+                <TextField fx:id="usernameField" promptText="Enter username"
+                           onAction="#onLogin"/>
+            </VBox>
+
+            <VBox spacing="4">
+                <Label text="Password" styleClass="field-label"/>
+                <PasswordField fx:id="passwordField" promptText="Enter password"
+                               onAction="#onLogin"/>
+            </VBox>
+
+            <CheckBox fx:id="rememberCheck"
+                      text="Remember username on this machine" selected="true"/>
         </VBox>
 
-        <VBox spacing="4">
-            <Label text="Password" styleClass="field-label"/>
-            <PasswordField fx:id="passwordField" promptText="Enter password" styleClass="input-field"/>
-        </VBox>
-
+        <!-- Error label (hidden by default via controller) -->
         <Label fx:id="errorLabel" styleClass="error-label" wrapText="true"/>
 
-        <Button text="Login" onAction="#onLogin" styleClass="primary-btn" maxWidth="Infinity"/>
-        <Button text="Create Account" onAction="#onRegister" styleClass="secondary-btn" maxWidth="Infinity"/>
+        <!-- Action buttons -->
+        <HBox alignment="CENTER_RIGHT" spacing="8">
+            <VBox.margin><Insets top="4"/></VBox.margin>
+            <Button text="Cancel" onAction="#onCancel"/>
+            <Button text="Sign In" styleClass="btn-primary" onAction="#onLogin"/>
+        </HBox>
+
+        <!-- Spacer pushes bottom panel down -->
+        <Region VBox.vgrow="ALWAYS"/>
+
+        <!-- Bottom info panel -->
+        <HBox styleClass="panel-sunken" alignment="CENTER_LEFT" spacing="2">
+            <Label text="New here?" styleClass="panel-text"/>
+            <Hyperlink text="Register a new wallet…" onAction="#onRegister"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label text="SHA-256 · secp256r1" styleClass="mono"/>
+        </HBox>
     </VBox>
 
+    <!-- Status bar -->
+    <HBox styleClass="statusbar" alignment="CENTER_LEFT">
+        <HBox styleClass="status-cell" alignment="CENTER_LEFT">
+            <Region styleClass="status-dot"/>
+            <Label fx:id="statusLabel" text="Connected: alice-api / Azure SQL"/>
+        </HBox>
+        <Region HBox.hgrow="ALWAYS" styleClass="status-cell-grow"/>
+        <HBox styleClass="status-cell-last" alignment="CENTER_LEFT">
+            <Label text="v0.4.1"/>
+        </HBox>
+    </HBox>
 </VBox>

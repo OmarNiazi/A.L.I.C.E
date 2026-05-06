@@ -2,6 +2,7 @@ package com.alice.ui;
 
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 
@@ -12,7 +13,7 @@ public class App extends Application {
     @Override
     public void start(Stage stage) throws Exception {
         primaryStage = stage;
-        stage.setTitle("A.L.I.C.E");
+        stage.setTitle("A.L.I.C.E. — Sign In");
         stage.setResizable(false);
         loadScene("login.fxml");
         stage.show();
@@ -20,9 +21,12 @@ public class App extends Application {
 
     public static void loadScene(String fxml) throws Exception {
         FXMLLoader loader = new FXMLLoader(App.class.getResource("/fxml/" + fxml));
-        Scene scene = new Scene(loader.load());
+        Parent root = loader.load();
+        Scene scene = new Scene(root);
         scene.getStylesheets().add(App.class.getResource("/css/styles.css").toExternalForm());
         primaryStage.setScene(scene);
+        primaryStage.sizeToScene();
+        primaryStage.centerOnScreen();
     }
 
     public static Stage getStage() { return primaryStage; }

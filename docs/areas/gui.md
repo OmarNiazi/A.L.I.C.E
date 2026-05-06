@@ -1,0 +1,464 @@
+# GUI — Design System & Implementation Guide
+
+JavaFX desktop GUI for A.L.I.C.E. Aesthetic: "modern-classic" — Windows 95 spirit (beveled borders, inset fields, group boxes) with crisp Segoe UI typography and an orange accent. White/grey palette, not dark mode.
+
+Source mockups: `A.L.I.C.E. — JavaFX GUI Mockups (Print).pdf` and the Claude Design handoff bundle. Both define the same screens; the HTML/CSS/JSX bundle has pixel-level detail.
+
+---
+
+## Screens Overview
+
+The mockup defines these screens:
+
+| Screen | Mockup Size | Menu Bar | Sidebar | Use Cases |
+|---|---|---|---|---|
+| Login | 460 × 560 (compact) | No | No | UC-02 |
+| Register | 1100 × 720 | No (has toolbar) | Stepper panel | UC-01, UC-08 |
+| Admin Dashboard | 1100 × 720 | Yes | Yes | Overview |
+| Sender Dashboard | 1100 × 720 | Yes | Yes | Overview |
+| Profile | 1100 × 720 | Yes | Yes | Account info |
+| Directory | 1100 × 720 | Yes | Yes | User search |
+| Initiate Shipment | 1100 × 720 | Yes | Yes | UC-03 |
+| Integrity Check | 1100 × 720 | Yes | Yes | UC-11 |
+
+Every screen shares the same chrome (titlebar, status bar) and visual language. The login screen is compact (no sidebar, no menu bar); all others are full-size with sidebar navigation.
+
+---
+
+## Colour Palette
+
+Defined as JavaFX looked-up colours in `.root` of `styles.css`. Use these tokens everywhere — never hard-code a hex value in FXML or a controller.
+
+| Token | Hex | Use |
+|---|---|---|
+| `-alice-bg` | `#f3f3f0` | Page/content background |
+| `-alice-panel` | `#ffffff` | Card, group box, table fill |
+| `-alice-panel-2` | `#fafaf7` | Sunken panel fill |
+| `-alice-chrome` | `#e8e6e0` | Toolbar, status bar, menu bar |
+| `-alice-chrome-2` | `#dcd9d1` | Darker chrome variant |
+| `-alice-line` | `#c9c5bb` | Borders, table rules |
+| `-alice-line-soft` | `#e2dfd6` | Light separator |
+| `-alice-ink` | `#1a1a17` | Primary text |
+| `-alice-ink-2` | `#3d3a33` | Secondary text, field labels |
+| `-alice-muted` | `#6b675e` | Placeholder, captions |
+| `-alice-accent` | `#e2691c` | Orange — primary accent |
+| `-alice-accent-hi` | `#f57f2c` | Lighter accent (gradient top) |
+| `-alice-accent-lo` | `#b65111` | Darker accent (gradient bottom, links) |
+| `-alice-accent-soft` | `#fbeadb` | Accent tint (selected rows, active nav) |
+| `-alice-good` | `#2f7a3d` | Green — success, connected |
+| `-alice-warn` | `#b87600` | Yellow — warnings, flagged |
+| `-alice-bad` | `#b3261e` | Red — errors, tampering |
+
+### Typography
+
+| Use | Family | Size |
+|---|---|---|
+| Body text | Segoe UI / Tahoma | 13 px |
+| Field labels | Segoe UI | 12 px |
+| Buttons | Segoe UI | 12.5 px |
+| Status bar | Segoe UI | 11.5 px |
+| Group titles | Segoe UI Bold | 11.5 px |
+| Monospace (hashes, keys) | Cascadia Mono / Consolas | 11.5 px |
+| Branding title | Segoe UI Bold | 18 px |
+
+---
+
+## Bevel Technique
+
+The core visual trick is the Win95-style beveled border. JavaFX has no `box-shadow`, so we simulate it with **4-layer backgrounds and directional insets**.
+
+### Outset bevel (buttons, raised panels)
+
+White highlight on top + left; dark shadow on bottom + right.
+
+```css
+-fx-background-color: BORDER, HIGHLIGHT, SHADOW, FILL;
+-fx-background-insets: 0, 1 2 2 1, 2 1 1 2, 2;
+-fx-background-radius: 0;
+```
+
+How it works:
+- **Layer 0** (`BORDER`): full rectangle at inset 0 — the 1px outer border.
+- **Layer 1** (`HIGHLIGHT`): insets `top=1 right=2 bottom=2 left=1` — visible only on the **top and left** edges (1px each) because layers 2 and 3 cover the rest.
+- **Layer 2** (`SHADOW`): insets `top=2 right=1 bottom=1 left=2` — visible only on the **bottom and right** edges (1px each) because layer 3 covers the interior.
+- **Layer 3** (`FILL`): inset 2 all around — the actual background.
+
+Standard button colours:
+```css
+-fx-background-color: #6b675e, #ffffff, #b8b4ab, linear-gradient(to bottom, #fdfdfb, #e6e3da);
+```
+
+### Inset bevel (text fields, sunken panels)
+
+Reversed: dark shadow on top + left, light highlight on bottom + right.
+
+```css
+-fx-background-color: #6b675e, #a8a499, #ffffff, #ffffff;
+-fx-background-insets: 0, 1 2 2 1, 2 1 1 2, 2;
+```
+
+Same inset positions — just swap the highlight and shadow colours.
+
+### Pressed state
+
+Swap positions 1 and 2 to invert the bevel — makes the button look pushed in.
+
+### Focus ring (text fields)
+
+Add a 5th layer at inset `-1` (extends 1px outside the node) for the accent glow:
+
+```css
+-fx-background-color: -alice-accent, -alice-accent-lo, #a8a499, #ffffff, #ffffff;
+-fx-background-insets: -1, 0, 1 2 2 1, 2 1 1 2, 2;
+```
+
+---
+
+## CSS Class Reference
+
+All classes are in `src/alice/src/main/resources/css/styles.css`. One file, always — never add per-screen stylesheets.
+
+### Layout
+
+| Class | Element | Notes |
+|---|---|---|
+| `.appwin` | Root `VBox` of every screen | Sets `-alice-bg` background |
+| `.content-area` | Inner `VBox` wrapping all content | Padding `20 28`, bg colour |
+| `.titlebar` | `HBox` — custom window chrome | Dark gradient, 28px tall (for undecorated stage) |
+| `.title-icon` | `Label` "A" in titlebar | 16×16 beveled orange square |
+| `.title-text` | `Label` in titlebar | White bold 12.5px |
+| `.win-btn` | Minimize / maximize buttons | 22×20 beveled chrome |
+| `.win-btn-close` | Close button | Red variant |
+| `.statusbar` | `HBox` at bottom of every screen | Chrome bg, 22px tall, 1px top border |
+| `.status-cell` | `HBox` inside status bar | Padding, right border separator |
+| `.status-cell-grow` | `Region` spacer in status bar | Fills remaining space |
+| `.status-cell-last` | Last cell in status bar | No right border |
+| `.status-dot` | `Region` — 8×8 circle | Green by default; add `.status-dot-warn` / `.status-dot-bad` |
+| `.toolbar` | `HBox` toolbar area | Chrome bg, 36px, bottom border |
+| `.sidebar` | `VBox` left nav | 200px wide, panel-2 bg, right border |
+
+### Controls
+
+| Class | Element | Notes |
+|---|---|---|
+| `.button` | All `Button` nodes (automatic) | Outset bevel, 26px min-height |
+| `.btn-primary` | Primary action button | Orange gradient, white bold text |
+| `.text-field` | All `TextField` (automatic) | Inset bevel, white fill |
+| `.password-field` | All `PasswordField` (automatic) | Same as text-field |
+| `.check-box` | All `CheckBox` (automatic) | Inset bevel on the box |
+| `.hyperlink` | All `Hyperlink` (automatic) | accent-lo colour, underline on hover |
+
+### Containers
+
+| Class | Element | Notes |
+|---|---|---|
+| `.group` | `VBox` — fieldset-style box | White bg, 1px line border, 14px padding |
+| `.group-title` | `Label` — legend text | bg-coloured background, bold 11.5px, positioned via negative margin to overlap the group's top border |
+| `.panel` | Generic raised panel | Outset bevel |
+| `.panel-sunken` | Recessed panel | Inset bevel, panel-2 fill |
+
+### Text & badges
+
+| Class | Element | Notes |
+|---|---|---|
+| `.field-label` | `Label` above a form field | 12px, ink-2 |
+| `.brand-icon` | `Label` — 44×44 branding square | Orange beveled, mono font |
+| `.brand-title` | `Label` — "A.L.I.C.E." | 18px bold |
+| `.brand-subtitle` | `Label` — tagline | 11.5px muted |
+| `.mono` | Any node showing hashes/keys | Cascadia Mono 11.5px, muted |
+| `.panel-text` | Label inside a panel | 11.5px, ink-2 |
+| `.error-label` | Error message | Red (`-alice-bad`) |
+| `.success-label` | Success message | Green (`-alice-good`) |
+| `.badge` | Inline status badge | 11px bold, 1px border; combine with `-ok`, `-warn`, `-bad`, `-info`, `-neutral`, `-accent` |
+
+---
+
+## Group Box Pattern
+
+The mockup's group box (fieldset with a floating legend) is the most non-obvious pattern to reproduce in JavaFX. Here's the recipe:
+
+**FXML:**
+```xml
+<VBox styleClass="group" spacing="10">
+    <Label text="SECTION TITLE" styleClass="group-title">
+        <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+    </Label>
+    <!-- content here -->
+</VBox>
+```
+
+**How it works:**
+1. `.group` has `padding: 14 14 12 14` and a 1px border.
+2. The first child (`.group-title`) has `margin-top: -22`, pulling it upward so it overlaps the top border.
+3. `.group-title` has `-fx-background-color: -alice-bg` which paints over the border line behind the text, creating the "cut-out legend" effect.
+4. JavaFX does not clip VBox children by default, so the label renders outside the parent's bounds.
+
+**When the group's parent has a different background** (e.g. white panel instead of bg), change the group-title background to match the parent — otherwise the legend strip will be visually mismatched.
+
+---
+
+## Screen Chrome Architecture
+
+Every screen follows this vertical stack:
+
+```
+VBox (.appwin)
+├── [HBox (.titlebar)]       ← only with undecorated stage
+├── [HBox (.menubar)]         ← full-size screens only
+├── [HBox (.toolbar)]         ← most full-size screens
+├── HBox (content row)
+│   ├── [VBox (.sidebar)]     ← full-size screens only
+│   └── VBox (.content-area)  ← main content
+└── HBox (.statusbar)
+```
+
+**Login** uses the compact variant: no titlebar (OS-decorated), no menu, no toolbar, no sidebar.  
+**Dashboard** screens use the full variant with all chrome.
+
+The OS window title is set in `App.java` via `primaryStage.setTitle(...)`. Controllers can update it when navigating: `App.getStage().setTitle("A.L.I.C.E. — Dashboard")`.
+
+### Status bar cells
+
+The status bar uses HBox children to create sectioned cells:
+
+```xml
+<HBox styleClass="statusbar" alignment="CENTER_LEFT">
+    <HBox styleClass="status-cell" alignment="CENTER_LEFT">
+        <Region styleClass="status-dot"/>
+        <Label text="Connected: alice-api / Azure SQL"/>
+    </HBox>
+    <Region HBox.hgrow="ALWAYS" styleClass="status-cell-grow"/>
+    <HBox styleClass="status-cell-last" alignment="CENTER_LEFT">
+        <Label text="v0.4.1"/>
+    </HBox>
+</HBox>
+```
+
+Each `.status-cell` has a right border (separator). The grow region fills remaining space. The last cell has no right border.
+
+---
+
+## Sidebar Navigation
+
+Full-size screens use a 200px sidebar with sectioned nav items. From the mockup:
+
+**ADMIN** sidebar sections: Overview (Dashboard, Directory), Operations (Initiate Shipment, Accept Custody, Track Asset), Ledger (Audit Trail, Integrity Check), Administration (Manage Users, Address Book, Node Settings), Account (My Profile).
+
+**SENDER** sidebar: Overview (Dashboard, Directory), Operations (Initiate Shipment, My Shipments, Track Asset), Ledger (Audit Trail), Identity (Address Book), Account (My Profile).
+
+Each nav item has an icon (14×14 SVG in the mockup — use JavaFX SVGPath or Region with `-fx-shape`), a text label, and an active state (`.navitem.active`: accent-soft background, accent left border, bold text).
+
+The sidebar header shows the signed-in user: initials avatar (28×28 accent square), display name, and role badge.
+
+---
+
+## Error Handling Pattern
+
+Controllers show errors via a Label with `.error-label` style class. The label is hidden by default and shown on error:
+
+```java
+@FXML private Label errorLabel;
+
+@FXML
+private void initialize() {
+    errorLabel.setManaged(false);  // takes no layout space
+    errorLabel.setVisible(false);
+}
+
+private void showError(String message) {
+    errorLabel.setText(message);
+    errorLabel.setManaged(true);
+    errorLabel.setVisible(true);
+}
+
+private void clearError() {
+    errorLabel.setText("");
+    errorLabel.setManaged(false);
+    errorLabel.setVisible(false);
+}
+```
+
+Using `setManaged(false)` (not just `setVisible(false)`) ensures the label collapses completely and doesn't leave a blank gap in the layout.
+
+---
+
+## Scene Navigation & Window Sizing
+
+`App.loadScene(fxml)` loads a scene, attaches `styles.css`, and resizes the stage to fit:
+
+```java
+public static void loadScene(String fxml) throws Exception {
+    FXMLLoader loader = new FXMLLoader(App.class.getResource("/fxml/" + fxml));
+    Parent root = loader.load();
+    Scene scene = new Scene(root);
+    scene.getStylesheets().add(App.class.getResource("/css/styles.css").toExternalForm());
+    primaryStage.setScene(scene);
+    primaryStage.sizeToScene();
+    primaryStage.centerOnScreen();
+}
+```
+
+Each FXML root defines its own `prefWidth` and `prefHeight`. When navigating between screens of different sizes (login 460×534 → dashboard 1100×720), the stage resizes and re-centres automatically.
+
+---
+
+## Reference Implementation: Login Screen
+
+The login screen (`login.fxml` + `LoginController.java`) is the canonical example. Study it before building any other screen.
+
+### File structure
+```
+src/alice/src/main/resources/fxml/login.fxml
+src/alice/src/main/resources/css/styles.css
+src/alice/src/main/java/com/alice/ui/LoginController.java
+src/alice/src/main/java/com/alice/ui/App.java
+```
+
+### Layout (top to bottom)
+1. **Branding header** — HBox: 44×44 `.brand-icon` + VBox (`.brand-title` + `.brand-subtitle`)
+2. **Sign In group** — VBox `.group` with `.group-title` legend, two field stacks (label + input), checkbox
+3. **Error label** — hidden by default, appears between group and buttons
+4. **Button row** — HBox right-aligned: Cancel (`.button`) + Sign In (`.btn-primary`)
+5. **Spacer** — `Region VBox.vgrow="ALWAYS"` pushes bottom panel down
+6. **Bottom panel** — HBox `.panel-sunken`: "New here?" label + register hyperlink + spacer + "SHA-256 · secp256r1" mono label
+7. **Status bar** — HBox `.statusbar`: green dot + connection text | spacer | version
+
+### Controller highlights
+- `initialize()` hides the error label and auto-focuses the username field
+- `onLogin()` validates, calls `AuthService.login()`, routes by role via `App.loadScene()`
+- `onRegister()` navigates to `register.fxml`
+- `onCancel()` calls `Platform.exit()`
+- Enter key in either text field triggers `onLogin` (via `onAction="#onLogin"` in FXML)
+
+---
+
+## How to Build the Next Screen
+
+Follow this checklist for every new screen. The login screen sets the pattern; the [handover checklist](../handover/gui-handover-checklist.md) formalises the contract.
+
+### 1. Read the mockup
+
+Find the screen in the handoff bundle's `screens.jsx` or `screens-extra.jsx`. Note:
+- Window size (compact 460×560 or full 1100×720)
+- Chrome: which of titlebar / menubar / toolbar / sidebar are shown
+- Status bar cells and their content
+- Layout structure: grid columns, panels, groups, tables
+
+### 2. Create the FXML
+
+File: `src/alice/src/main/resources/fxml/<name>.fxml`
+
+Start with this skeleton for a full-size screen:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.*?>
+
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.alice.ui.<Name>Controller"
+      styleClass="appwin"
+      prefWidth="1100" prefHeight="720">
+
+    <!-- Toolbar (if needed) -->
+    <HBox styleClass="toolbar">
+        <!-- toolbar buttons -->
+    </HBox>
+
+    <!-- Main content row -->
+    <HBox VBox.vgrow="ALWAYS">
+        <!-- Sidebar -->
+        <VBox styleClass="sidebar">
+            <!-- nav items -->
+        </VBox>
+
+        <!-- Content area -->
+        <VBox styleClass="content-area" HBox.hgrow="ALWAYS">
+            <!-- screen content -->
+        </VBox>
+    </HBox>
+
+    <!-- Status bar -->
+    <HBox styleClass="statusbar" alignment="CENTER_LEFT">
+        <HBox styleClass="status-cell" alignment="CENTER_LEFT">
+            <Region styleClass="status-dot"/>
+            <Label text="Connected"/>
+        </HBox>
+        <Region HBox.hgrow="ALWAYS" styleClass="status-cell-grow"/>
+        <HBox styleClass="status-cell-last" alignment="CENTER_LEFT">
+            <Label text="User · ROLE"/>
+        </HBox>
+    </HBox>
+</VBox>
+```
+
+### 3. Create the controller
+
+File: `src/alice/src/main/java/com/alice/ui/<Name>Controller.java`
+
+Rules (from [conventions.md](../conventions.md)):
+- All service calls go through service classes — **never call DAOs from controllers**
+- Never import `javafx.*` in service/db/model/blockchain packages
+- Errors shown via `showError()` / `clearError()` pattern (see above)
+- Each controller gets its own class — don't extend a shared base unless there's a real reason
+
+### 4. Add CSS classes (if needed)
+
+Extend `styles.css` — don't create a new file. Most screens need no new CSS because the existing classes cover buttons, inputs, groups, panels, tables, and badges.
+
+If you do add classes, follow the naming convention:
+- Layout: `.screen-name-detail` (e.g. `.integrity-chainstrip`)
+- State: existing token colours, never raw hex
+
+### 5. Wire navigation
+
+Add `App.loadScene("<name>.fxml")` where appropriate. Update sidebar nav items in other screens to navigate here.
+
+### 6. Test
+
+```bash
+cd src/alice
+.\mvnw javafx:run
+```
+
+Verify:
+- Screen renders with correct layout and styling
+- Service calls work against the API (login first, then navigate)
+- Error states display correctly
+- Navigation to/from this screen works
+
+---
+
+## Mockup to JavaFX Translation Cheat Sheet
+
+| HTML/CSS (mockup) | JavaFX equivalent |
+|---|---|
+| `<div>` with flex column | `VBox` |
+| `<div>` with flex row | `HBox` |
+| `flex: 1` / `flex-grow` | `VBox.vgrow="ALWAYS"` or `HBox.hgrow="ALWAYS"` on a `Region` |
+| `gap: 10px` | `spacing="10"` on VBox/HBox |
+| `padding: 14px` | `<padding><Insets topRightBottomLeft="14"/></padding>` |
+| `margin-top: 8px` | `<VBox.margin><Insets top="8"/></VBox.margin>` |
+| `border: 1px solid #color` | `-fx-border-color: #color; -fx-border-width: 1;` |
+| `box-shadow: inset ...` | 4-layer background trick (see Bevel Technique) |
+| `linear-gradient(180deg, A, B)` | `linear-gradient(to bottom, A, B)` |
+| `font-family: var(--font-mono)` | `-fx-font-family: "Cascadia Mono", "Consolas", monospace;` |
+| `text-transform: uppercase` | Write the text in uppercase in the FXML (no JavaFX equivalent) |
+| `letter-spacing` | Not supported in JavaFX CSS — skip |
+| `overflow: auto` | Wrap in `ScrollPane` |
+| `position: absolute` | Use `translateY`, negative margins, or `AnchorPane` |
+| `display: grid; grid-template-columns` | `GridPane` with `ColumnConstraints` |
+| `border-radius` | `-fx-background-radius` (not `-fx-border-radius` for layered backgrounds) |
+| SVG icons (14×14) | `Region` with `-fx-shape` (SVG path) and `-fx-background-color`, or `SVGPath` node |
+
+---
+
+## What NOT to Do
+
+- **Don't fork `styles.css`** into per-screen files. One file, always.
+- **Don't use JavaFX's default Modena theme colours.** The global `.root` overrides `focus-color` and `faint-focus-color` to transparent. If a control looks "Modena blue", you missed a style override.
+- **Don't hardcode hex colours** in FXML `style="..."` attributes. Use CSS classes that reference the looked-up colour tokens.
+- **Don't call DAOs from controllers.** Service layer only.
+- **Don't use `border-radius`** — the design is deliberately square.
+- **Don't import `javafx.*`** in any package except `com.alice.ui`.
