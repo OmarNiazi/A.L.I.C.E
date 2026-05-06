@@ -22,10 +22,22 @@ public class ApiClient {
     private static final String BASE_URL =
         "https://alice-api-ecd6fmexb3csacf5.southeastasia-01.azurewebsites.net";
 
-    // HttpClient and Gson are both thread-safe — safe as static singletons.
-    private static final HttpClient HTTP = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(30))
-        .build();
+    // Lazy singleton — defers HttpClient construction until the first real network call.
+    // Static init of HttpClient requires a loopback socket (WEPoll/NIO pipe) that is
+    // unavailable in some Windows test environments, breaking subclass-based mocks.
+    private static volatile HttpClient HTTP;
+    private static HttpClient http() {
+        if (HTTP == null) {
+            synchronized (ApiClient.class) {
+                if (HTTP == null) {
+                    HTTP = HttpClient.newBuilder()
+                        .connectTimeout(Duration.ofSeconds(30))
+                        .build();
+                }
+            }
+        }
+        return HTTP;
+    }
 
     private static final Gson GSON = new Gson();
 
@@ -101,7 +113,7 @@ public class ApiClient {
             .timeout(Duration.ofSeconds(60))
             .build();
         try {
-            return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+            return http().send(request, HttpResponse.BodyHandlers.ofString());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("HTTP request interrupted", e);
@@ -140,5 +152,30 @@ public class ApiClient {
             return true;
         }
         throw new IOException("Initiate shipment failed (" + res.statusCode() + "): " + res.body());
+    }
+
+    /**
+     * UC-04: Accept Custody.
+     *
+     * @return the txHash persisted by the API
+     * @throws IOException on non-200 response or network failure
+     */
+    public String acceptCustody(com.alice.blockchain.CustodyTransferTransaction tx) throws IOException {
+        record Payload(String assetId, String fromPK, String toPK, long timestamp, String signature, String payload) {}
+
+        Payload p = new Payload(
+            tx.getAssetId(),
+            tx.getFromPK(),
+            tx.getToPK(),
+            tx.getTimestamp(),
+            tx.getSignature(),
+            tx.formatPayload()
+        );
+
+        HttpResponse<String> res = post("/api/shipments/custody/accept", GSON.toJson(p));
+        if (res.statusCode() == 200) {
+            return res.body();
+        }
+        throw new IOException("Accept custody failed (" + res.statusCode() + "): " + res.body());
     }
 }

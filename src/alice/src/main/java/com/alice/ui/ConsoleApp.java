@@ -2,6 +2,7 @@ package com.alice.ui;
 
 import com.alice.model.User;
 import com.alice.service.AuthService;
+import com.alice.service.CustodyService;
 import com.alice.service.ShipmentService;
 import com.alice.api.ApiClient;
 
@@ -13,6 +14,7 @@ public class ConsoleApp {
     private static final ApiClient apiClient = new ApiClient();
     private static final AuthService authService = new AuthService();
     private static final ShipmentService shipmentService = new ShipmentService(apiClient);
+    private static final CustodyService custodyService = new CustodyService(apiClient);
 
     public static void main(String[] args) {
         System.out.println("=============================");
@@ -142,23 +144,17 @@ public class ConsoleApp {
     private static void adminMenu(User user) {
         while (true) {
             System.out.println("\n=== ADMIN MENU — " + user.getFriendlyName() + " ===");
-            System.out.println("1.  Initiate Shipment");
-            System.out.println("2.  Accept Custody            [not yet implemented]");
-            System.out.println("3.  Confirm Delivery          [not yet implemented]");
-            System.out.println("4.  Report Damage             [not yet implemented]");
-            System.out.println("5.  Sync Node                 [not yet implemented]");
-            System.out.println("6.  Run Integrity Check       [not yet implemented]");
-            System.out.println("7.  Get Asset Status          [not yet implemented]");
-            System.out.println("8.  View Audit Trail          [not yet implemented]");
-            System.out.println("9.  Manage Identities         [not yet implemented]");
-            System.out.println("10. Manage Node Configuration [not yet implemented]");
-            System.out.println("11. Manage Users              [not yet implemented]");
-            System.out.println("0.  Logout");
+            System.out.println("1. Run Integrity Check    [not yet implemented]");
+            System.out.println("2. Get Asset Status       [not yet implemented]");
+            System.out.println("3. View Audit Trail       [not yet implemented]");
+            System.out.println("4. Manage Identities      [not yet implemented]");
+            System.out.println("5. Manage Node Config     [not yet implemented]");
+            System.out.println("6. Manage Users           [not yet implemented]");
+            System.out.println("0. Logout");
             System.out.print("> ");
 
             String choice = sc.nextLine().trim();
             if (choice.equals("0")) { doLogout(); return; }
-            if (choice.equals("1")) { doInitiateShipment(user); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -186,7 +182,7 @@ public class ConsoleApp {
     private static void courierMenu(User user) {
         while (true) {
             System.out.println("\n=== COURIER MENU — " + user.getFriendlyName() + " ===");
-            System.out.println("1. Accept Custody   [not yet implemented]");
+            System.out.println("1. Accept Custody");
             System.out.println("2. Report Damage    [not yet implemented]");
             System.out.println("3. Get Asset Status [not yet implemented]");
             System.out.println("4. View Audit Trail [not yet implemented]");
@@ -195,6 +191,7 @@ public class ConsoleApp {
 
             String choice = sc.nextLine().trim();
             if (choice.equals("0")) { doLogout(); return; }
+            if (choice.equals("1")) { doAcceptCustody(user); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -246,10 +243,40 @@ public class ConsoleApp {
         try {
             System.out.println("Processing...");
             String assetId = shipmentService.initiateShipment(user, receiverPK, metadata, privateKeyConfig);
-            System.out.println("\n✅ SUCCESS: Shipment Initiated!");
+            System.out.println("\nSUCCESS: Shipment Initiated!");
             System.out.println("Asset ID: " + assetId);
         } catch (Exception e) {
-            System.out.println("\n❌ ERROR: Failed to initiate shipment.");
+            System.out.println("\nERROR: Failed to initiate shipment.");
+            System.out.println("Reason: " + e.getMessage());
+        }
+    }
+
+    // ── UC-04: Accept Custody ─────────────────────────────────────────────────
+
+    private static void doAcceptCustody(User user) {
+        System.out.println("\n--- Accept Custody (UC-04) ---");
+
+        System.out.print("Asset ID: ");
+        String assetId = sc.nextLine().trim();
+
+        System.out.print("Current holder public key: ");
+        String fromPK = sc.nextLine().trim();
+
+        String privateKeyHex = AuthService.getCurrentPrivateKey();
+        if (privateKeyHex == null) {
+            System.out.print("Enter your Private Key (Hex) to sign the transaction: ");
+            privateKeyHex = sc.nextLine().trim();
+        } else {
+            System.out.println("Using Private Key from session...");
+        }
+
+        try {
+            System.out.println("Processing...");
+            String txHash = custodyService.acceptCustody(assetId, fromPK, user.getPublicKey(), privateKeyHex);
+            System.out.println("\nSUCCESS: Custody Accepted!");
+            System.out.println("Tx Hash: " + txHash);
+        } catch (Exception e) {
+            System.out.println("\nERROR: Failed to accept custody.");
             System.out.println("Reason: " + e.getMessage());
         }
     }
