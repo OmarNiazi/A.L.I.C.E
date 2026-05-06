@@ -4,6 +4,8 @@ import com.alice.model.User;
 import com.alice.service.AuthService;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 
 import java.io.File;
@@ -11,84 +13,245 @@ import java.io.FileWriter;
 
 public class RegisterController {
 
+    // ── Step 1 ────────────────────────────────────────────────────
     @FXML private TextField     usernameField;
+    @FXML private TextField     displayNameField;
     @FXML private PasswordField passwordField;
     @FXML private PasswordField confirmPasswordField;
-    @FXML private TextField     friendlyNameField;
-    @FXML private ComboBox<String> roleComboBox;
+    @FXML private ToggleGroup   roleGroup;
     @FXML private Label         errorLabel;
-    @FXML private Label         successLabel;
 
+    // ── Step 2 ────────────────────────────────────────────────────
+    @FXML private TextArea publicKeyArea;
+    @FXML private TextArea privateKeyArea;
+    @FXML private Label    fingerprintLabel;
+
+    // ── Step 3 ────────────────────────────────────────────────────
+    @FXML private TextField filePathField;
+    @FXML private CheckBox  savedCheckBox;
+    @FXML private Label     step3ErrorLabel;
+
+    // ── Navigation controls ───────────────────────────────────────
+    @FXML private Button backBtn;
+    @FXML private Button nextBtn;
+    @FXML private Label  stepStatusLabel;
+
+    // ── Stepper sidebar ───────────────────────────────────────────
+    @FXML private HBox  stepItem1;
+    @FXML private HBox  stepItem2;
+    @FXML private HBox  stepItem3;
+    @FXML private Label stepBadge1;
+    @FXML private Label stepBadge2;
+    @FXML private Label stepBadge3;
+
+    // ── Step panes ────────────────────────────────────────────────
+    @FXML private VBox step1Pane;
+    @FXML private VBox step2Pane;
+    @FXML private VBox step3Pane;
+
+    private int currentStep = 1;
     private final AuthService authService = new AuthService();
 
     @FXML
     private void initialize() {
-        roleComboBox.getItems().addAll("SENDER", "COURIER", "RECEIVER");
-        roleComboBox.setValue("SENDER");
+        errorLabel.setManaged(false);
+        errorLabel.setVisible(false);
+        step3ErrorLabel.setManaged(false);
+        step3ErrorLabel.setVisible(false);
+    }
+
+    // ── Navigation ────────────────────────────────────────────────
+
+    @FXML
+    private void onNext() {
+        if (currentStep == 1)      doStep1();
+        else if (currentStep == 2) goToStep(3);
+        else                       doStep3();
     }
 
     @FXML
-    private void onRegister() {
-        errorLabel.setText("");
-        successLabel.setText("");
-
-        String username    = usernameField.getText().trim();
-        String password    = passwordField.getText();
-        String confirm     = confirmPasswordField.getText();
-        String name        = friendlyNameField.getText().trim();
-        String role        = roleComboBox.getValue();
-
-        if (username.isEmpty() || password.isEmpty() || name.isEmpty()) {
-            errorLabel.setText("All fields are required.");
-            return;
-        }
-        if (!password.equals(confirm)) {
-            errorLabel.setText("Passwords do not match.");
-            return;
-        }
-        if (password.length() < 6) {
-            errorLabel.setText("Password must be at least 6 characters.");
-            return;
-        }
-
-        try {
-            User user = authService.register(username, password, name, role);
-            promptSavePrivateKey(user.getUsername());
-        } catch (IllegalArgumentException e) {
-            errorLabel.setText(e.getMessage());
-        } catch (Exception e) {
-            errorLabel.setText("Registration failed: " + e.getMessage());
-        }
-    }
-
-    private void promptSavePrivateKey(String username) {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Save Your Private Key — Keep this file safe!");
-        chooser.setInitialFileName(username + "_private_key.txt");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Text Files", "*.txt"));
-        File file = chooser.showSaveDialog(App.getStage());
-
-        if (file != null) {
-            try (FileWriter fw = new FileWriter(file)) {
-                fw.write("A.L.I.C.E Private Key\n");
-                fw.write("Username: " + username + "\n");
-                fw.write("KEEP THIS FILE SECURE. DO NOT SHARE.\n\n");
-                fw.write(AuthService.getCurrentPrivateKey());
-                successLabel.setText("Registered! Private key saved. You can now log in.");
-            } catch (Exception e) {
-                errorLabel.setText("Could not save private key file.");
-            }
-        } else {
-            successLabel.setText("Registered! WARNING: Private key not saved.");
-        }
+    private void onBack() {
+        if (currentStep > 1) goToStep(currentStep - 1);
     }
 
     @FXML
     private void onBackToLogin() {
-        try {
-            App.loadScene("login.fxml");
-        } catch (Exception e) {
-            errorLabel.setText("Could not return to login.");
+        try { App.loadScene("login.fxml"); } catch (Exception ignored) {}
+    }
+
+    // ── Step transitions ──────────────────────────────────────────
+
+    private void goToStep(int step) {
+        currentStep = step;
+
+        step1Pane.setVisible(step == 1); step1Pane.setManaged(step == 1);
+        step2Pane.setVisible(step == 2); step2Pane.setManaged(step == 2);
+        step3Pane.setVisible(step == 3); step3Pane.setManaged(step == 3);
+
+        backBtn.setDisable(step == 1);
+        nextBtn.setText(step == 3 ? "Create Account ✓" : "Next ›");
+        stepStatusLabel.setText("Step " + step + " of 3");
+
+        updateStepper();
+    }
+
+    private void updateStepper() {
+        updateStepItem(stepItem1, stepBadge1, 1);
+        updateStepItem(stepItem2, stepBadge2, 2);
+        updateStepItem(stepItem3, stepBadge3, 3);
+    }
+
+    private void updateStepItem(HBox item, Label badge, int stepNum) {
+        item.getStyleClass().remove("step-item-active");
+        badge.getStyleClass().removeAll("step-badge-active", "step-badge-done");
+
+        if (stepNum < currentStep) {
+            badge.setText("✓");
+            badge.getStyleClass().add("step-badge-done");
+        } else if (stepNum == currentStep) {
+            badge.setText(String.valueOf(stepNum));
+            badge.getStyleClass().add("step-badge-active");
+            item.getStyleClass().add("step-item-active");
+        } else {
+            badge.setText(String.valueOf(stepNum));
         }
+    }
+
+    // ── Step 1: validate → register → populate step 2 ────────────
+
+    private void doStep1() {
+        String username    = usernameField.getText().trim();
+        String displayName = displayNameField.getText().trim();
+        String password    = passwordField.getText();
+        String confirm     = confirmPasswordField.getText();
+
+        if (username.isEmpty() || displayName.isEmpty() || password.isEmpty()) {
+            showError("All fields are required."); return;
+        }
+        if (!password.equals(confirm)) {
+            showError("Passwords do not match."); return;
+        }
+        if (password.length() < 6) {
+            showError("Password must be at least 6 characters."); return;
+        }
+
+        RadioButton selected = (RadioButton) roleGroup.getSelectedToggle();
+        String role = selected != null ? selected.getText() : "SENDER";
+
+        clearError();
+        try {
+            User user = authService.register(username, password, displayName, role);
+            populateStep2(user);
+            goToStep(2);
+        } catch (IllegalArgumentException e) {
+            showError(e.getMessage());
+        } catch (Exception e) {
+            showError("Registration failed: " + e.getMessage());
+        }
+    }
+
+    private void populateStep2(User user) {
+        String pubKey  = user.getPublicKey();
+        String privKey = AuthService.getCurrentPrivateKey();
+
+        publicKeyArea.setText(pubKey);
+        privateKeyArea.setText(
+            privKey != null && privKey.length() > 70 ? privKey.substring(0, 70) + "…" : privKey
+        );
+        fingerprintLabel.setText(
+            "algo:  EC secp256r1  ·  fingerprint:  " + computeFingerprint(pubKey)
+        );
+
+        String home = System.getProperty("user.home");
+        filePathField.setText(home + File.separator + user.getUsername() + "_private_key.key");
+    }
+
+    // ── Step 3: browse / save file / confirm ─────────────────────
+
+    @FXML
+    private void onBrowse() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Choose location to save private key");
+        chooser.getExtensionFilters().addAll(
+            new FileChooser.ExtensionFilter("Key Files", "*.key"),
+            new FileChooser.ExtensionFilter("All Files", "*.*")
+        );
+        if (AuthService.getCurrentUser() != null) {
+            chooser.setInitialFileName(
+                AuthService.getCurrentUser().getUsername() + "_private_key.key"
+            );
+        }
+        File file = chooser.showSaveDialog(App.getStage());
+        if (file != null) filePathField.setText(file.getAbsolutePath());
+    }
+
+    @FXML
+    private void onSaveFile() {
+        String path = filePathField.getText().trim();
+        if (path.isEmpty()) { showStep3Error("Please choose a location first."); return; }
+
+        try {
+            File file = new File(path);
+            if (file.getParentFile() != null) file.getParentFile().mkdirs();
+            try (FileWriter fw = new FileWriter(file)) {
+                fw.write("A.L.I.C.E Private Key\n");
+                fw.write("Username: " + AuthService.getCurrentUser().getUsername() + "\n");
+                fw.write("KEEP THIS FILE SECURE. DO NOT SHARE.\n\n");
+                String key = AuthService.getCurrentPrivateKey();
+                fw.write(key != null ? key : "");
+            }
+            savedCheckBox.setSelected(true);
+            clearStep3Error();
+        } catch (Exception e) {
+            showStep3Error("Could not save file: " + e.getMessage());
+        }
+    }
+
+    private void doStep3() {
+        if (!savedCheckBox.isSelected()) {
+            showStep3Error("Please save your private key and confirm before continuing.");
+            return;
+        }
+        try { App.loadScene("login.fxml"); } catch (Exception e) {
+            showStep3Error("Could not navigate to login.");
+        }
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────
+
+    private String computeFingerprint(String pubKey) {
+        int start = pubKey.startsWith("04") ? 2 : 0;
+        int end   = Math.min(start + 12, pubKey.length());
+        String hex = pubKey.substring(start, end);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i + 1 < hex.length(); i += 2) {
+            if (sb.length() > 0) sb.append(":");
+            sb.append(hex, i, i + 2);
+        }
+        return sb.toString();
+    }
+
+    private void showError(String msg) {
+        errorLabel.setText(msg);
+        errorLabel.setManaged(true);
+        errorLabel.setVisible(true);
+    }
+
+    private void clearError() {
+        errorLabel.setText("");
+        errorLabel.setManaged(false);
+        errorLabel.setVisible(false);
+    }
+
+    private void showStep3Error(String msg) {
+        step3ErrorLabel.setText(msg);
+        step3ErrorLabel.setManaged(true);
+        step3ErrorLabel.setVisible(true);
+    }
+
+    private void clearStep3Error() {
+        step3ErrorLabel.setText("");
+        step3ErrorLabel.setManaged(false);
+        step3ErrorLabel.setVisible(false);
     }
 }

@@ -1,6 +1,0 @@
-# CLAUDE.md
-
-
-
-Read AGENTS.md for full project guidance, memory system, and ground rules.
-

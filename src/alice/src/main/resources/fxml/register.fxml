@@ -1,53 +1,240 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import javafx.geometry.*?>
 
 <VBox xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.alice.ui.RegisterController"
-      alignment="CENTER" spacing="0"
-      prefWidth="420" prefHeight="620"
-      styleClass="root">
+      styleClass="appwin"
+      prefWidth="1100" prefHeight="720">
 
-    <!-- Header -->
-    <VBox alignment="CENTER" spacing="6" styleClass="header">
-        <Label text="A.L.I.C.E" styleClass="app-title"/>
-        <Label text="Asset Ledger and Identity Chain for Enterprises" styleClass="app-subtitle"/>
-    </VBox>
+    <fx:define>
+        <ToggleGroup fx:id="roleGroup"/>
+    </fx:define>
 
-    <!-- Form -->
-    <VBox alignment="CENTER" spacing="12" styleClass="form-box">
-        <Label text="Create Account" styleClass="form-title"/>
+    <!-- Titlebar -->
+    <HBox styleClass="titlebar" alignment="CENTER_LEFT" spacing="8">
+        <Label text="A" styleClass="title-icon"/>
+        <Label text="A.L.I.C.E. — Register New Wallet" styleClass="title-text"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button text="_" styleClass="win-btn"/>
+        <Button text="□" styleClass="win-btn"/>
+        <Button text="✕" styleClass="win-btn,win-btn-close"/>
+    </HBox>
 
-        <VBox spacing="4">
-            <Label text="Full Name" styleClass="field-label"/>
-            <TextField fx:id="friendlyNameField" promptText="Your display name" styleClass="input-field"/>
+    <!-- Menu bar -->
+    <HBox styleClass="menubar" alignment="CENTER_LEFT">
+        <Label text="File"  styleClass="menu-label"/>
+        <Label text="Edit"  styleClass="menu-label"/>
+        <Label text="View"  styleClass="menu-label"/>
+        <Label text="Tools" styleClass="menu-label"/>
+        <Label text="Help"  styleClass="menu-label"/>
+    </HBox>
+
+    <!-- Toolbar -->
+    <HBox styleClass="toolbar" alignment="CENTER_LEFT" spacing="6">
+        <Button text="← Back" styleClass="btn-small" onAction="#onBackToLogin"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Label text="Already have an account?" styleClass="panel-text"/>
+        <Hyperlink text="Sign In" onAction="#onBackToLogin"/>
+    </HBox>
+
+    <!-- Main content: stepper sidebar + step panes -->
+    <HBox VBox.vgrow="ALWAYS">
+
+        <!-- Stepper sidebar -->
+        <VBox styleClass="stepper-sidebar">
+
+            <!-- Step 1 -->
+            <HBox fx:id="stepItem1" styleClass="step-item,step-item-active" spacing="10" alignment="CENTER_LEFT">
+                <Label fx:id="stepBadge1" text="1" styleClass="step-badge,step-badge-active"/>
+                <VBox spacing="2">
+                    <Label text="Account Details" styleClass="step-label"/>
+                    <Label text="Username, role, name" styleClass="step-desc"/>
+                </VBox>
+            </HBox>
+
+            <!-- Step 2 -->
+            <HBox fx:id="stepItem2" styleClass="step-item" spacing="10" alignment="CENTER_LEFT">
+                <Label fx:id="stepBadge2" text="2" styleClass="step-badge"/>
+                <VBox spacing="2">
+                    <Label text="Generate Key Pair" styleClass="step-label"/>
+                    <Label text="EC secp256r1 wallet" styleClass="step-desc"/>
+                </VBox>
+            </HBox>
+
+            <!-- Step 3 -->
+            <HBox fx:id="stepItem3" styleClass="step-item" spacing="10" alignment="CENTER_LEFT">
+                <Label fx:id="stepBadge3" text="3" styleClass="step-badge"/>
+                <VBox spacing="2">
+                    <Label text="Back Up Private Key" styleClass="step-label"/>
+                    <Label text="Save .key file" styleClass="step-desc"/>
+                </VBox>
+            </HBox>
+
         </VBox>
 
-        <VBox spacing="4">
-            <Label text="Username" styleClass="field-label"/>
-            <TextField fx:id="usernameField" promptText="Choose a username" styleClass="input-field"/>
-        </VBox>
+        <!-- Step content panes (StackPane: only one visible at a time) -->
+        <StackPane HBox.hgrow="ALWAYS" VBox.vgrow="ALWAYS">
 
-        <VBox spacing="4">
-            <Label text="Password" styleClass="field-label"/>
-            <PasswordField fx:id="passwordField" promptText="At least 6 characters" styleClass="input-field"/>
-        </VBox>
+            <!-- ── Step 1: Account Details ── -->
+            <VBox fx:id="step1Pane" styleClass="step-content" spacing="14"
+                  maxWidth="Infinity" maxHeight="Infinity">
 
-        <VBox spacing="4">
-            <Label text="Confirm Password" styleClass="field-label"/>
-            <PasswordField fx:id="confirmPasswordField" promptText="Repeat password" styleClass="input-field"/>
-        </VBox>
+                <Label text="Account details"
+                       style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -alice-ink;"/>
 
-        <VBox spacing="4">
-            <Label text="Role" styleClass="field-label"/>
-            <ComboBox fx:id="roleComboBox" styleClass="input-field" maxWidth="Infinity"/>
-        </VBox>
+                <GridPane hgap="12" vgap="12">
+                    <columnConstraints>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="50"/>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="50"/>
+                    </columnConstraints>
 
-        <Label fx:id="errorLabel"   styleClass="error-label"   wrapText="true"/>
-        <Label fx:id="successLabel" styleClass="success-label" wrapText="true"/>
+                    <!-- Username -->
+                    <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                        <Label text="Username" styleClass="field-label"/>
+                        <TextField fx:id="usernameField" promptText="e.g. ahmad.kazmi"/>
+                    </VBox>
 
-        <Button text="Register" onAction="#onRegister" styleClass="primary-btn" maxWidth="Infinity"/>
-        <Button text="Back to Login" onAction="#onBackToLogin" styleClass="secondary-btn" maxWidth="Infinity"/>
-    </VBox>
+                    <!-- Display name -->
+                    <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                        <Label text="Display name" styleClass="field-label"/>
+                        <TextField fx:id="displayNameField" promptText="Ahmad Kazmi"/>
+                    </VBox>
+
+                    <!-- Password -->
+                    <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="1">
+                        <Label text="Password" styleClass="field-label"/>
+                        <PasswordField fx:id="passwordField" promptText="At least 6 characters"/>
+                    </VBox>
+
+                    <!-- Confirm password -->
+                    <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                        <Label text="Confirm password" styleClass="field-label"/>
+                        <PasswordField fx:id="confirmPasswordField"/>
+                    </VBox>
+
+                    <!-- Role (spans both columns) -->
+                    <VBox spacing="6" GridPane.columnIndex="0" GridPane.rowIndex="2"
+                          GridPane.columnSpan="2">
+                        <Label text="Role" styleClass="field-label"/>
+                        <HBox spacing="24" alignment="CENTER_LEFT">
+                            <RadioButton fx:id="roleSender"   text="SENDER"
+                                         toggleGroup="$roleGroup" selected="true"/>
+                            <RadioButton fx:id="roleCourier"  text="COURIER"
+                                         toggleGroup="$roleGroup"/>
+                            <RadioButton fx:id="roleReceiver" text="RECEIVER"
+                                         toggleGroup="$roleGroup"/>
+                        </HBox>
+                    </VBox>
+                </GridPane>
+
+                <Label fx:id="errorLabel" styleClass="error-label"
+                       wrapText="true" managed="false" visible="false"/>
+            </VBox>
+
+            <!-- ── Step 2: Generate Key Pair ── -->
+            <VBox fx:id="step2Pane" styleClass="step-content" spacing="14"
+                  maxWidth="Infinity" maxHeight="Infinity"
+                  visible="false" managed="false">
+
+                <Label text="Generate cryptographic wallet"
+                       style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -alice-ink;"/>
+                <Label styleClass="field-label" wrapText="true"
+                       text="A new EC key pair (secp256r1 / NIST P-256) has been generated for your account. Your public key is your identity in the ledger; your private key signs every transaction."/>
+
+                <!-- Generated Key Pair group -->
+                <VBox styleClass="group" spacing="10">
+                    <Label text="GENERATED KEY PAIR" styleClass="group-title">
+                        <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+                    </Label>
+
+                    <!-- Public key -->
+                    <VBox spacing="4">
+                        <Label text="Public key (X.509 DER · 182 chars)" styleClass="field-label"/>
+                        <TextArea fx:id="publicKeyArea" styleClass="mono"
+                                  editable="false" wrapText="true" prefRowCount="3"/>
+                    </VBox>
+
+                    <!-- Private key -->
+                    <VBox spacing="4">
+                        <HBox spacing="6" alignment="CENTER_LEFT">
+                            <Label text="⚠"
+                                   style="-fx-text-fill: -alice-warn; -fx-font-size: 13px;"/>
+                            <Label text="Private key"
+                                   style="-fx-text-fill: -alice-bad; -fx-font-size: 12px;"/>
+                            <Label text="(PKCS#8 · do not share)" styleClass="field-label"/>
+                        </HBox>
+                        <TextArea fx:id="privateKeyArea" styleClass="mono"
+                                  editable="false" wrapText="true" prefRowCount="2"/>
+                    </VBox>
+
+                    <!-- Algo + fingerprint -->
+                    <HBox alignment="CENTER_RIGHT">
+                        <Label fx:id="fingerprintLabel" styleClass="mono"/>
+                    </HBox>
+                </VBox>
+            </VBox>
+
+            <!-- ── Step 3: Back Up Private Key ── -->
+            <VBox fx:id="step3Pane" styleClass="step-content" spacing="14"
+                  maxWidth="Infinity" maxHeight="Infinity"
+                  visible="false" managed="false">
+
+                <Label text="Back up your private key"
+                       style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -alice-ink;"/>
+
+                <!-- Danger banner -->
+                <HBox styleClass="warn-panel" spacing="10" alignment="TOP_LEFT">
+                    <Label text="!" styleClass="warn-badge"/>
+                    <Label wrapText="true" styleClass="panel-text" HBox.hgrow="ALWAYS"
+                           text="Losing your private key means permanent loss of identity and assets. No one — not even the system administrator — can recover it. Save the file somewhere safe and back it up."/>
+                </HBox>
+
+                <!-- Save file group -->
+                <VBox styleClass="group" spacing="10">
+                    <Label text="SAVE PRIVATE KEY FILE" styleClass="group-title">
+                        <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+                    </Label>
+
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <TextField fx:id="filePathField"
+                                   promptText="Choose a location to save your key file…"
+                                   HBox.hgrow="ALWAYS"/>
+                        <Button text="Browse…" onAction="#onBrowse"/>
+                        <Button text="Save File" styleClass="btn-primary" onAction="#onSaveFile"/>
+                    </HBox>
+
+                    <CheckBox fx:id="savedCheckBox"
+                              text="I have saved my private key in a safe location and understand that I cannot recover it if lost."/>
+                </VBox>
+
+                <Label fx:id="step3ErrorLabel" styleClass="error-label"
+                       wrapText="true" managed="false" visible="false"/>
+            </VBox>
+
+        </StackPane>
+    </HBox>
+
+    <!-- Bottom navigation row -->
+    <HBox styleClass="toolbar" alignment="CENTER_LEFT" spacing="8">
+        <Button fx:id="backBtn" text="‹ Back" styleClass="btn-small"
+                disable="true" onAction="#onBack"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button text="Cancel" onAction="#onBackToLogin"/>
+        <Button fx:id="nextBtn" text="Next ›" styleClass="btn-primary" onAction="#onNext"/>
+    </HBox>
+
+    <!-- Status bar -->
+    <HBox styleClass="statusbar" alignment="CENTER_LEFT">
+        <HBox styleClass="status-cell" alignment="CENTER_LEFT">
+            <Region styleClass="status-dot"/>
+            <Label fx:id="stepStatusLabel" text="Step 1 of 3"/>
+        </HBox>
+        <Region HBox.hgrow="ALWAYS" styleClass="status-cell-grow"/>
+        <HBox styleClass="status-cell-last" alignment="CENTER_LEFT">
+            <Label text="Press F1 for help"/>
+        </HBox>
+    </HBox>
 
 </VBox>

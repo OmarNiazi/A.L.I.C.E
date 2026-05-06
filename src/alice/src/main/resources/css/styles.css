@@ -476,3 +476,176 @@
     -fx-pref-width: 1;
     -fx-max-width: 1;
 }
+
+/* ── Menu bar ────────────────────────────────────────────────────── */
+
+.menubar {
+    -fx-background-color: -alice-chrome;
+    -fx-border-color: transparent transparent -alice-line transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-pref-height: 24;
+    -fx-min-height: 24;
+    -fx-max-height: 24;
+    -fx-padding: 0 6 0 6;
+    -fx-spacing: 2;
+    -fx-alignment: center-left;
+}
+
+.menu-label {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -alice-ink;
+    -fx-padding: 2 8 2 8;
+}
+
+/* ── Small button ────────────────────────────────────────────────── */
+
+.btn-small {
+    -fx-padding: 2 8 2 8;
+    -fx-min-height: 22;
+    -fx-font-size: 12px;
+}
+
+/* ── Stepper sidebar (register wizard) ───────────────────────────── */
+
+.stepper-sidebar {
+    -fx-pref-width: 220;
+    -fx-min-width: 220;
+    -fx-max-width: 220;
+    -fx-background-color: -alice-panel-2;
+    -fx-border-color: transparent -alice-line transparent transparent;
+    -fx-border-width: 0 1 0 0;
+    -fx-padding: 16 12 16 12;
+    -fx-spacing: 4;
+}
+
+.step-item {
+    -fx-padding: 8 8 8 5;
+    -fx-border-color: transparent transparent transparent transparent;
+    -fx-border-width: 0 0 0 3;
+    -fx-background-color: transparent;
+    -fx-spacing: 10;
+    -fx-alignment: center-left;
+}
+
+.step-item-active {
+    -fx-background-color: -alice-accent-soft;
+    -fx-border-color: transparent transparent transparent -alice-accent;
+    -fx-border-width: 0 0 0 3;
+}
+
+.step-badge {
+    -fx-min-width: 22;
+    -fx-max-width: 22;
+    -fx-min-height: 22;
+    -fx-max-height: 22;
+    -fx-background-color: #6b675e, #ffffff;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 0;
+    -fx-text-fill: -alice-muted;
+    -fx-font-family: "Cascadia Mono", "Consolas", monospace;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-alignment: center;
+}
+
+.step-badge-active {
+    -fx-background-color: #6b340a, #ffb47a, #8a3c0a, -alice-accent;
+    -fx-background-insets: 0, 1 2 2 1, 2 1 1 2, 2;
+    -fx-text-fill: white;
+}
+
+.step-badge-done {
+    -fx-background-color: #1a5a28, -alice-good;
+    -fx-background-insets: 0, 1;
+    -fx-text-fill: white;
+}
+
+.step-label {
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -alice-ink;
+}
+
+.step-desc {
+    -fx-font-size: 11px;
+    -fx-text-fill: -alice-muted;
+}
+
+.step-content {
+    -fx-background-color: -alice-bg;
+    -fx-padding: 18;
+}
+
+/* ── Text area ───────────────────────────────────────────────────── */
+
+.text-area {
+    -fx-font-family: "Segoe UI", "Tahoma", sans-serif;
+    -fx-font-size: 13px;
+    -fx-background-color: #6b675e, #a8a499, #ffffff, -alice-panel;
+    -fx-background-insets: 0, 1 2 2 1, 2 1 1 2, 2;
+    -fx-background-radius: 0;
+    -fx-border-width: 0;
+    -fx-text-fill: -alice-ink;
+    -fx-prompt-text-fill: -alice-muted;
+}
+
+.text-area .content {
+    -fx-background-color: transparent;
+    -fx-padding: 4 6 4 6;
+}
+
+.text-area > .scroll-pane {
+    -fx-background-color: transparent;
+}
+
+.text-area > .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
+.text-area.mono {
+    -fx-font-family: "Cascadia Mono", "Consolas", monospace;
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -alice-muted;
+}
+
+/* ── Radio button ────────────────────────────────────────────────── */
+
+.radio-button {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -alice-ink-2;
+}
+
+.radio-button > .radio {
+    -fx-background-color: #6b675e, #a8a499, #ffffff, #ffffff;
+    -fx-background-insets: 0, 1 2 2 1, 2 1 1 2, 2;
+    -fx-background-radius: 8;
+    -fx-padding: 3;
+}
+
+.radio-button:selected > .radio > .dot {
+    -fx-background-color: -alice-ink;
+    -fx-background-radius: 3;
+}
+
+/* ── Warning panel (register Step 3) ────────────────────────────── */
+
+.warn-panel {
+    -fx-background-color: #fff6f5;
+    -fx-border-color: -alice-bad;
+    -fx-border-width: 1;
+    -fx-padding: 12;
+    -fx-spacing: 10;
+    -fx-alignment: top-left;
+}
+
+.warn-badge {
+    -fx-min-width: 22;
+    -fx-max-width: 22;
+    -fx-min-height: 22;
+    -fx-max-height: 22;
+    -fx-background-color: -alice-bad;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-alignment: center;
+}
