@@ -3,6 +3,7 @@ package com.alice.ui;
 import com.alice.model.User;
 import com.alice.service.AuthService;
 import com.alice.service.CustodyService;
+import com.alice.service.DeliveryService;
 import com.alice.service.ShipmentService;
 import com.alice.api.ApiClient;
 
@@ -15,6 +16,7 @@ public class ConsoleApp {
     private static final AuthService authService = new AuthService();
     private static final ShipmentService shipmentService = new ShipmentService(apiClient);
     private static final CustodyService custodyService = new CustodyService(apiClient);
+    private static final DeliveryService deliveryService = new DeliveryService(apiClient);
 
     public static void main(String[] args) {
         System.out.println("=============================");
@@ -201,7 +203,7 @@ public class ConsoleApp {
     private static void receiverMenu(User user) {
         while (true) {
             System.out.println("\n=== RECEIVER MENU — " + user.getFriendlyName() + " ===");
-            System.out.println("1. Confirm Delivery [not yet implemented]");
+            System.out.println("1. Confirm Delivery");
             System.out.println("2. Report Damage    [not yet implemented]");
             System.out.println("3. Get Asset Status [not yet implemented]");
             System.out.println("4. View Audit Trail [not yet implemented]");
@@ -210,6 +212,7 @@ public class ConsoleApp {
 
             String choice = sc.nextLine().trim();
             if (choice.equals("0")) { doLogout(); return; }
+            if (choice.equals("1")) { doConfirmDelivery(user); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -247,6 +250,49 @@ public class ConsoleApp {
             System.out.println("Asset ID: " + assetId);
         } catch (Exception e) {
             System.out.println("\nERROR: Failed to initiate shipment.");
+            System.out.println("Reason: " + e.getMessage());
+        }
+    }
+
+    // ── UC-05: Confirm Delivery ───────────────────────────────────────────────
+
+    private static void doConfirmDelivery(User user) {
+        System.out.println("\n--- Confirm Delivery (UC-05) ---");
+
+        System.out.print("Asset ID: ");
+        String assetId = sc.nextLine().trim();
+
+        System.out.println("Delivery condition:");
+        System.out.println("  1. DELIVERED");
+        System.out.println("  2. DELIVERED_DAMAGED");
+        System.out.print("> ");
+        String deliveryStatus = switch (sc.nextLine().trim()) {
+            case "1" -> "DELIVERED";
+            case "2" -> "DELIVERED_DAMAGED";
+            default  -> null;
+        };
+        if (deliveryStatus == null) {
+            System.out.println("Invalid selection.");
+            return;
+        }
+
+        String privateKeyHex = AuthService.getCurrentPrivateKey();
+        if (privateKeyHex == null) {
+            System.out.print("Enter your Private Key (Hex) to sign the transaction: ");
+            privateKeyHex = sc.nextLine().trim();
+        } else {
+            System.out.println("Using Private Key from session...");
+        }
+
+        try {
+            System.out.println("Processing...");
+            String txHash = deliveryService.confirmDelivery(
+                assetId, user.getPublicKey(), deliveryStatus, privateKeyHex
+            );
+            System.out.println("\nSUCCESS: Delivery Confirmed!");
+            System.out.println("Tx Hash: " + txHash);
+        } catch (Exception e) {
+            System.out.println("\nERROR: Failed to confirm delivery.");
             System.out.println("Reason: " + e.getMessage());
         }
     }

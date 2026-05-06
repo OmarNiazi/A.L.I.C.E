@@ -57,7 +57,7 @@ Role is stored in the `users` table and loaded at login (UC-02). Controllers che
 | UC-02 | Authenticate Session | **Done** — login screen + username/password auth (see deviation below) |
 | UC-03 | Initiate Shipment | **Done (console + REST API)** — desktop signs transaction; API persists shipment, block, ledger row |
 | UC-04 | Accept Custody | **Done (console + REST API)** — courier signs CustodyTransferTransaction; API state-guards with UPDLOCK, updates holder + status, persists Block/LedgerTransaction/CustodyRecord |
-| UC-05 | Confirm Delivery | Not started |
+| UC-05 | Confirm Delivery | **Done (console + REST API)** — receiver signs DeliveryTransaction; API state-guards with UPDLOCK (IN_TRANSIT + intended receiver check), updates status/damage flag/holder, persists Block/LedgerTransaction/DeliveryReceipt |
 | UC-06 | Report Damage | Not started |
 | UC-07 | Node Sync / Broadcast | Deprioritised — not needed with central DB model |
 | UC-08 | Register User | **Done** — registration screen with key pair generation |

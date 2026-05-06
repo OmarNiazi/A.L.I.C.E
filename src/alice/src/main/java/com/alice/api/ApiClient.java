@@ -178,4 +178,30 @@ public class ApiClient {
         }
         throw new IOException("Accept custody failed (" + res.statusCode() + "): " + res.body());
     }
+
+    /**
+     * UC-05: Confirm Delivery.
+     *
+     * @return the txHash persisted by the API
+     * @throws IOException on non-200 response or network failure
+     */
+    public String confirmDelivery(com.alice.blockchain.DeliveryTransaction tx) throws IOException {
+        record Payload(String assetId, String receiverPK, String deliveryStatus,
+                       long timestamp, String signature, String payload) {}
+
+        Payload p = new Payload(
+            tx.getAssetId(),
+            tx.getReceiverPK(),
+            tx.getDeliveryStatus(),
+            tx.getTimestamp(),
+            tx.getSignature(),
+            tx.formatPayload()
+        );
+
+        HttpResponse<String> res = post("/api/shipments/delivery/confirm", GSON.toJson(p));
+        if (res.statusCode() == 200) {
+            return res.body();
+        }
+        throw new IOException("Confirm delivery failed (" + res.statusCode() + "): " + res.body());
+    }
 }
