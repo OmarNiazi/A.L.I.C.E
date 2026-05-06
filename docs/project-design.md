@@ -56,7 +56,7 @@ Role is stored in the `users` table and loaded at login (UC-02). Controllers che
 | UC-01 | Generate Cryptographic Wallet | Partial — key pair generated at registration; no dedicated wallet screen |
 | UC-02 | Authenticate Session | **Done** — login screen + username/password auth (see deviation below) |
 | UC-03 | Initiate Shipment | **Done (console + REST API)** — desktop signs transaction; API persists shipment, block, ledger row |
-| UC-04 | Accept Custody | Not started |
+| UC-04 | Accept Custody | **Done (console + REST API)** — courier signs CustodyTransferTransaction; API state-guards with UPDLOCK, updates holder + status, persists Block/LedgerTransaction/CustodyRecord |
 | UC-05 | Confirm Delivery | Not started |
 | UC-06 | Report Damage | Not started |
 | UC-07 | Node Sync / Broadcast | Deprioritised — not needed with central DB model |
@@ -65,6 +65,95 @@ Role is stored in the `users` table and loaded at login (UC-02). Controllers che
 | UC-10 | View Audit Trail | Not started |
 | UC-11 | Run Integrity Check | Not started |
 | UC-12 | Admin: Manage Users | Not started |
+
+---
+
+## GUI Account & UX Requirements
+
+Screens and data needed for a usable JavaFX GUI, per role. Recorded here so the backend gaps are visible before GUI work starts.
+
+### Profile screen (all roles)
+
+| Field | Source | Notes |
+|---|---|---|
+| Username, friendly name, role | Returned at login — in session state | No extra API call needed |
+| Public key | Session state | Display truncated + copy-to-clipboard button |
+| Private key | **Local file only — never the server** | GUI reads the `.txt` the user saved at registration. Show "Key loaded" / "Key not loaded" status indicator. Prompt to load if missing. |
+
+Private key is never stored in the DB by design (ADR-002). The GUI must manage it locally.
+
+---
+
+### Account settings (all roles)
+
+Neither of these is covered by an existing UC. Both need new API endpoints when implemented.
+
+| Feature | Needs |
+|---|---|
+| Change password | New `PATCH /api/auth/password` endpoint |
+| Change friendly name | New `PATCH /api/auth/profile` endpoint |
+
+---
+
+### Role dashboards — "My packages" landing screen
+
+The landing screen after login should answer the role's obvious question immediately.
+
+| Role | Question | DB query | API endpoint needed |
+|---|---|---|---|
+| SENDER | Where are my shipments? | `ShipmentAsset WHERE sender_public_key = pk` | Not yet built |
+| COURIER | What am I holding right now? | `sp_GetMyAssets(@pk)` — WHERE `current_holder_public_key = pk` | Not yet built |
+| RECEIVER | What's coming to me? | `ShipmentAsset WHERE intended_receiver_public_key = pk` | Not yet built |
+
+`sp_GetMyAssets` already exists and covers the COURIER case. SENDER and RECEIVER need new queries (no stored procedure). All three need new read API endpoints — natural deliverables of UC-09/UC-10.
+
+Each row in the dashboard list should be drillable to a **Shipment Detail** screen showing full status + audit trail (UC-09 + UC-10 combined).
+
+---
+
+### Address book / Identity aliases (critical for usability)
+
+The `IdentityAlias` table exists specifically for this. Without it, every input field that takes a public key requires the user to paste a 182-character hex string — which is not usable in practice.
+
+**Impact per UC:**
+
+| UC | Without address book | With address book |
+|---|---|---|
+| UC-03 Initiate Shipment | Sender pastes receiver's 182-char key | Sender picks "Bob (Receiver)" from contacts |
+| UC-04 Accept Custody | Courier pastes current holder's 182-char key | Courier picks from known contacts |
+| UC-05/06 | Same problem | Same fix |
+
+This is UC-11 in the design. It should be treated as infrastructure for the GUI, not an optional feature.
+
+---
+
+### Notifications
+
+`NotificationService` is in the design but deprioritised. Without it, users must poll manually to discover state changes. Minimum viable behaviour when UC-05/06 land:
+
+| Event | Who to notify |
+|---|---|
+| Custody accepted (UC-04) | Intended receiver — "Your package is in transit" |
+| Delivery confirmed (UC-05) | Sender — "Your shipment was delivered" |
+| Damage reported (UC-06) | Sender + intended receiver |
+
+In-app notification badge is sufficient for the initial build; push/email is out of scope.
+
+---
+
+### DB read support summary
+
+All raw data is already being written correctly. Gaps are in the API layer, not the schema.
+
+| GUI feature | DB has it? | API has it? |
+|---|---|---|
+| Asset status by ID | Yes — `sp_GetAssetStatus` | No — UC-09 not started |
+| Full audit trail by ID | Yes — `sp_GetAssetTrail` | No — UC-10 not started |
+| My assets (COURIER, current holder) | Yes — `sp_GetMyAssets` | No |
+| My sent shipments (SENDER) | Yes — query on `sender_public_key` | No |
+| Incoming shipments (RECEIVER) | Yes — query on `intended_receiver_public_key` | No |
+| Address book | Yes — `IdentityAlias` table | No — UC-11 not started |
+| Change password / profile | No stored proc | No |
 
 ---
 
