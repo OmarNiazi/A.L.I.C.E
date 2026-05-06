@@ -16,7 +16,7 @@ public class DeliveryDAO {
 
     public String confirmDelivery(String assetId, String receiverPK, String deliveryStatus,
                                   long timestamp, String signature, String payload) throws SQLException {
-        String selectSql  = "SELECT current_status, intended_receiver_public_key " +
+        String selectSql  = "SELECT current_status, intended_receiver_public_key, is_damaged " +
                             "FROM dbo.ShipmentAsset WITH (UPDLOCK, HOLDLOCK) WHERE asset_id = ?";
         String updateSql  = "UPDATE dbo.ShipmentAsset " +
                             "SET current_status = ?, is_damaged = ?, current_holder_public_key = ?, " +
@@ -36,6 +36,7 @@ public class DeliveryDAO {
             conn.setAutoCommit(false);
             try {
                 // 1. State guard — UPDLOCK + HOLDLOCK holds until commit
+                // Accept IN_TRANSIT (normal) or DAMAGED (courier pre-flagged damage; still deliverable)
                 try (PreparedStatement stmt = conn.prepareStatement(selectSql)) {
                     stmt.setString(1, assetId);
                     try (ResultSet rs = stmt.executeQuery()) {
@@ -44,11 +45,15 @@ public class DeliveryDAO {
                         }
                         String status   = rs.getString("current_status");
                         String intended = rs.getString("intended_receiver_public_key");
-                        if (!status.equals("IN_TRANSIT")) {
+                        if (!status.equals("IN_TRANSIT") && !status.equals("DAMAGED")) {
                             throw new IllegalStateException("Cannot confirm delivery from status " + status);
                         }
                         if (!intended.equals(receiverPK)) {
                             throw new IllegalStateException("Caller is not the intended receiver");
+                        }
+                        // Pre-damaged asset must always be recorded as DELIVERED_DAMAGED
+                        if (status.equals("DAMAGED")) {
+                            deliveryStatus = "DELIVERED_DAMAGED";
                         }
                     }
                 }

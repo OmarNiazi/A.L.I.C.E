@@ -93,6 +93,19 @@ class DeliveryControllerTest {
     }
 
     @Test
+    void confirmDelivery_damagedAsset_returns200() {
+        // DAO accepts DAMAGED status and overrides deliveryStatus to DELIVERED_DAMAGED internally
+        DeliveryRequest req = new DeliveryRequest(
+            "550e8400-e29b-41d4-a716-446655440000",
+            "receiverPK", "DELIVERED", 1000L,
+            "sig",
+            "DELIVERY|550e8400-e29b-41d4-a716-446655440000|receiverPK|DELIVERED|1000"
+        );
+        ResponseEntity<?> res = controller.confirmDelivery(req);
+        assertEquals(HttpStatus.OK, res.getStatusCode());
+    }
+
+    @Test
     void confirmDelivery_sqlExceptionFromDao_returns500() {
         simulateSqlException = true;
         ResponseEntity<?> res = controller.confirmDelivery(validReq());

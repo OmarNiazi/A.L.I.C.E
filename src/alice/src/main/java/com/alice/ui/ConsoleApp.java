@@ -187,7 +187,7 @@ public class ConsoleApp {
         while (true) {
             System.out.println("\n=== COURIER MENU — " + user.getFriendlyName() + " ===");
             System.out.println("1. Accept Custody");
-            System.out.println("2. Report Damage    [not yet implemented]");
+            System.out.println("2. Report Damage");
             System.out.println("3. Get Asset Status [not yet implemented]");
             System.out.println("4. View Audit Trail [not yet implemented]");
             System.out.println("0. Logout");
@@ -207,7 +207,7 @@ public class ConsoleApp {
         while (true) {
             System.out.println("\n=== RECEIVER MENU — " + user.getFriendlyName() + " ===");
             System.out.println("1. Confirm Delivery");
-            System.out.println("2. Report Damage    [not yet implemented]");
+            System.out.println("2. Report Damage");
             System.out.println("3. Get Asset Status [not yet implemented]");
             System.out.println("4. View Audit Trail [not yet implemented]");
             System.out.println("0. Logout");
