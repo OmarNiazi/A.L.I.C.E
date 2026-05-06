@@ -3,6 +3,7 @@ package com.alice.ui;
 import com.alice.model.User;
 import com.alice.service.AuthService;
 import com.alice.service.CustodyService;
+import com.alice.service.DamageService;
 import com.alice.service.DeliveryService;
 import com.alice.service.ShipmentService;
 import com.alice.api.ApiClient;
@@ -17,6 +18,7 @@ public class ConsoleApp {
     private static final ShipmentService shipmentService = new ShipmentService(apiClient);
     private static final CustodyService custodyService = new CustodyService(apiClient);
     private static final DeliveryService deliveryService = new DeliveryService(apiClient);
+    private static final DamageService damageService = new DamageService(apiClient);
 
     public static void main(String[] args) {
         System.out.println("=============================");
@@ -194,6 +196,7 @@ public class ConsoleApp {
             String choice = sc.nextLine().trim();
             if (choice.equals("0")) { doLogout(); return; }
             if (choice.equals("1")) { doAcceptCustody(user); continue; }
+            if (choice.equals("2")) { doReportDamage(user); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -213,6 +216,7 @@ public class ConsoleApp {
             String choice = sc.nextLine().trim();
             if (choice.equals("0")) { doLogout(); return; }
             if (choice.equals("1")) { doConfirmDelivery(user); continue; }
+            if (choice.equals("2")) { doReportDamage(user); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -293,6 +297,38 @@ public class ConsoleApp {
             System.out.println("Tx Hash: " + txHash);
         } catch (Exception e) {
             System.out.println("\nERROR: Failed to confirm delivery.");
+            System.out.println("Reason: " + e.getMessage());
+        }
+    }
+
+    // ── UC-06: Report Damage ──────────────────────────────────────────────────
+
+    private static void doReportDamage(User user) {
+        System.out.println("\n--- Report Damage (UC-06) ---");
+
+        System.out.print("Asset ID: ");
+        String assetId = sc.nextLine().trim();
+
+        System.out.print("Damage description: ");
+        String description = sc.nextLine().trim();
+
+        String privateKeyHex = AuthService.getCurrentPrivateKey();
+        if (privateKeyHex == null) {
+            System.out.print("Enter your Private Key (Hex) to sign the transaction: ");
+            privateKeyHex = sc.nextLine().trim();
+        } else {
+            System.out.println("Using Private Key from session...");
+        }
+
+        try {
+            System.out.println("Processing...");
+            String txHash = damageService.reportDamage(
+                assetId, user.getPublicKey(), description, privateKeyHex
+            );
+            System.out.println("\nSUCCESS: Damage Reported!");
+            System.out.println("Tx Hash: " + txHash);
+        } catch (Exception e) {
+            System.out.println("\nERROR: Failed to report damage.");
             System.out.println("Reason: " + e.getMessage());
         }
     }

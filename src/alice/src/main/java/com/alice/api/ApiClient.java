@@ -180,6 +180,32 @@ public class ApiClient {
     }
 
     /**
+     * UC-06: Report Damage.
+     *
+     * @return the txHash persisted by the API
+     * @throws IOException on non-200 response or network failure
+     */
+    public String reportDamage(com.alice.blockchain.DamageReportTransaction tx) throws IOException {
+        record Payload(String assetId, String reporterPK, String damageDescription,
+                       long timestamp, String signature, String payload) {}
+
+        Payload p = new Payload(
+            tx.getAssetId(),
+            tx.getReporterPK(),
+            tx.getDamageDescription(),
+            tx.getTimestamp(),
+            tx.getSignature(),
+            tx.formatPayload()
+        );
+
+        HttpResponse<String> res = post("/api/shipments/damage/report", GSON.toJson(p));
+        if (res.statusCode() == 200) {
+            return res.body();
+        }
+        throw new IOException("Report damage failed (" + res.statusCode() + "): " + res.body());
+    }
+
+    /**
      * UC-05: Confirm Delivery.
      *
      * @return the txHash persisted by the API
