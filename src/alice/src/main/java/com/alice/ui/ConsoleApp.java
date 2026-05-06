@@ -163,8 +163,8 @@ public class ConsoleApp {
 
             String choice = sc.nextLine().trim();
             if (choice.equals("0")) { doLogout(); return; }
-            if (choice.equals("2")) { doGetAssetStatus(); continue; }
-            if (choice.equals("3")) { doViewAuditTrail(); continue; }
+            if (choice.equals("2")) { doGetAssetStatus(user); continue; }
+            if (choice.equals("3")) { doViewAuditTrail(user); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -183,8 +183,8 @@ public class ConsoleApp {
             String choice = sc.nextLine().trim();
             if (choice.equals("0")) { doLogout(); return; }
             if (choice.equals("1")) { doInitiateShipment(user); continue; }
-            if (choice.equals("2")) { doGetAssetStatus(); continue; }
-            if (choice.equals("3")) { doViewAuditTrail(); continue; }
+            if (choice.equals("2")) { doGetAssetStatus(user); continue; }
+            if (choice.equals("3")) { doViewAuditTrail(user); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -205,8 +205,8 @@ public class ConsoleApp {
             if (choice.equals("0")) { doLogout(); return; }
             if (choice.equals("1")) { doAcceptCustody(user); continue; }
             if (choice.equals("2")) { doReportDamage(user); continue; }
-            if (choice.equals("3")) { doGetAssetStatus(); continue; }
-            if (choice.equals("4")) { doViewAuditTrail(); continue; }
+            if (choice.equals("3")) { doGetAssetStatus(user); continue; }
+            if (choice.equals("4")) { doViewAuditTrail(user); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -227,8 +227,8 @@ public class ConsoleApp {
             if (choice.equals("0")) { doLogout(); return; }
             if (choice.equals("1")) { doConfirmDelivery(user); continue; }
             if (choice.equals("2")) { doReportDamage(user); continue; }
-            if (choice.equals("3")) { doGetAssetStatus(); continue; }
-            if (choice.equals("4")) { doViewAuditTrail(); continue; }
+            if (choice.equals("3")) { doGetAssetStatus(user); continue; }
+            if (choice.equals("4")) { doViewAuditTrail(user); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -347,13 +347,13 @@ public class ConsoleApp {
 
     // ── UC-09: Get Asset Status ───────────────────────────────────────────────
 
-    private static void doGetAssetStatus() {
+    private static void doGetAssetStatus(User user) {
         System.out.println("\n--- Get Asset Status (UC-09) ---");
         System.out.print("Asset ID: ");
         String assetId = sc.nextLine().trim();
 
         try {
-            ApiClient.AssetStatusResult status = assetQueryService.getAssetStatus(assetId);
+            ApiClient.AssetStatusResult status = assetQueryService.getAssetStatus(assetId, user.getPublicKey());
             if (status == null) {
                 System.out.println("Asset not found.");
                 return;
@@ -374,13 +374,13 @@ public class ConsoleApp {
 
     // ── UC-10: View Audit Trail ───────────────────────────────────────────────
 
-    private static void doViewAuditTrail() {
+    private static void doViewAuditTrail(User user) {
         System.out.println("\n--- View Audit Trail (UC-10) ---");
         System.out.print("Asset ID: ");
         String assetId = sc.nextLine().trim();
 
         try {
-            List<ApiClient.AuditEntryResult> trail = assetQueryService.getAssetTrail(assetId);
+            List<ApiClient.AuditEntryResult> trail = assetQueryService.getAssetTrail(assetId, user.getPublicKey());
             if (trail.isEmpty()) {
                 System.out.println("No transactions found for this asset.");
                 return;

@@ -255,24 +255,26 @@ public class ApiClient {
 
     // ── UC-09: Get Asset Status ────────────────────────────────────────────────
 
-    public AssetStatusResult getAssetStatus(String assetId) throws IOException {
-        HttpResponse<String> res = get("/api/shipments/" + assetId + "/status");
+    public AssetStatusResult getAssetStatus(String assetId, String callerPK) throws IOException {
+        HttpResponse<String> res = get("/api/shipments/" + assetId + "/status?callerPK=" + callerPK);
         return switch (res.statusCode()) {
-            case 200 -> GSON.fromJson(res.body(), AssetStatusResult.class);
-            case 404 -> null;
-            default  -> throw new IOException(
+            case 200  -> GSON.fromJson(res.body(), AssetStatusResult.class);
+            case 404  -> null;
+            case 403  -> throw new IOException("Access denied: " + res.body());
+            default   -> throw new IOException(
                 "Get asset status failed (" + res.statusCode() + "): " + res.body());
         };
     }
 
     // ── UC-10: View Audit Trail ────────────────────────────────────────────────
 
-    public List<AuditEntryResult> getAssetTrail(String assetId) throws IOException {
-        HttpResponse<String> res = get("/api/shipments/" + assetId + "/trail");
+    public List<AuditEntryResult> getAssetTrail(String assetId, String callerPK) throws IOException {
+        HttpResponse<String> res = get("/api/shipments/" + assetId + "/trail?callerPK=" + callerPK);
         return switch (res.statusCode()) {
-            case 200 -> Arrays.asList(GSON.fromJson(res.body(), AuditEntryResult[].class));
-            case 404 -> Collections.emptyList();
-            default  -> throw new IOException(
+            case 200  -> Arrays.asList(GSON.fromJson(res.body(), AuditEntryResult[].class));
+            case 404  -> Collections.emptyList();
+            case 403  -> throw new IOException("Access denied: " + res.body());
+            default   -> throw new IOException(
                 "Get asset trail failed (" + res.statusCode() + "): " + res.body());
         };
     }
