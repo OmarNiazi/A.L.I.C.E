@@ -9,6 +9,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Thin HTTP client for the alice-api REST API.
@@ -102,7 +105,7 @@ public class ApiClient {
         };
     }
 
-    // ── HTTP helper ────────────────────────────────────────────────────────────
+    // ── HTTP helpers ───────────────────────────────────────────────────────────
 
     private HttpResponse<String> post(String path, String jsonBody) throws IOException {
         HttpRequest request = HttpRequest.newBuilder()
@@ -110,6 +113,20 @@ public class ApiClient {
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
             // 60s allows for Azure SQL auto-pause resume (~30-60s on first connection)
+            .timeout(Duration.ofSeconds(60))
+            .build();
+        try {
+            return http().send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("HTTP request interrupted", e);
+        }
+    }
+
+    private HttpResponse<String> get(String path) throws IOException {
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(BASE_URL + path))
+            .GET()
             .timeout(Duration.ofSeconds(60))
             .build();
         try {
@@ -128,6 +145,37 @@ public class ApiClient {
     public record RegisterResult(String publicKey, String username,
                                  String friendlyName, String role,
                                  String privateKey) {}
+
+    public record AssetStatusResult(
+        String assetId,
+        String currentStatus,
+        boolean damaged,
+        String currentHolderPK,
+        String holderName,
+        String senderPK,
+        String senderName,
+        String receiverPK,
+        String receiverName,
+        String metadataJson,
+        long genesisTimestamp,
+        long lastUpdated
+    ) {}
+
+    public record AuditEntryResult(
+        long txId,
+        int blockHeight,
+        int sequenceInBlock,
+        String txType,
+        long txTimestamp,
+        String senderPK,
+        String senderName,
+        String receiverPK,
+        String receiverName,
+        String signature,
+        String txHash,
+        String blockHash,
+        long blockTimestamp
+    ) {}
 
     // ── Shipments ──────────────────────────────────────────────────────────────
 
@@ -203,6 +251,30 @@ public class ApiClient {
             return res.body();
         }
         throw new IOException("Report damage failed (" + res.statusCode() + "): " + res.body());
+    }
+
+    // ── UC-09: Get Asset Status ────────────────────────────────────────────────
+
+    public AssetStatusResult getAssetStatus(String assetId) throws IOException {
+        HttpResponse<String> res = get("/api/shipments/" + assetId + "/status");
+        return switch (res.statusCode()) {
+            case 200 -> GSON.fromJson(res.body(), AssetStatusResult.class);
+            case 404 -> null;
+            default  -> throw new IOException(
+                "Get asset status failed (" + res.statusCode() + "): " + res.body());
+        };
+    }
+
+    // ── UC-10: View Audit Trail ────────────────────────────────────────────────
+
+    public List<AuditEntryResult> getAssetTrail(String assetId) throws IOException {
+        HttpResponse<String> res = get("/api/shipments/" + assetId + "/trail");
+        return switch (res.statusCode()) {
+            case 200 -> Arrays.asList(GSON.fromJson(res.body(), AuditEntryResult[].class));
+            case 404 -> Collections.emptyList();
+            default  -> throw new IOException(
+                "Get asset trail failed (" + res.statusCode() + "): " + res.body());
+        };
     }
 
     /**

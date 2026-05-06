@@ -1,6 +1,7 @@
 package com.alice.ui;
 
 import com.alice.model.User;
+import com.alice.service.AssetQueryService;
 import com.alice.service.AuthService;
 import com.alice.service.CustodyService;
 import com.alice.service.DamageService;
@@ -8,6 +9,8 @@ import com.alice.service.DeliveryService;
 import com.alice.service.ShipmentService;
 import com.alice.api.ApiClient;
 
+import java.util.Date;
+import java.util.List;
 import java.util.Scanner;
 
 public class ConsoleApp {
@@ -19,6 +22,7 @@ public class ConsoleApp {
     private static final CustodyService custodyService = new CustodyService(apiClient);
     private static final DeliveryService deliveryService = new DeliveryService(apiClient);
     private static final DamageService damageService = new DamageService(apiClient);
+    private static final AssetQueryService assetQueryService = new AssetQueryService(apiClient);
 
     public static void main(String[] args) {
         System.out.println("=============================");
@@ -149,8 +153,8 @@ public class ConsoleApp {
         while (true) {
             System.out.println("\n=== ADMIN MENU — " + user.getFriendlyName() + " ===");
             System.out.println("1. Run Integrity Check    [not yet implemented]");
-            System.out.println("2. Get Asset Status       [not yet implemented]");
-            System.out.println("3. View Audit Trail       [not yet implemented]");
+            System.out.println("2. Get Asset Status");
+            System.out.println("3. View Audit Trail");
             System.out.println("4. Manage Identities      [not yet implemented]");
             System.out.println("5. Manage Node Config     [not yet implemented]");
             System.out.println("6. Manage Users           [not yet implemented]");
@@ -159,6 +163,8 @@ public class ConsoleApp {
 
             String choice = sc.nextLine().trim();
             if (choice.equals("0")) { doLogout(); return; }
+            if (choice.equals("2")) { doGetAssetStatus(); continue; }
+            if (choice.equals("3")) { doViewAuditTrail(); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -169,14 +175,16 @@ public class ConsoleApp {
         while (true) {
             System.out.println("\n=== SENDER MENU — " + user.getFriendlyName() + " ===");
             System.out.println("1. Initiate Shipment");
-            System.out.println("2. Get Asset Status  [not yet implemented]");
-            System.out.println("3. View Audit Trail  [not yet implemented]");
+            System.out.println("2. Get Asset Status");
+            System.out.println("3. View Audit Trail");
             System.out.println("0. Logout");
             System.out.print("> ");
 
             String choice = sc.nextLine().trim();
             if (choice.equals("0")) { doLogout(); return; }
             if (choice.equals("1")) { doInitiateShipment(user); continue; }
+            if (choice.equals("2")) { doGetAssetStatus(); continue; }
+            if (choice.equals("3")) { doViewAuditTrail(); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -188,8 +196,8 @@ public class ConsoleApp {
             System.out.println("\n=== COURIER MENU — " + user.getFriendlyName() + " ===");
             System.out.println("1. Accept Custody");
             System.out.println("2. Report Damage");
-            System.out.println("3. Get Asset Status [not yet implemented]");
-            System.out.println("4. View Audit Trail [not yet implemented]");
+            System.out.println("3. Get Asset Status");
+            System.out.println("4. View Audit Trail");
             System.out.println("0. Logout");
             System.out.print("> ");
 
@@ -197,6 +205,8 @@ public class ConsoleApp {
             if (choice.equals("0")) { doLogout(); return; }
             if (choice.equals("1")) { doAcceptCustody(user); continue; }
             if (choice.equals("2")) { doReportDamage(user); continue; }
+            if (choice.equals("3")) { doGetAssetStatus(); continue; }
+            if (choice.equals("4")) { doViewAuditTrail(); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -208,8 +218,8 @@ public class ConsoleApp {
             System.out.println("\n=== RECEIVER MENU — " + user.getFriendlyName() + " ===");
             System.out.println("1. Confirm Delivery");
             System.out.println("2. Report Damage");
-            System.out.println("3. Get Asset Status [not yet implemented]");
-            System.out.println("4. View Audit Trail [not yet implemented]");
+            System.out.println("3. Get Asset Status");
+            System.out.println("4. View Audit Trail");
             System.out.println("0. Logout");
             System.out.print("> ");
 
@@ -217,6 +227,8 @@ public class ConsoleApp {
             if (choice.equals("0")) { doLogout(); return; }
             if (choice.equals("1")) { doConfirmDelivery(user); continue; }
             if (choice.equals("2")) { doReportDamage(user); continue; }
+            if (choice.equals("3")) { doGetAssetStatus(); continue; }
+            if (choice.equals("4")) { doViewAuditTrail(); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -330,6 +342,66 @@ public class ConsoleApp {
         } catch (Exception e) {
             System.out.println("\nERROR: Failed to report damage.");
             System.out.println("Reason: " + e.getMessage());
+        }
+    }
+
+    // ── UC-09: Get Asset Status ───────────────────────────────────────────────
+
+    private static void doGetAssetStatus() {
+        System.out.println("\n--- Get Asset Status (UC-09) ---");
+        System.out.print("Asset ID: ");
+        String assetId = sc.nextLine().trim();
+
+        try {
+            ApiClient.AssetStatusResult status = assetQueryService.getAssetStatus(assetId);
+            if (status == null) {
+                System.out.println("Asset not found.");
+                return;
+            }
+            System.out.println("\nAsset ID:   " + status.assetId());
+            System.out.println("Status:     " + status.currentStatus());
+            System.out.println("Damaged:    " + status.damaged());
+            System.out.println("Holder:     " + status.holderName()
+                + " (" + status.currentHolderPK().substring(0, 12) + "...)");
+            System.out.println("Sender:     " + status.senderName());
+            System.out.println("Receiver:   " + status.receiverName());
+            System.out.println("Metadata:   " + status.metadataJson());
+            System.out.println("Updated:    " + new Date(status.lastUpdated()));
+        } catch (Exception e) {
+            System.out.println("\nERROR: " + e.getMessage());
+        }
+    }
+
+    // ── UC-10: View Audit Trail ───────────────────────────────────────────────
+
+    private static void doViewAuditTrail() {
+        System.out.println("\n--- View Audit Trail (UC-10) ---");
+        System.out.print("Asset ID: ");
+        String assetId = sc.nextLine().trim();
+
+        try {
+            List<ApiClient.AuditEntryResult> trail = assetQueryService.getAssetTrail(assetId);
+            if (trail.isEmpty()) {
+                System.out.println("No transactions found for this asset.");
+                return;
+            }
+            System.out.println("\nAudit Trail (" + trail.size() + " entries):");
+            for (ApiClient.AuditEntryResult e : trail) {
+                System.out.println("---");
+                System.out.println("Block:    " + e.blockHeight() + " (seq " + e.sequenceInBlock() + ")");
+                System.out.println("Type:     " + e.txType());
+                System.out.println("Sender:   " + e.senderName()
+                    + " (" + e.senderPK().substring(0, 12) + "...)");
+                if (e.receiverPK() != null) {
+                    String rName = e.receiverName() != null ? e.receiverName() : "?";
+                    System.out.println("Receiver: " + rName
+                        + " (" + e.receiverPK().substring(0, 12) + "...)");
+                }
+                System.out.println("TxHash:   " + e.txHash());
+                System.out.println("Time:     " + new Date(e.txTimestamp()));
+            }
+        } catch (Exception e) {
+            System.out.println("\nERROR: " + e.getMessage());
         }
     }
 
