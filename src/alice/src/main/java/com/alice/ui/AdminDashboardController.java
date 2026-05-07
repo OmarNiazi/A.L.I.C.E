@@ -106,6 +106,7 @@ public class AdminDashboardController {
 
     private void setupLedgerTable() {
         ledgerTable.setItems(ledgerRows);
+        ledgerTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         blockColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().block()));
         typeColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().type()));
         assetColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().asset()));

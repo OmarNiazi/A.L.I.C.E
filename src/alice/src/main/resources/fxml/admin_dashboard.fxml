@@ -76,7 +76,14 @@
             <Button text="Sign Out" styleClass="navitem" onAction="#onLogout"/>
         </VBox>
 
-        <VBox styleClass="admin-content" HBox.hgrow="ALWAYS" spacing="14">
+        <ScrollPane styleClass="admin-scroll"
+                    HBox.hgrow="ALWAYS"
+                    fitToWidth="true"
+                    fitToHeight="true"
+                    hbarPolicy="AS_NEEDED"
+                    vbarPolicy="AS_NEEDED">
+        <content>
+        <VBox styleClass="admin-content" spacing="14" minWidth="860">
             <HBox spacing="10">
                 <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
                     <Label text="BLOCK HEIGHT" styleClass="metric-title"/>
@@ -152,6 +159,8 @@
                 </VBox>
             </HBox>
         </VBox>
+        </content>
+        </ScrollPane>
     </HBox>
 
     <HBox styleClass="statusbar" alignment="CENTER_LEFT">

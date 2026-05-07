@@ -14,7 +14,9 @@ public class App extends Application {
     public void start(Stage stage) throws Exception {
         primaryStage = stage;
         stage.setTitle("A.L.I.C.E. — Sign In");
-        stage.setResizable(false);
+        stage.setResizable(true);
+        stage.setMinWidth(460);
+        stage.setMinHeight(560);
         loadScene("login.fxml");
         stage.show();
     }
@@ -25,6 +27,13 @@ public class App extends Application {
         Scene scene = new Scene(root);
         scene.getStylesheets().add(App.class.getResource("/css/styles.css").toExternalForm());
         primaryStage.setScene(scene);
+        if ("login.fxml".equals(fxml)) {
+            primaryStage.setMinWidth(460);
+            primaryStage.setMinHeight(560);
+        } else {
+            primaryStage.setMinWidth(900);
+            primaryStage.setMinHeight(600);
+        }
         primaryStage.sizeToScene();
         primaryStage.centerOnScreen();
     }
