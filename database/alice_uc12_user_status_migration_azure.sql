@@ -4,9 +4,38 @@
 IF COL_LENGTH('dbo.Users', 'account_status') IS NULL
 BEGIN
     ALTER TABLE dbo.Users
-    ADD account_status VARCHAR(20) NOT NULL
-        CONSTRAINT df_users_account_status DEFAULT 'ACTIVE';
+    ADD account_status VARCHAR(20) NULL;
+END;
+GO
 
+UPDATE dbo.Users
+SET account_status = 'ACTIVE'
+WHERE account_status IS NULL;
+GO
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.default_constraints
+    WHERE name = 'df_users_account_status'
+      AND parent_object_id = OBJECT_ID('dbo.Users')
+)
+BEGIN
+    ALTER TABLE dbo.Users
+    ADD CONSTRAINT df_users_account_status DEFAULT 'ACTIVE' FOR account_status;
+END;
+GO
+
+ALTER TABLE dbo.Users
+ALTER COLUMN account_status VARCHAR(20) NOT NULL;
+GO
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.check_constraints
+    WHERE name = 'chk_account_status'
+      AND parent_object_id = OBJECT_ID('dbo.Users')
+)
+BEGIN
     ALTER TABLE dbo.Users
     ADD CONSTRAINT chk_account_status
         CHECK (account_status IN ('ACTIVE', 'SUSPENDED'));
