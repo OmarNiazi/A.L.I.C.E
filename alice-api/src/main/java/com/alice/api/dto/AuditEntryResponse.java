@@ -1,6 +1,7 @@
 package com.alice.api.dto;
 
 public record AuditEntryResponse(
+    String assetId,
     long txId,
     int blockHeight,
     int sequenceInBlock,

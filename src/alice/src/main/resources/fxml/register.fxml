@@ -19,7 +19,7 @@
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="_" styleClass="win-btn"/>
         <Button text="□" styleClass="win-btn"/>
-        <Button text="✕" styleClass="win-btn,win-btn-close"/>
+        <Button text="✕" styleClass="win-btn win-btn-close"/>
     </HBox>
 
     <!-- Menu bar -->

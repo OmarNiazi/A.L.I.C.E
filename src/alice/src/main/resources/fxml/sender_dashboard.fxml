@@ -1,15 +1,227 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import javafx.geometry.*?>
+<?import javafx.scene.shape.*?>
 
 <VBox xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.alice.ui.DashboardController"
-      alignment="CENTER" spacing="20"
-      prefWidth="900" prefHeight="600"
-      styleClass="root">
+      styleClass="appwin"
+      prefWidth="1100" prefHeight="720">
 
-    <Label text="Sender Dashboard" styleClass="form-title"/>
-    <Label fx:id="welcomeLabel" styleClass="app-subtitle"/>
-    <Button text="Logout" onAction="#onLogout" styleClass="secondary-btn"/>
+    <!-- Titlebar -->
+    <HBox styleClass="titlebar">
+        <Label text="A" styleClass="title-icon"/>
+        <Label text="A.L.I.C.E. — Sender Workspace" styleClass="title-text"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button text="_" styleClass="win-btn"/>
+        <Button text="□" styleClass="win-btn"/>
+        <Button text="✕" styleClass="win-btn win-btn-close" onAction="#onLogout"/>
+    </HBox>
 
+    <!-- Menubar -->
+    <HBox styleClass="menubar">
+        <Label text="File" styleClass="menu-label"/>
+        <Label text="Edit" styleClass="menu-label"/>
+        <Label text="View" styleClass="menu-label"/>
+        <Label text="Tools" styleClass="menu-label"/>
+        <Label text="Help" styleClass="menu-label"/>
+    </HBox>
+
+    <!-- Toolbar -->
+    <HBox styleClass="toolbar" spacing="10">
+        <Button text="+ New Shipment" styleClass="btn-primary" onAction="#onNewShipment"/>
+        <Button text="Refresh" styleClass="btn-small" onAction="#onRefresh"/>
+        <Button text="Track" styleClass="btn-small" onAction="#onTrackAsset"/>
+        <Button text="History" styleClass="btn-small" onAction="#onAuditTrail"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <TextField promptText="Find asset by ID..." prefWidth="250"/>
+    </HBox>
+
+    <HBox VBox.vgrow="ALWAYS">
+        <!-- Sidebar -->
+        <VBox styleClass="sidebar" spacing="0">
+            <VBox spacing="10" style="-fx-padding: 15;">
+                <Label text="SIGNED IN" styleClass="brand-subtitle" style="-fx-font-weight: bold;"/>
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Label text="AK" styleClass="brand-icon" style="-fx-min-width: 32; -fx-max-width: 32; -fx-min-height: 32; -fx-max-height: 32; -fx-font-size: 14px;"/>
+                    <VBox>
+                        <Label fx:id="userNameLabel" text="Ahmad Kazmi" styleClass="field-label" style="-fx-font-weight: bold;"/>
+                        <Label text="SENDER" styleClass="badge badge-accent"/>
+                    </VBox>
+                </HBox>
+            </VBox>
+
+            <Separator styleClass="divider"/>
+
+            <ScrollPane fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent;" VBox.vgrow="ALWAYS">
+                <VBox spacing="2">
+                    <padding><Insets top="10" left="0" right="0" bottom="10"/></padding>
+                    
+                    <Label text="OVERVIEW" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                    <HBox styleClass="step-item step-item-active">
+                        <Region styleClass="status-dot" style="-fx-background-color: -alice-accent;"/>
+                        <Label text="Dashboard" styleClass="step-label"/>
+                    </HBox>
+                    <HBox styleClass="step-item">
+                        <Region styleClass="status-dot"/>
+                        <Label text="Directory" styleClass="step-label"/>
+                    </HBox>
+
+                    <Label text="OPERATIONS" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                    <HBox styleClass="step-item">
+                        <Region styleClass="status-dot"/>
+                        <Label text="Initiate Shipment" styleClass="step-label" onMouseClicked="#onNewShipment"/>
+                    </HBox>
+                    <HBox styleClass="step-item">
+                        <Region styleClass="status-dot"/>
+                        <Label text="My Shipments" styleClass="step-label"/>
+                    </HBox>
+                    <HBox styleClass="step-item">
+                        <Region styleClass="status-dot"/>
+                        <Label text="Track Asset" styleClass="step-label" onMouseClicked="#onTrackAsset"/>
+                    </HBox>
+
+                    <Label text="LEDGER" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                    <HBox styleClass="step-item">
+                        <Region styleClass="status-dot"/>
+                        <Label text="Audit Trail" styleClass="step-label" onMouseClicked="#onAuditTrail"/>
+                    </HBox>
+
+                    <Label text="IDENTITY" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                    <HBox styleClass="step-item">
+                        <Region styleClass="status-dot"/>
+                        <Label text="Address Book" styleClass="step-label"/>
+                    </HBox>
+
+                    <Label text="ACCOUNT" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                    <HBox styleClass="step-item">
+                        <Region styleClass="status-dot"/>
+                        <Label text="My Profile" styleClass="step-label"/>
+                    </HBox>
+                </VBox>
+            </ScrollPane>
+
+            <Separator styleClass="divider"/>
+            <HBox styleClass="step-item" onMouseClicked="#onSidebarLogout" style="-fx-cursor: hand;">
+                <Region styleClass="status-dot" style="-fx-background-color: -alice-bad;"/>
+                <Label text="Sign Out" styleClass="step-label"/>
+            </HBox>
+        </VBox>
+
+        <!-- Content Area -->
+        <VBox styleClass="content-area" HBox.hgrow="ALWAYS" spacing="15">
+            <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
+
+            <!-- Greeting Panel -->
+            <VBox styleClass="panel" style="-fx-padding: 20;">
+                <HBox alignment="CENTER_LEFT">
+                    <VBox HBox.hgrow="ALWAYS">
+                        <Label fx:id="greetingLabel" text="Good afternoon, Ahmad." style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: -alice-ink;"/>
+                        <Label fx:id="greetingSubLabel" text="You have 3 shipments in transit and 1 awaiting courier." styleClass="brand-subtitle"/>
+                    </VBox>
+                    <Button text="+ Initiate New Shipment" styleClass="btn-primary" onAction="#onNewShipment" prefHeight="40"/>
+                </HBox>
+            </VBox>
+
+            <!-- Summary Tiles -->
+            <HBox spacing="15">
+                <VBox styleClass="panel" HBox.hgrow="ALWAYS" style="-fx-padding: 15;">
+                    <Label text="TOTAL SHIPMENTS" styleClass="brand-subtitle" style="-fx-font-weight: bold;"/>
+                    <Label fx:id="totalShipmentsLabel" text="28" style="-fx-font-size: 24px; -fx-font-weight: bold;"/>
+                    <Label text="lifetime" styleClass="brand-subtitle"/>
+                </VBox>
+                <VBox styleClass="panel" HBox.hgrow="ALWAYS" style="-fx-padding: 15;">
+                    <Label text="IN TRANSIT" styleClass="brand-subtitle" style="-fx-font-weight: bold;"/>
+                    <Label fx:id="inTransitLabel" text="3" style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: -alice-accent;"/>
+                    <Label text="with couriers" styleClass="brand-subtitle"/>
+                </VBox>
+                <VBox styleClass="panel" HBox.hgrow="ALWAYS" style="-fx-padding: 15;">
+                    <Label text="DELIVERED" styleClass="brand-subtitle" style="-fx-font-weight: bold;"/>
+                    <Label fx:id="deliveredLabel" text="24" style="-fx-font-size: 24px; -fx-font-weight: bold;"/>
+                    <Label text="all-time" styleClass="brand-subtitle"/>
+                </VBox>
+                <VBox styleClass="panel" HBox.hgrow="ALWAYS" style="-fx-padding: 15;">
+                    <Label text="DAMAGE REPORTS" styleClass="brand-subtitle" style="-fx-font-weight: bold;"/>
+                    <Label fx:id="damageReportsLabel" text="1" style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: -alice-warn;"/>
+                    <Label text="PKG-C821-90AE" styleClass="brand-subtitle" style="-fx-font-size: 10px;"/>
+                </VBox>
+            </HBox>
+
+            <!-- Active Shipments Table -->
+            <VBox styleClass="group" VBox.vgrow="ALWAYS" spacing="0">
+                <Label text="MY ACTIVE SHIPMENTS" styleClass="group-title">
+                    <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+                </Label>
+                <TableView fx:id="senderShipmentsTable" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="assetIdCol" text="Asset ID" prefWidth="120"/>
+                        <TableColumn fx:id="receiverCol" text="Receiver" prefWidth="150"/>
+                        <TableColumn fx:id="holderCol" text="Current holder" prefWidth="150"/>
+                        <TableColumn fx:id="statusCol" text="Status" prefWidth="100"/>
+                        <TableColumn fx:id="createdCol" text="Created" prefWidth="120"/>
+                        <TableColumn fx:id="blockCol" text="Block" prefWidth="80"/>
+                    </columns>
+                </TableView>
+            </VBox>
+
+            <HBox spacing="15">
+                <!-- Quick Actions Grid -->
+                <VBox styleClass="group" HBox.hgrow="ALWAYS" spacing="10">
+                    <Label text="QUICK ACTIONS" styleClass="group-title">
+                        <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+                    </Label>
+                    <GridPane hgap="10" vgap="10">
+                        <Button text="Initiate Shipment&#10;UC-03" onAction="#onNewShipment" styleClass="panel" style="-fx-text-alignment: left; -fx-padding: 10;" GridPane.columnIndex="0" GridPane.rowIndex="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                        <Button text="Track Asset Status&#10;UC-09" onAction="#onTrackAsset" styleClass="panel" style="-fx-text-alignment: left; -fx-padding: 10;" GridPane.columnIndex="1" GridPane.rowIndex="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                        <Button text="View Audit Trail&#10;UC-10" onAction="#onAuditTrail" styleClass="panel" style="-fx-text-alignment: left; -fx-padding: 10;" GridPane.columnIndex="0" GridPane.rowIndex="1" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                        <Button text="My Wallet&#10;UC-01" styleClass="panel" style="-fx-text-alignment: left; -fx-padding: 10;" GridPane.columnIndex="1" GridPane.rowIndex="1" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                    </GridPane>
+                </VBox>
+
+                <!-- Wallet Panel -->
+                <VBox styleClass="group" prefWidth="400" spacing="10">
+                    <Label text="MY WALLET" styleClass="group-title">
+                        <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+                    </Label>
+                    <HBox spacing="15" alignment="CENTER_LEFT">
+                        <VBox styleClass="panel-sunken" style="-fx-padding: 15; -fx-min-width: 60; -fx-min-height: 60; -fx-alignment: center;">
+                             <Label text="🔑" style="-fx-font-size: 24px;"/>
+                        </VBox>
+                        <VBox spacing="5" HBox.hgrow="ALWAYS">
+                            <Label text="PUBLIC KEY" styleClass="brand-subtitle" style="-fx-font-weight: bold;"/>
+                            <Label fx:id="walletPkLabel" text="04a3f1c92b8e5d7064b2e1a48f03d6c97a5b0e9213fc7d61eb88..." wrapText="true" styleClass="mono" style="-fx-font-size: 10px;"/>
+                            <HBox spacing="10" alignment="CENTER_LEFT">
+                                <Label text="algo" styleClass="brand-subtitle"/>
+                                <Label text="secp256r1" styleClass="badge badge-neutral"/>
+                                <Label text="signed txs" styleClass="brand-subtitle"/>
+                                <Label fx:id="signedTxCountLabel" text="28" style="-fx-font-weight: bold;"/>
+                                <Label text="backed up" styleClass="brand-subtitle"/>
+                                <Label text="YES" styleClass="badge badge-ok"/>
+                            </HBox>
+                        </VBox>
+                    </HBox>
+                </VBox>
+            </HBox>
+        </VBox>
+    </HBox>
+
+    <!-- Status bar -->
+    <HBox styleClass="statusbar">
+        <HBox styleClass="status-cell">
+            <Region styleClass="status-dot"/>
+            <Label text="Connected"/>
+        </HBox>
+        <HBox styleClass="status-cell">
+            <Label text="Wallet: "/>
+            <Label fx:id="statusWalletLabel" text="04a3f1c9...b2c3f8e7" styleClass="mono"/>
+        </HBox>
+        <Region HBox.hgrow="ALWAYS"/>
+        <HBox styleClass="status-cell">
+            <Label fx:id="statusUserLabel" text="Ahmad Kazmi · SENDER"/>
+        </HBox>
+        <HBox styleClass="status-cell-last">
+            <Label fx:id="dateTimeLabel" text="06 May 2026 14:23"/>
+        </HBox>
+    </HBox>
 </VBox>

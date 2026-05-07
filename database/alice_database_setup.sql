@@ -324,3 +324,90 @@ BEGIN
     ORDER BY role, friendly_name;
 END;
 GO
+
+-- Admin Dashboard: aggregate summary counts
+CREATE PROCEDURE dbo.sp_GetDashboardSummary
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @block_height INT = (SELECT ISNULL(MAX(block_height), 0) FROM dbo.Block);
+    DECLARE @blocks_today INT = (SELECT COUNT(*) FROM dbo.Block WHERE block_timestamp >= CAST(GETDATE() AS DATE));
+    DECLARE @active_assets INT = (SELECT COUNT(*) FROM dbo.ShipmentAsset WHERE current_status IN ('CREATED', 'IN_TRANSIT', 'DAMAGED'));
+    DECLARE @in_transit INT = (SELECT COUNT(*) FROM dbo.ShipmentAsset WHERE current_status = 'IN_TRANSIT');
+    DECLARE @delivered INT = (SELECT COUNT(*) FROM dbo.ShipmentAsset WHERE current_status IN ('DELIVERED', 'DELIVERED_DAMAGED'));
+    DECLARE @total_users INT = (SELECT COUNT(*) FROM dbo.Users);
+    DECLARE @admin_users INT = (SELECT COUNT(*) FROM dbo.Users WHERE role = 'ADMIN');
+
+    SELECT
+        @block_height AS block_height,
+        @blocks_today AS blocks_today,
+        @active_assets AS active_assets,
+        @in_transit AS in_transit,
+        @delivered AS delivered,
+        @total_users AS total_users,
+        @admin_users AS admin_users;
+
+    -- Also return the latest integrity check in a separate result set
+    SELECT TOP 1 result, performed_at, blocks_checked
+    FROM dbo.IntegrityCheckLog
+    ORDER BY performed_at DESC;
+END;
+GO
+
+-- Admin Dashboard: global recent activity
+CREATE PROCEDURE dbo.sp_GetGlobalActivity
+    @top_n INT = 10
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT TOP (@top_n) *
+    FROM dbo.vw_AssetAuditTrail
+    ORDER BY block_height DESC, sequence_in_block DESC;
+END;
+GO
+
+-- Admin Dashboard: last 7 blocks for chain tip
+CREATE PROCEDURE dbo.sp_GetChainTip
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT TOP 7 block_height, block_hash, block_timestamp
+    FROM dbo.Block
+    ORDER BY block_height DESC;
+END;
+GO
+
+-- Sender Dashboard: user-specific aggregates and shipments
+CREATE PROCEDURE dbo.sp_GetSenderDashboard
+    @public_key VARCHAR(200)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    -- 1. Summary counts
+    DECLARE @total_shipments INT = (SELECT COUNT(*) FROM dbo.ShipmentAsset WHERE sender_public_key = @public_key);
+    DECLARE @in_transit INT = (SELECT COUNT(*) FROM dbo.ShipmentAsset WHERE sender_public_key = @public_key AND current_status = 'IN_TRANSIT');
+    DECLARE @delivered INT = (SELECT COUNT(*) FROM dbo.ShipmentAsset WHERE sender_public_key = @public_key AND current_status IN ('DELIVERED', 'DELIVERED_DAMAGED'));
+    DECLARE @damage_reports INT = (SELECT COUNT(*) FROM dbo.ShipmentAsset WHERE sender_public_key = @public_key AND is_damaged = 1);
+    DECLARE @awaiting_courier INT = (SELECT COUNT(*) FROM dbo.ShipmentAsset WHERE sender_public_key = @public_key AND current_status = 'CREATED');
+
+    SELECT 
+        @total_shipments AS total_shipments,
+        @in_transit AS in_transit,
+        @delivered AS delivered,
+        @damage_reports AS damage_reports,
+        @awaiting_courier AS awaiting_courier;
+
+    -- 2. Active shipments table
+    SELECT TOP 10 * 
+    FROM dbo.vw_AssetCurrentStatus
+    WHERE sender_public_key = @public_key
+    ORDER BY last_updated DESC;
+
+    -- 3. Wallet stats
+    SELECT COUNT(*) AS signed_tx_count
+    FROM dbo.LedgerTransaction
+    WHERE sender_public_key = @public_key;
+END;
+GO

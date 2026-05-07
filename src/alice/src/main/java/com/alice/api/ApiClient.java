@@ -162,6 +162,7 @@ public class ApiClient {
     ) {}
 
     public record AuditEntryResult(
+        String assetId,
         long txId,
         int blockHeight,
         int sequenceInBlock,
@@ -176,6 +177,75 @@ public class ApiClient {
         String blockHash,
         long blockTimestamp
     ) {}
+
+    public record DashboardSummaryResult(
+        int blockHeight,
+        int blocksToday,
+        int activeAssets,
+        int inTransit,
+        int delivered,
+        int totalUsers,
+        int adminUsers,
+        String lastIntegrityResult,
+        long lastIntegrityTime,
+        int lastIntegrityBlocks,
+        List<AuditEntryResult> recentActivity,
+        List<BlockResult> chainTip
+    ) {
+        public record BlockResult(
+            int height,
+            String hash,
+            long timestamp
+        ) {}
+    }
+
+    public record SenderDashboardResult(
+        int totalShipments,
+        int inTransit,
+        int delivered,
+        int damageReports,
+        int awaitingCourier,
+        int signedTxCount,
+        List<AssetStatusResult> activeShipments
+    ) {}
+
+    public DashboardSummaryResult getDashboardSummary(String adminPK) throws IOException {
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(BASE_URL + "/api/admin/dashboard-summary"))
+            .header("X-Caller-PK", adminPK)
+            .GET()
+            .timeout(Duration.ofSeconds(60))
+            .build();
+        try {
+            HttpResponse<String> res = http().send(request, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() == 200) {
+                return GSON.fromJson(res.body(), DashboardSummaryResult.class);
+            }
+            throw new IOException("Get dashboard summary failed (" + res.statusCode() + "): " + res.body());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("HTTP request interrupted", e);
+        }
+    }
+
+    public SenderDashboardResult getSenderDashboard(String senderPK) throws IOException {
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(BASE_URL + "/api/admin/sender-dashboard"))
+            .header("X-Caller-PK", senderPK)
+            .GET()
+            .timeout(Duration.ofSeconds(60))
+            .build();
+        try {
+            HttpResponse<String> res = http().send(request, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() == 200) {
+                return GSON.fromJson(res.body(), SenderDashboardResult.class);
+            }
+            throw new IOException("Get sender dashboard failed (" + res.statusCode() + "): " + res.body());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("HTTP request interrupted", e);
+        }
+    }
 
     // ── Shipments ──────────────────────────────────────────────────────────────
 

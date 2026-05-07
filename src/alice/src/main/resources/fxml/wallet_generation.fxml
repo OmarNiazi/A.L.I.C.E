@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.*?>
+<?import javafx.scene.text.*?>
+<?import javafx.geometry.Insets?>
+
+<StackPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" 
+           fx:controller="com.alice.ui.WalletGenerationController"
+           styleClass="root-pane">
+    
+    <!-- Main Content -->
+    <VBox spacing="0" alignment="TOP_CENTER">
+        
+        <!-- Top Bar -->
+        <HBox alignment="CENTER_LEFT" styleClass="top-bar" prefHeight="70">
+            <padding>
+                <Insets left="30" right="30"/>
+            </padding>
+            <VBox alignment="CENTER_LEFT">
+                <Label text="A.L.I.C.E" styleClass="logo-text"/>
+                <Label text="AUTONOMOUS LEDGER-INTEGRATED COURIER EXCHANGE" styleClass="logo-subtitle"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <HBox spacing="15" alignment="CENTER">
+                <Label text="ADMIN" styleClass="role-chip"/>
+                <Button onAction="#toggleMenu" styleClass="menu-trigger-btn">
+                    <graphic>
+                        <SVGPath content="M12 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 12c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" 
+                                 fill="#00E5FF" scaleX="1.2" scaleY="1.2"/>
+                    </graphic>
+                </Button>
+            </HBox>
+        </HBox>
+
+        <!-- Center Container -->
+        <StackPane VBox.vgrow="ALWAYS">
+            <VBox alignment="CENTER" maxWidth="600" maxHeight="700" styleClass="wallet-card">
+                <padding>
+                    <Insets top="30" right="40" bottom="30" left="40"/>
+                </padding>
+                
+                <!-- Section 1: Header -->
+                <VBox spacing="10" alignment="CENTER_LEFT">
+                    <HBox spacing="15" alignment="CENTER_LEFT">
+                        <SVGPath content="M10.1 8.1l4.107 4.107m-8.1 0a2.9 2.9 0 105.8 0 2.9 2.9 0 00-5.8 0zM19 12a7 7 0 11-14 0 7 7 0 0114 0z" 
+                                 fill="TRANSPARENT" stroke="#00E5FF" strokeWidth="2"/>
+                        <Label text="GENERATE CRYPTOGRAPHIC WALLET" styleClass="card-title"/>
+                    </HBox>
+                    <Label text="EC key pair generated locally — private key never leaves this device" styleClass="card-subtitle"/>
+                </VBox>
+                
+                <Separator styleClass="card-separator"/>
+                
+                <!-- Section 2: Generation Area -->
+                <VBox fx:id="keyGenerationArea" spacing="20" alignment="CENTER" styleClass="generation-box">
+                    <StackPane>
+                        <ProgressIndicator styleClass="hex-spinner"/>
+                    </StackPane>
+                    <Label fx:id="statusLabel" text="AWAITING GENERATION…" styleClass="status-text"/>
+                </VBox>
+                
+                <!-- Section 3 & 4: Keys Display (Initially Hidden) -->
+                <VBox fx:id="keysDisplayArea" spacing="20">
+                    <!-- Public Key -->
+                    <VBox spacing="8">
+                        <HBox alignment="CENTER_LEFT">
+                            <Label text="PUBLIC KEY" styleClass="key-label"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="copyFeedback" text="COPIED" styleClass="copy-flash" opacity="0"/>
+                        </HBox>
+                        <HBox spacing="10" alignment="CENTER_LEFT" styleClass="key-display-box">
+                            <Label fx:id="publicKeyLabel" styleClass="monospace-key" wrapText="true" maxWidth="450"/>
+                            <Button onAction="#copyPublicKey" styleClass="icon-btn">
+                                <graphic>
+                                    <SVGPath content="M8 4v12a2 2 0 002 2h8a2 2 0 002-2V7.242a2 2 0 00-.602-1.43L16.083 2.57A2 2 0 0014.685 2H10a2 2 0 00-2 2z" 
+                                             fill="TRANSPARENT" stroke="#00E5FF" strokeWidth="2"/>
+                                </graphic>
+                            </Button>
+                        </HBox>
+                    </VBox>
+                    
+                    <!-- Private Key -->
+                    <VBox spacing="8">
+                        <HBox alignment="CENTER_LEFT">
+                            <Label text="PRIVATE KEY" styleClass="key-label"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="countdownLabel" text="" styleClass="countdown-text"/>
+                        </HBox>
+                        <HBox spacing="10" alignment="CENTER_LEFT" styleClass="key-display-box">
+                            <Label fx:id="privateKeyLabel" styleClass="monospace-key" wrapText="true" maxWidth="350"/>
+                            <Button fx:id="revealButton" onAction="#revealPrivateKey" styleClass="action-btn-amber" text="REVEAL">
+                                <graphic>
+                                    <SVGPath content="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z M12 15a3 3 0 100-6 3 3 0 000 6z" 
+                                             fill="TRANSPARENT" stroke="#0A0C10" strokeWidth="2"/>
+                                </graphic>
+                            </Button>
+                            <Button onAction="#downloadKey" styleClass="action-btn-cyan" text="DOWNLOAD .TXT">
+                                <graphic>
+                                    <SVGPath content="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2 M7 11l5 5 5-5 M12 4v12" 
+                                             fill="TRANSPARENT" stroke="#0A0C10" strokeWidth="2"/>
+                                </graphic>
+                            </Button>
+                        </HBox>
+                    </VBox>
+                </VBox>
+                
+                <Region prefHeight="30"/>
+                
+                <!-- Section 5: Warning Banner -->
+                <HBox spacing="15" alignment="CENTER_LEFT" styleClass="warning-banner">
+                    <SVGPath content="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0zM12 9v4M12 17h.01" 
+                             fill="TRANSPARENT" stroke="#F59E0B" strokeWidth="2"/>
+                    <Label text="YOUR PRIVATE KEY IS NEVER STORED ON THE SERVER. IF YOU LOSE IT, ACCESS CANNOT BE RECOVERED." 
+                           wrapText="true" styleClass="warning-text"/>
+                </HBox>
+                
+                <Region prefHeight="30"/>
+                
+                <!-- Section 6: CTA -->
+                <VBox spacing="15" alignment="CENTER">
+                    <Button fx:id="generateButton" onAction="#generateWallet" text="⬡ GENERATE WALLET" styleClass="main-cta-btn" maxWidth="Infinity"/>
+                    
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <CheckBox fx:id="backupCheckbox" styleClass="custom-checkbox"/>
+                        <Label text="I have securely saved my private key" styleClass="checkbox-label"/>
+                    </HBox>
+                    
+                    <Button fx:id="confirmButton" onAction="#confirmAndProceed" text="CONFIRM &amp; PROCEED" styleClass="secondary-cta-btn" maxWidth="Infinity"/>
+                </VBox>
+            </VBox>
+        </StackPane>
+    </VBox>
+    
+    <!-- Menu Dropdown -->
+    <VBox fx:id="menuDropdown" alignment="TOP_CENTER" styleClass="menu-dropdown" StackPane.alignment="TOP_RIGHT">
+        <StackPane.margin>
+            <Insets top="75" right="30"/>
+        </StackPane.margin>
+        <VBox styleClass="menu-content">
+            <Button text="UC-01  Generate Wallet" onAction="#navUC01" styleClass="menu-item, menu-item-active"/>
+            <Button text="UC-02  Authenticate" onAction="#navUC02" styleClass="menu-item"/>
+            <Button text="UC-03  Initiate Shipment" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
+            <Button text="UC-04  Accept Custody" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
+            <Button text="UC-05  Confirm Delivery" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
+            <Button text="UC-06  Report Damage" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
+            <Separator styleClass="menu-separator"/>
+            <Button text="UC-07  Node Sync" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
+            <Button text="UC-08  Register User" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
+            <Button text="UC-09  Get Asset Status" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
+            <Button text="UC-10  View Audit Trail" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
+            <Button text="UC-11  Integrity Check" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
+            <Button text="UC-12  Manage Users" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
+        </VBox>
+    </VBox>
+    
+</StackPane>

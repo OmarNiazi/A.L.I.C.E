@@ -54,6 +54,7 @@ public class AssetQueryDAO {
                     while (rs.next()) {
                         Timestamp txTs = rs.getTimestamp("tx_timestamp");
                         entries.add(new AuditEntryResponse(
+                            rs.getString("asset_id"),
                             rs.getLong("tx_id"),
                             rs.getInt("block_height"),
                             rs.getInt("sequence_in_block"),
