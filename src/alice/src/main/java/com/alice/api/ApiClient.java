@@ -177,6 +177,14 @@ public class ApiClient {
         long blockTimestamp
     ) {}
 
+    public record IntegrityCheckResult(
+        String result,
+        int blocksChecked,
+        Integer mismatchedBlockHeight,
+        String notes,
+        long performedAt
+    ) {}
+
     // ── Shipments ──────────────────────────────────────────────────────────────
 
     /**
@@ -285,6 +293,18 @@ public class ApiClient {
      * @return the txHash persisted by the API
      * @throws IOException on non-200 response or network failure
      */
+    // ── UC-11: Run Integrity Check ─────────────────────────────────────────────
+
+    public IntegrityCheckResult runIntegrityCheck(String callerPK) throws IOException {
+        HttpResponse<String> res = post("/api/integrity/check?callerPK=" + callerPK, "");
+        return switch (res.statusCode()) {
+            case 200  -> GSON.fromJson(res.body(), IntegrityCheckResult.class);
+            case 403  -> throw new IOException("Access denied: " + res.body());
+            default   -> throw new IOException(
+                "Integrity check failed (" + res.statusCode() + "): " + res.body());
+        };
+    }
+
     public String confirmDelivery(com.alice.blockchain.DeliveryTransaction tx) throws IOException {
         record Payload(String assetId, String receiverPK, String deliveryStatus,
                        long timestamp, String signature, String payload) {}

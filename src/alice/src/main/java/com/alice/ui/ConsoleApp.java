@@ -6,6 +6,7 @@ import com.alice.service.AuthService;
 import com.alice.service.CustodyService;
 import com.alice.service.DamageService;
 import com.alice.service.DeliveryService;
+import com.alice.service.IntegrityService;
 import com.alice.service.ShipmentService;
 import com.alice.api.ApiClient;
 
@@ -23,6 +24,7 @@ public class ConsoleApp {
     private static final DeliveryService deliveryService = new DeliveryService(apiClient);
     private static final DamageService damageService = new DamageService(apiClient);
     private static final AssetQueryService assetQueryService = new AssetQueryService(apiClient);
+    private static final IntegrityService integrityService = new IntegrityService(apiClient);
 
     public static void main(String[] args) {
         System.out.println("=============================");
@@ -152,7 +154,7 @@ public class ConsoleApp {
     private static void adminMenu(User user) {
         while (true) {
             System.out.println("\n=== ADMIN MENU — " + user.getFriendlyName() + " ===");
-            System.out.println("1. Run Integrity Check    [not yet implemented]");
+            System.out.println("1. Run Integrity Check");
             System.out.println("2. Get Asset Status");
             System.out.println("3. View Audit Trail");
             System.out.println("4. Manage Identities      [not yet implemented]");
@@ -163,6 +165,7 @@ public class ConsoleApp {
 
             String choice = sc.nextLine().trim();
             if (choice.equals("0")) { doLogout(); return; }
+            if (choice.equals("1")) { doRunIntegrityCheck(user); continue; }
             if (choice.equals("2")) { doGetAssetStatus(user); continue; }
             if (choice.equals("3")) { doViewAuditTrail(user); continue; }
             System.out.println("[Coming soon]");
@@ -400,6 +403,27 @@ public class ConsoleApp {
                 System.out.println("TxHash:   " + e.txHash());
                 System.out.println("Time:     " + new Date(e.txTimestamp()));
             }
+        } catch (Exception e) {
+            System.out.println("\nERROR: " + e.getMessage());
+        }
+    }
+
+    // ── UC-11: Run Integrity Check ────────────────────────────────────────────
+
+    private static void doRunIntegrityCheck(User user) {
+        System.out.println("\n--- Run Integrity Check (UC-11) ---");
+        try {
+            System.out.println("Processing...");
+            ApiClient.IntegrityCheckResult r = integrityService.runIntegrityCheck(user.getPublicKey());
+            System.out.println("\nResult:         " + r.result());
+            System.out.println("Blocks checked: " + r.blocksChecked());
+            if (r.mismatchedBlockHeight() != null) {
+                System.out.println("Mismatch at:    height " + r.mismatchedBlockHeight());
+            }
+            if (r.notes() != null) {
+                System.out.println("Notes:          " + r.notes());
+            }
+            System.out.println("Performed at:   " + new Date(r.performedAt()));
         } catch (Exception e) {
             System.out.println("\nERROR: " + e.getMessage());
         }
