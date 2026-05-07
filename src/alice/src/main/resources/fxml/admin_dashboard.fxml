@@ -1,15 +1,177 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import javafx.geometry.*?>
 
 <VBox xmlns:fx="http://javafx.com/fxml"
-      fx:controller="com.alice.ui.DashboardController"
-      alignment="CENTER" spacing="20"
-      prefWidth="900" prefHeight="600"
-      styleClass="root">
+      fx:controller="com.alice.ui.AdminDashboardController"
+      styleClass="appwin"
+      prefWidth="1100" prefHeight="720">
 
-    <Label text="Admin Dashboard" styleClass="form-title"/>
-    <Label fx:id="welcomeLabel" styleClass="app-subtitle"/>
-    <Button text="Logout" onAction="#onLogout" styleClass="secondary-btn"/>
+    <HBox styleClass="titlebar" alignment="CENTER_LEFT" spacing="8">
+        <Label text="A" styleClass="title-icon"/>
+        <Label text="A.L.I.C.E. - Administrator Console" styleClass="title-text"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button text="_" styleClass="win-btn"/>
+        <Button text="[]" styleClass="win-btn"/>
+        <Button text="X" styleClass="win-btn"/>
+    </HBox>
 
+    <HBox styleClass="menubar" alignment="CENTER_LEFT">
+        <Label text="File" styleClass="menu-label"/>
+        <Label text="Edit" styleClass="menu-label"/>
+        <Label text="View" styleClass="menu-label"/>
+        <Label text="Tools" styleClass="menu-label"/>
+        <Label text="Help" styleClass="menu-label"/>
+    </HBox>
+
+    <HBox styleClass="toolbar" alignment="CENTER_LEFT" spacing="6">
+        <Button text="Refresh" styleClass="btn-small" onAction="#onRefresh"/>
+        <Separator orientation="VERTICAL"/>
+        <Button text="+ New Shipment" styleClass="btn-small" onAction="#onNewShipment"/>
+        <Button text="Run Integrity Check" styleClass="btn-small" onAction="#onRunIntegrityCheck"/>
+        <Button text="Manage Users" styleClass="btn-small" onAction="#onManageUsers"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <TextField fx:id="searchField"
+                   promptText="Search asset ID, public key, username..."
+                   onAction="#onSearch"
+                   prefWidth="330"/>
+    </HBox>
+
+    <HBox VBox.vgrow="ALWAYS">
+        <VBox styleClass="sidebar">
+            <VBox styleClass="sidebar-profile" spacing="8">
+                <Label text="SIGNED IN" styleClass="sidebar-section"/>
+                <HBox spacing="9" alignment="CENTER_LEFT">
+                    <Label fx:id="avatarLabel" text="AD" styleClass="avatar"/>
+                    <VBox spacing="2">
+                        <Label fx:id="signedInLabel" text="Administrator" styleClass="sidebar-name"/>
+                        <Label fx:id="roleLabel" text="ADMIN" styleClass="badge-accent"/>
+                    </VBox>
+                </HBox>
+            </VBox>
+
+            <Label text="OVERVIEW" styleClass="sidebar-section"/>
+            <Button text="Dashboard" styleClass="navitem,navitem-active" onAction="#onRefresh"/>
+            <Button text="Directory" styleClass="navitem" onAction="#onDirectory"/>
+
+            <Label text="OPERATIONS" styleClass="sidebar-section"/>
+            <Button text="Initiate Shipment" styleClass="navitem" onAction="#onNewShipment"/>
+            <Button text="Accept Custody" styleClass="navitem" onAction="#onAcceptCustody"/>
+            <Button text="Track Asset" styleClass="navitem" onAction="#onTrackAsset"/>
+
+            <Label text="LEDGER" styleClass="sidebar-section"/>
+            <Button text="Audit Trail" styleClass="navitem" onAction="#onAuditTrail"/>
+            <Button text="Integrity Check" styleClass="navitem" onAction="#onRunIntegrityCheck"/>
+
+            <Label text="ADMINISTRATION" styleClass="sidebar-section"/>
+            <Button text="Manage Users" styleClass="navitem" onAction="#onManageUsers"/>
+            <Button text="Address Book" styleClass="navitem" onAction="#onDirectory"/>
+            <Button text="Node Settings" styleClass="navitem" onAction="#onSystemHealth"/>
+
+            <Label text="ACCOUNT" styleClass="sidebar-section"/>
+            <Button text="My Profile" styleClass="navitem" onAction="#onProfile"/>
+
+            <Region VBox.vgrow="ALWAYS"/>
+            <Button text="Sign Out" styleClass="navitem" onAction="#onLogout"/>
+        </VBox>
+
+        <VBox styleClass="admin-content" HBox.hgrow="ALWAYS" spacing="14">
+            <HBox spacing="10">
+                <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
+                    <Label text="BLOCK HEIGHT" styleClass="metric-title"/>
+                    <Label fx:id="blockHeightLabel" text="--" styleClass="metric-value metric-accent"/>
+                    <Label fx:id="blockDeltaLabel" text="loading" styleClass="metric-subtitle"/>
+                </VBox>
+                <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
+                    <Label text="ACTIVE ASSETS" styleClass="metric-title"/>
+                    <Label fx:id="activeAssetsLabel" text="--" styleClass="metric-value"/>
+                    <Label fx:id="assetBreakdownLabel" text="loading" styleClass="metric-subtitle"/>
+                </VBox>
+                <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
+                    <Label text="REGISTERED USERS" styleClass="metric-title"/>
+                    <Label fx:id="registeredUsersLabel" text="--" styleClass="metric-value"/>
+                    <Label fx:id="userBreakdownLabel" text="loading" styleClass="metric-subtitle"/>
+                </VBox>
+                <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
+                    <Label text="LAST INTEGRITY CHECK" styleClass="metric-title"/>
+                    <Label fx:id="integrityLabel" text="--" styleClass="metric-value metric-good"/>
+                    <Label fx:id="integrityDetailLabel" text="not loaded" styleClass="metric-subtitle"/>
+                </VBox>
+            </HBox>
+
+            <VBox styleClass="group" VBox.vgrow="ALWAYS" spacing="8">
+                <Label text="RECENT LEDGER ACTIVITY" styleClass="group-title">
+                    <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+                </Label>
+                <TableView fx:id="ledgerTable" VBox.vgrow="ALWAYS" prefHeight="260">
+                    <columns>
+                        <TableColumn fx:id="blockColumn" text="Block" prefWidth="70"/>
+                        <TableColumn fx:id="typeColumn" text="Type" prefWidth="125"/>
+                        <TableColumn fx:id="assetColumn" text="Asset" prefWidth="170"/>
+                        <TableColumn fx:id="routeColumn" text="Sender -> Receiver" prefWidth="330"/>
+                        <TableColumn fx:id="timestampColumn" text="Timestamp" prefWidth="130"/>
+                        <TableColumn fx:id="statusColumn" text="Status" prefWidth="90"/>
+                    </columns>
+                </TableView>
+            </VBox>
+
+            <HBox spacing="12">
+                <VBox styleClass="group" HBox.hgrow="ALWAYS" spacing="10" prefHeight="150">
+                    <Label text="CHAIN TIP" styleClass="group-title">
+                        <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+                    </Label>
+                    <HBox fx:id="chainTipBox" spacing="6"/>
+                    <Label fx:id="chainTipLabel" text="tip pending" styleClass="mono"/>
+                </VBox>
+
+                <VBox styleClass="group" spacing="8" prefWidth="360">
+                    <Label text="SYSTEM HEALTH" styleClass="group-title">
+                        <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+                    </Label>
+                    <HBox alignment="CENTER_LEFT" spacing="8">
+                        <Region styleClass="status-dot"/>
+                        <Label text="Azure SQL Database" HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="databaseHealthLabel" text="checking" styleClass="mono"/>
+                    </HBox>
+                    <HBox alignment="CENTER_LEFT" spacing="8">
+                        <Region styleClass="status-dot"/>
+                        <Label text="alice-api REST service" HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="apiHealthLabel" text="checking" styleClass="mono"/>
+                    </HBox>
+                    <HBox alignment="CENTER_LEFT" spacing="8">
+                        <Region styleClass="status-dot"/>
+                        <Label text="Hash chain integrity" HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="chainHealthLabel" text="checking" styleClass="mono"/>
+                    </HBox>
+                    <HBox alignment="CENTER_LEFT" spacing="8">
+                        <Region fx:id="damageDot" styleClass="status-dot,status-dot-warn"/>
+                        <Label text="Pending damage reports" HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="damageHealthLabel" text="checking" styleClass="mono"/>
+                    </HBox>
+                </VBox>
+            </HBox>
+        </VBox>
+    </HBox>
+
+    <HBox styleClass="statusbar" alignment="CENTER_LEFT">
+        <HBox styleClass="status-cell" alignment="CENTER_LEFT">
+            <Region fx:id="apiStatusDot" styleClass="status-dot"/>
+            <Label fx:id="apiStatusLabel" text="API: waiting"/>
+        </HBox>
+        <HBox styleClass="status-cell" alignment="CENTER_LEFT">
+            <Region fx:id="dbStatusDot" styleClass="status-dot"/>
+            <Label fx:id="dbStatusLabel" text="DB: waiting"/>
+        </HBox>
+        <HBox styleClass="status-cell" alignment="CENTER_LEFT">
+            <Label fx:id="statusBlockLabel" text="Block height: --"/>
+        </HBox>
+        <Region HBox.hgrow="ALWAYS" styleClass="status-cell-grow"/>
+        <HBox styleClass="status-cell" alignment="CENTER_LEFT">
+            <Label fx:id="messageLabel" text="Ready"/>
+        </HBox>
+        <HBox styleClass="status-cell-last" alignment="CENTER_LEFT">
+            <Label fx:id="clockLabel" text="--"/>
+        </HBox>
+    </HBox>
 </VBox>

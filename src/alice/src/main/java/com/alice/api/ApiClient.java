@@ -215,6 +215,51 @@ public class ApiClient {
         long createdAt
     ) {}
 
+    public record AdminDashboardResult(
+        int blockHeight,
+        int blocksToday,
+        int activeAssets,
+        int inTransitAssets,
+        int deliveredAssets,
+        int registeredUsers,
+        int adminUsers,
+        String lastIntegrityResult,
+        int lastIntegrityBlocks,
+        long lastIntegrityAt,
+        int pendingDamageReports,
+        String databaseName,
+        List<DashboardLedgerResult> recentLedger,
+        List<DashboardBlockResult> chainTip
+    ) {}
+
+    public record DashboardLedgerResult(
+        int blockHeight,
+        String txType,
+        String assetId,
+        String senderName,
+        String receiverName,
+        long txTimestamp,
+        String status,
+        String txHash,
+        String blockHash
+    ) {}
+
+    public record DashboardBlockResult(
+        int blockHeight,
+        String blockHash,
+        long blockTimestamp
+    ) {}
+
+    public AdminDashboardResult getAdminDashboard(String callerPK) throws IOException {
+        HttpResponse<String> res = get("/api/admin/dashboard?callerPK=" + encode(callerPK));
+        return switch (res.statusCode()) {
+            case 200 -> GSON.fromJson(res.body(), AdminDashboardResult.class);
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            default  -> throw new IOException(
+                "Load admin dashboard failed (" + res.statusCode() + "): " + res.body());
+        };
+    }
+
     // ── Shipments ──────────────────────────────────────────────────────────────
 
     /**

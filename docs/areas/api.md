@@ -176,6 +176,24 @@ Valid `accountStatus` values: `ACTIVE`, `SUSPENDED`.
 
 ---
 
+### GET /api/admin/dashboard
+
+Returns the live data needed by the JavaFX Administrator Console dashboard. `callerPK` must belong to an `ADMIN` user.
+
+**Query:** `callerPK=<admin public key>`
+
+**Responses:**
+
+| Status | Body | Meaning |
+|---|---|---|
+| 200 | `AdminDashboardResponse` JSON | Dashboard summary loaded |
+| 403 | `"ADMIN role required"` / `"Caller not recognised"` | Caller is not an admin |
+| 500 | `"Database error: ..."` | JDBC failure |
+
+The response includes block height, blocks added today, asset/user counts, the latest integrity-check summary, pending damage count, database name, the seven most recent ledger transactions, and the seven latest block-tip entries. The desktop `AdminDashboardController` uses this endpoint for its metric cards, recent ledger table, chain-tip strip, and system-health panel.
+
+---
+
 ### POST /api/shipments/initiate
 
 Creates a shipment asset and the first ledger entry for that asset. The desktop service builds and signs an `InitiateTransaction`; the API persists the asset, block, and ledger row in one DB transaction.

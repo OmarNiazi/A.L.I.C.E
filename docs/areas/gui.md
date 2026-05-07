@@ -330,6 +330,20 @@ src/alice/src/main/java/com/alice/ui/App.java
 - `onCancel()` calls `Platform.exit()`
 - Enter key in either text field triggers `onLogin` (via `onAction="#onLogin"` in FXML)
 
+## Reference Implementation: Admin Dashboard
+
+The admin dashboard (`admin_dashboard.fxml` + `AdminDashboardController.java`) is the first full-size functional screen. It follows the mockup's titlebar, menu bar, toolbar, sidebar, metric cards, recent ledger table, chain-tip strip, system-health panel, and status bar.
+
+Functional wiring:
+- `AdminDashboardService.getDashboard()` calls `GET /api/admin/dashboard` for live summary, recent ledger activity, and chain-tip data.
+- `IntegrityService.runIntegrityCheck()` powers the toolbar/sidebar integrity action and refreshes the dashboard afterward.
+- `UserManagementService` powers the Manage Users dialog: list users, update role, and suspend/reactivate accounts.
+- `ShipmentService` powers the New Shipment dialog.
+- `CustodyService` powers the Accept Custody dialog.
+- `AssetQueryService` powers Track Asset, Audit Trail, and asset-ID searches.
+
+All network calls run in JavaFX `Task`s so the UI thread stays responsive during Azure/API latency. Private-key actions prompt for a key because login only restores username/password session state; `AuthService.getCurrentPrivateKey()` is available only immediately after registration.
+
 ---
 
 ## How to Build the Next Screen
