@@ -48,7 +48,8 @@ public class AuthService {
             user.getPublicKey(),
             user.getUsername(),
             user.getFriendlyName(),
-            user.getRole().name()
+            user.getRole().name(),
+            user.getAccountStatus().name()
         );
     }
 }

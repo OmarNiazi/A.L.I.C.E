@@ -126,6 +126,56 @@ Valid `role` values: `SENDER`, `COURIER`, `RECEIVER`. `ADMIN` is not permitted v
 
 ---
 
+### GET /api/admin/users
+
+UC-12 admin user list. `callerPK` must belong to an `ADMIN` user.
+
+**Query:** `callerPK=<admin public key>`
+
+**Responses:**
+
+| Status | Body | Meaning |
+|---|---|---|
+| 200 | `ManagedUserResponse[]` JSON | User list |
+| 403 | `"ADMIN role required"` / `"Caller not recognised"` | Caller is not an admin |
+| 500 | `"Database error: ..."` | JDBC failure |
+
+Each user row includes `publicKey`, `username`, `friendlyName`, `role`, `accountStatus`, and `createdAt`.
+
+### PATCH /api/admin/users/role
+
+Changes a user's role. `callerPK` must belong to an `ADMIN` user.
+
+**Request:**
+```json
+{
+  "targetPublicKey": "04...",
+  "role": "COURIER"
+}
+```
+
+Valid `role` values: `ADMIN`, `SENDER`, `COURIER`, `RECEIVER`.
+
+**Responses:** `200 "Role updated"` | `400` invalid role | `403` non-admin | `404` target not found | `500` DB error.
+
+### PATCH /api/admin/users/status
+
+Suspends or reactivates a user account. Suspended accounts cannot log in because `sp_LoginUser` filters to `account_status = 'ACTIVE'`.
+
+**Request:**
+```json
+{
+  "targetPublicKey": "04...",
+  "accountStatus": "SUSPENDED"
+}
+```
+
+Valid `accountStatus` values: `ACTIVE`, `SUSPENDED`.
+
+**Responses:** `200 "Status updated"` | `400` invalid status | `403` non-admin | `404` target not found | `500` DB error.
+
+---
+
 ### POST /api/shipments/initiate
 
 Creates a shipment asset and the first ledger entry for that asset. The desktop service builds and signs an `InitiateTransaction`; the API persists the asset, block, and ledger row in one DB transaction.
@@ -245,6 +295,10 @@ The desktop app (`src/alice/`) is being migrated away from direct Azure SQL acce
 Implemented through the API:
 - UC-02 login/register via `AuthService` -> `ApiClient` -> `/api/auth/*`
 - UC-03 initiate shipment via `ShipmentService` -> `ApiClient` -> `/api/shipments/initiate`
+- UC-04, UC-05, UC-06 shipment mutations via signed desktop transactions -> `/api/shipments/*`
+- UC-09 and UC-10 asset reads via `AssetQueryService` -> `/api/shipments/{assetId}/status|trail`
+- UC-11 integrity check via `IntegrityService` -> `/api/integrity/check`
+- UC-12 user management via `UserManagementService` -> `/api/admin/users/*`
 
 Still direct/legacy:
 - DB integration test cleanup uses `DBConnection`

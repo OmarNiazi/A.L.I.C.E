@@ -36,13 +36,13 @@ Right-click [`ConsoleApp.java`](../../src/alice/src/main/java/com/alice/ui/Conso
 | Logout | ✅ Done — `AuthService.logout()`, returns to main menu |
 | Role-aware menu | ✅ Skeleton — separate menu per role; all UC options present but stubbed |
 | Initiate Shipment (UC-03) | ✅ Done — uses `ShipmentService.initiateShipment()` and `ApiClient` |
-| Accept Custody (UC-04) | ⏳ Stub |
-| Confirm Delivery (UC-05) | ⏳ Stub |
-| Report Damage (UC-06) | ⏳ Stub |
-| Get Asset Status (UC-09) | ⏳ Stub |
-| View Audit Trail (UC-10) | ⏳ Stub |
-| Run Integrity Check (UC-11) | ⏳ Stub |
-| Manage Users (UC-12) | ⏳ Stub |
+| Accept Custody (UC-04) | ✅ Done — calls `CustodyService.acceptCustody()` |
+| Confirm Delivery (UC-05) | ✅ Done — calls `DeliveryService.confirmDelivery()` |
+| Report Damage (UC-06) | ✅ Done — calls `DamageService.reportDamage()` |
+| Get Asset Status (UC-09) | ✅ Done — calls `AssetQueryService.getAssetStatus()` |
+| View Audit Trail (UC-10) | ✅ Done — calls `AssetQueryService.getAssetTrail()` |
+| Run Integrity Check (UC-11) | ✅ Done — calls `IntegrityService.runIntegrityCheck()` |
+| Manage Users (UC-12) | ✅ Done — list users, update role, update status via `UserManagementService` |
 
 ---
 

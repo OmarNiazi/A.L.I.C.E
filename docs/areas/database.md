@@ -57,6 +57,7 @@ db.encrypt=true
 ## Azure SQL Scripts
 - `database/alice_database_setup_azure.sql` — schema only, no DROP/CREATE/USE (Azure-compatible)
 - `database/alice_seed_data_azure.sql` — seed data, no USE statement
+- `database/alice_uc12_user_status_migration_azure.sql` - non-destructive UC-12 migration for existing Azure DBs
 
 Run via Azure Portal → Query editor (preview), or SSMS connected to Azure server.
 
@@ -76,9 +77,12 @@ The `Users` table was extended during implementation:
 -- Added columns (not in original design doc):
 username        NVARCHAR(50)   NOT NULL UNIQUE
 password_hash   VARCHAR(64)    NOT NULL   -- SHA-256 hex, lowercase
+account_status  VARCHAR(20)    NOT NULL DEFAULT 'ACTIVE'  -- ACTIVE | SUSPENDED
 ```
 
-New stored procedure added: `dbo.sp_LoginUser(@username, @password_hash)` — returns user row if credentials match.
+New stored procedure added: `dbo.sp_LoginUser(@username, @password_hash)` - returns user row if credentials match and `account_status = 'ACTIVE'`.
+
+UC-12 user management uses `dbo.sp_GetAllUsers` for the admin list and direct API DAO updates for role/status changes.
 
 ## Seed Users
 Loaded by seed scripts. Passwords are SHA-256 hashed.

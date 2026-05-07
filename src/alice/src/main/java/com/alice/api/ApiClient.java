@@ -5,9 +5,11 @@ import com.google.gson.JsonObject;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
@@ -137,6 +139,25 @@ public class ApiClient {
         }
     }
 
+    private HttpResponse<String> patch(String path, String jsonBody) throws IOException {
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(BASE_URL + path))
+            .header("Content-Type", "application/json")
+            .method("PATCH", HttpRequest.BodyPublishers.ofString(jsonBody))
+            .timeout(Duration.ofSeconds(60))
+            .build();
+        try {
+            return http().send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("HTTP request interrupted", e);
+        }
+    }
+
+    private String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
     // ── Result types ───────────────────────────────────────────────────────────
 
     public record LoginResult(String publicKey, String username,
@@ -183,6 +204,15 @@ public class ApiClient {
         Integer mismatchedBlockHeight,
         String notes,
         long performedAt
+    ) {}
+
+    public record ManagedUserResult(
+        String publicKey,
+        String username,
+        String friendlyName,
+        String role,
+        String accountStatus,
+        long createdAt
     ) {}
 
     // ── Shipments ──────────────────────────────────────────────────────────────
@@ -303,6 +333,47 @@ public class ApiClient {
             default   -> throw new IOException(
                 "Integrity check failed (" + res.statusCode() + "): " + res.body());
         };
+    }
+
+    // UC-12: Manage Users
+
+    public List<ManagedUserResult> listUsers(String callerPK) throws IOException {
+        HttpResponse<String> res = get("/api/admin/users?callerPK=" + encode(callerPK));
+        return switch (res.statusCode()) {
+            case 200 -> Arrays.asList(GSON.fromJson(res.body(), ManagedUserResult[].class));
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            default  -> throw new IOException(
+                "List users failed (" + res.statusCode() + "): " + res.body());
+        };
+    }
+
+    public void updateUserRole(String callerPK, String targetPublicKey, String role) throws IOException {
+        record Payload(String targetPublicKey, String role) {}
+        HttpResponse<String> res = patch("/api/admin/users/role?callerPK=" + encode(callerPK),
+            GSON.toJson(new Payload(targetPublicKey, role)));
+        switch (res.statusCode()) {
+            case 200 -> { return; }
+            case 400 -> throw new IllegalArgumentException(res.body().strip());
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            case 404 -> throw new IOException("User not found: " + targetPublicKey);
+            default  -> throw new IOException(
+                "Update user role failed (" + res.statusCode() + "): " + res.body());
+        }
+    }
+
+    public void updateUserStatus(String callerPK, String targetPublicKey,
+                                 String accountStatus) throws IOException {
+        record Payload(String targetPublicKey, String accountStatus) {}
+        HttpResponse<String> res = patch("/api/admin/users/status?callerPK=" + encode(callerPK),
+            GSON.toJson(new Payload(targetPublicKey, accountStatus)));
+        switch (res.statusCode()) {
+            case 200 -> { return; }
+            case 400 -> throw new IllegalArgumentException(res.body().strip());
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            case 404 -> throw new IOException("User not found: " + targetPublicKey);
+            default  -> throw new IOException(
+                "Update user status failed (" + res.statusCode() + "): " + res.body());
+        }
     }
 
     public String confirmDelivery(com.alice.blockchain.DeliveryTransaction tx) throws IOException {

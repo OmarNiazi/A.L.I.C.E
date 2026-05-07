@@ -8,6 +8,7 @@ import com.alice.service.DamageService;
 import com.alice.service.DeliveryService;
 import com.alice.service.IntegrityService;
 import com.alice.service.ShipmentService;
+import com.alice.service.UserManagementService;
 import com.alice.api.ApiClient;
 
 import java.util.Date;
@@ -25,6 +26,7 @@ public class ConsoleApp {
     private static final DamageService damageService = new DamageService(apiClient);
     private static final AssetQueryService assetQueryService = new AssetQueryService(apiClient);
     private static final IntegrityService integrityService = new IntegrityService(apiClient);
+    private static final UserManagementService userManagementService = new UserManagementService(apiClient);
 
     public static void main(String[] args) {
         System.out.println("=============================");
@@ -159,7 +161,7 @@ public class ConsoleApp {
             System.out.println("3. View Audit Trail");
             System.out.println("4. Manage Identities      [not yet implemented]");
             System.out.println("5. Manage Node Config     [not yet implemented]");
-            System.out.println("6. Manage Users           [not yet implemented]");
+            System.out.println("6. Manage Users");
             System.out.println("0. Logout");
             System.out.print("> ");
 
@@ -168,6 +170,7 @@ public class ConsoleApp {
             if (choice.equals("1")) { doRunIntegrityCheck(user); continue; }
             if (choice.equals("2")) { doGetAssetStatus(user); continue; }
             if (choice.equals("3")) { doViewAuditTrail(user); continue; }
+            if (choice.equals("6")) { doManageUsers(user); continue; }
             System.out.println("[Coming soon]");
         }
     }
@@ -427,6 +430,110 @@ public class ConsoleApp {
         } catch (Exception e) {
             System.out.println("\nERROR: " + e.getMessage());
         }
+    }
+
+    // UC-12: Manage Users
+
+    private static void doManageUsers(User user) {
+        while (true) {
+            System.out.println("\n--- Manage Users (UC-12) ---");
+            System.out.println("1. List users");
+            System.out.println("2. Update user role");
+            System.out.println("3. Update user status");
+            System.out.println("0. Back");
+            System.out.print("> ");
+
+            String choice = sc.nextLine().trim();
+            if (choice.equals("0")) return;
+            if (choice.equals("1")) { doListUsers(user); continue; }
+            if (choice.equals("2")) { doUpdateUserRole(user); continue; }
+            if (choice.equals("3")) { doUpdateUserStatus(user); continue; }
+            System.out.println("Invalid option.");
+        }
+    }
+
+    private static void doListUsers(User user) {
+        try {
+            List<ApiClient.ManagedUserResult> users =
+                userManagementService.listUsers(user.getPublicKey());
+            if (users.isEmpty()) {
+                System.out.println("No users found.");
+                return;
+            }
+            System.out.println("\nUsers:");
+            for (ApiClient.ManagedUserResult u : users) {
+                System.out.println("---");
+                System.out.println("Name:   " + u.friendlyName());
+                System.out.println("User:   " + u.username());
+                System.out.println("Role:   " + u.role());
+                System.out.println("Status: " + u.accountStatus());
+                System.out.println("PK:     " + shortKey(u.publicKey()));
+                System.out.println("Joined: " + new Date(u.createdAt()));
+            }
+        } catch (Exception e) {
+            System.out.println("\nERROR: " + e.getMessage());
+        }
+    }
+
+    private static void doUpdateUserRole(User user) {
+        System.out.print("Target public key: ");
+        String targetPK = sc.nextLine().trim();
+
+        System.out.println("New role:");
+        System.out.println("  1. ADMIN");
+        System.out.println("  2. SENDER");
+        System.out.println("  3. COURIER");
+        System.out.println("  4. RECEIVER");
+        System.out.print("> ");
+        String role = switch (sc.nextLine().trim()) {
+            case "1" -> "ADMIN";
+            case "2" -> "SENDER";
+            case "3" -> "COURIER";
+            case "4" -> "RECEIVER";
+            default  -> null;
+        };
+        if (role == null) {
+            System.out.println("Invalid role selection.");
+            return;
+        }
+
+        try {
+            userManagementService.updateUserRole(user.getPublicKey(), targetPK, role);
+            System.out.println("Role updated.");
+        } catch (Exception e) {
+            System.out.println("\nERROR: " + e.getMessage());
+        }
+    }
+
+    private static void doUpdateUserStatus(User user) {
+        System.out.print("Target public key: ");
+        String targetPK = sc.nextLine().trim();
+
+        System.out.println("New status:");
+        System.out.println("  1. ACTIVE");
+        System.out.println("  2. SUSPENDED");
+        System.out.print("> ");
+        String status = switch (sc.nextLine().trim()) {
+            case "1" -> "ACTIVE";
+            case "2" -> "SUSPENDED";
+            default  -> null;
+        };
+        if (status == null) {
+            System.out.println("Invalid status selection.");
+            return;
+        }
+
+        try {
+            userManagementService.updateUserStatus(user.getPublicKey(), targetPK, status);
+            System.out.println("Status updated.");
+        } catch (Exception e) {
+            System.out.println("\nERROR: " + e.getMessage());
+        }
+    }
+
+    private static String shortKey(String publicKey) {
+        if (publicKey == null || publicKey.length() <= 16) return String.valueOf(publicKey);
+        return publicKey.substring(0, 12) + "...";
     }
 
     // ── UC-04: Accept Custody ─────────────────────────────────────────────────
