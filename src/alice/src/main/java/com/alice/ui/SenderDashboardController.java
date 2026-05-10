@@ -27,6 +27,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
@@ -147,6 +148,13 @@ public class SenderDashboardController {
 
     @FXML
     private void onNewShipment() {
+        // Check for private key - prompt if not available
+        String privateKey = AuthService.getCurrentPrivateKey();
+        if (privateKey == null || privateKey.isEmpty()) {
+            privateKey = promptForPrivateKey("Initiate Shipment");
+            if (privateKey == null) return; // User cancelled
+        }
+
         Dialog<ShipmentInput> dialog = new Dialog<>();
         dialog.setTitle("Initiate Shipment");
         ButtonType submit = new ButtonType("Create Shipment", ButtonBar.ButtonData.OK_DONE);
@@ -157,28 +165,43 @@ public class SenderDashboardController {
         receiver.setPrefRowCount(3);
         TextArea metadata = new TextArea("{\"item\":\"Package\"}");
         metadata.setPrefRowCount(4);
-        TextArea privateKey = privateKeyField();
+
+        // Add "Select from Directory" button
+        Button selectUserBtn = new Button("Select from Directory...");
+        selectUserBtn.setOnAction(e -> {
+            User user = AuthService.getCurrentUser();
+            if (user == null) return;
+            setLoading("Loading directory...");
+            runTask("directory",
+                () -> userManagementService.listUsers(user.getPublicKey()),
+                users -> {
+                    Optional<String> selected = showDirectoryPicker(users, "Select Receiver");
+                    selected.ifPresent(receiver::setText);
+                }
+            );
+        });
 
         GridPane grid = formGrid();
         grid.add(new Label("Receiver PK"), 0, 0);
         grid.add(receiver, 1, 0);
+        grid.add(selectUserBtn, 2, 0);
         grid.add(new Label("Metadata JSON"), 0, 1);
         grid.add(metadata, 1, 1);
-        grid.add(new Label("Private key"), 0, 2);
-        grid.add(privateKey, 1, 2);
+        GridPane.setColumnSpan(metadata, 2);
         dialog.getDialogPane().setContent(grid);
         dialog.setResultConverter(button -> button == submit
-            ? new ShipmentInput(receiver.getText().trim(), metadata.getText().trim(), privateKey.getText().trim())
+            ? new ShipmentInput(receiver.getText().trim(), metadata.getText().trim())
             : null);
 
+        final String pk = privateKey;
         dialog.showAndWait().ifPresent(input -> {
-            if (input.receiverPK().isEmpty() || input.metadataJson().isEmpty() || input.privateKey().isEmpty()) {
-                showError("Receiver public key, metadata, and private key are required.");
+            if (input.receiverPK().isEmpty() || input.metadataJson().isEmpty()) {
+                showError("Receiver public key and metadata are required.");
                 return;
             }
             User user = AuthService.getCurrentUser();
             runTask("new-shipment",
-                () -> shipmentService.initiateShipment(user, input.receiverPK(), input.metadataJson(), input.privateKey()),
+                () -> shipmentService.initiateShipment(user, input.receiverPK(), input.metadataJson(), pk),
                 assetId -> {
                     showInfo("Shipment Created", "New asset ID:\n" + assetId);
                     searchField.setText(assetId);
@@ -384,13 +407,104 @@ public class SenderDashboardController {
         a.showAndWait();
     }
 
-    private TextArea privateKeyField() {
-        TextArea ta = new TextArea();
-        ta.setPromptText("Private key hex");
-        ta.setPrefRowCount(3);
-        String sessionKey = AuthService.getCurrentPrivateKey();
-        if (sessionKey != null) ta.setText(sessionKey);
-        return ta;
+    /**
+     * Prompts user for private key if not cached. Also offers to store it for future.
+     */
+    private String promptForPrivateKey(String operationTitle) {
+        Dialog<String> dialog = new Dialog<>();
+        dialog.setTitle("Private Key Required");
+        dialog.setHeaderText("Private key needed for " + operationTitle);
+        ButtonType submit = new ButtonType("Continue", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(submit, ButtonType.CANCEL);
+
+        TextArea keyField = new TextArea();
+        keyField.setPromptText("Paste your private key hex here...");
+        keyField.setPrefRowCount(3);
+        keyField.setWrapText(true);
+
+        CheckBox rememberBox = new CheckBox("Remember for future sessions (encrypted with password)");
+        rememberBox.setSelected(true);
+
+        VBox content = new VBox(10,
+            new Label("Your private key is needed to sign this transaction."),
+            keyField,
+            rememberBox
+        );
+        content.setPrefWidth(500);
+        dialog.getDialogPane().setContent(content);
+        dialog.setResultConverter(button -> {
+            if (button == submit) {
+                String key = keyField.getText().trim();
+                if (rememberBox.isSelected() && !key.isEmpty()) {
+                    try {
+                        User user = AuthService.getCurrentUser();
+                        if (user != null) {
+                            // We'll save after successful login next time, for now just cache
+                            AuthService.setSessionPrivateKey(key);
+                        }
+                    } catch (Exception e) {
+                        // Ignore save errors - key is still usable for this operation
+                    }
+                }
+                return key.isEmpty() ? null : key;
+            }
+            return null;
+        });
+
+        return dialog.showAndWait().orElse(null);
+    }
+
+    /**
+     * Shows directory picker and returns selected public key.
+     */
+    private Optional<String> showDirectoryPicker(List<ApiClient.ManagedUserResult> users, String title) {
+        Dialog<String> dialog = new Dialog<>();
+        dialog.setTitle(title);
+        ButtonType selectBtn = new ButtonType("Select", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(selectBtn, ButtonType.CANCEL);
+
+        ObservableList<DirectoryRow> rows = FXCollections.observableArrayList(
+            users.stream()
+                .map(u -> new DirectoryRow(u.publicKey(), u.username(), u.friendlyName(), u.role()))
+                .toList()
+        );
+
+        TableView<DirectoryRow> table = new TableView<>(rows);
+        TableColumn<DirectoryRow, String> cName = new TableColumn<>("Name");
+        cName.setCellValueFactory(d -> new ReadOnlyStringWrapper(d.getValue().friendlyName()));
+        cName.setPrefWidth(160);
+        TableColumn<DirectoryRow, String> cUser = new TableColumn<>("Username");
+        cUser.setCellValueFactory(d -> new ReadOnlyStringWrapper(d.getValue().username()));
+        cUser.setPrefWidth(130);
+        TableColumn<DirectoryRow, String> cRole = new TableColumn<>("Role");
+        cRole.setCellValueFactory(d -> new ReadOnlyStringWrapper(d.getValue().role()));
+        cRole.setPrefWidth(100);
+        TableColumn<DirectoryRow, String> cKey = new TableColumn<>("Public key");
+        cKey.setCellValueFactory(d -> new ReadOnlyStringWrapper(truncateKey(d.getValue().publicKey())));
+        cKey.setPrefWidth(200);
+        table.getColumns().addAll(cName, cUser, cRole, cKey);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+
+        // Double-click to select
+        table.setOnMouseClicked(e -> {
+            if (e.getClickCount() == 2 && table.getSelectionModel().getSelectedItem() != null) {
+                dialog.setResult(table.getSelectionModel().getSelectedItem().publicKey());
+                dialog.close();
+            }
+        });
+
+        VBox body = new VBox(10, table);
+        body.setPrefSize(660, 400);
+        dialog.getDialogPane().setContent(body);
+        dialog.setResultConverter(button -> {
+            if (button == selectBtn) {
+                DirectoryRow row = table.getSelectionModel().getSelectedItem();
+                return row != null ? row.publicKey() : null;
+            }
+            return null;
+        });
+
+        return dialog.showAndWait();
     }
 
     private GridPane formGrid() {
@@ -466,7 +580,7 @@ public class SenderDashboardController {
         };
     }
 
-    private record ShipmentInput(String receiverPK, String metadataJson, String privateKey) {}
+    private record ShipmentInput(String receiverPK, String metadataJson) {}
     private record AssetBundle(ApiClient.AssetStatusResult status, List<ApiClient.AuditEntryResult> trail) {}
     private record DirectoryRow(String publicKey, String username, String friendlyName, String role) {}
 

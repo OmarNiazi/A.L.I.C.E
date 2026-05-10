@@ -18,6 +18,7 @@ import javafx.scene.control.*;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
@@ -28,6 +29,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
@@ -52,6 +54,14 @@ public class ReceiverDashboardController {
     @FXML private TableColumn<PackageRow, String> colUpdated;
     @FXML private TableColumn<PackageRow, String> colBlock;
 
+    // In Transit table
+    @FXML private TableView<TransitRow> transitTable;
+    @FXML private TableColumn<TransitRow, String> colTransitAssetId;
+    @FXML private TableColumn<TransitRow, String> colTransitSender;
+    @FXML private TableColumn<TransitRow, String> colTransitHolder;
+    @FXML private TableColumn<TransitRow, String> colTransitStatus;
+    @FXML private TableColumn<TransitRow, Void> colTransitAction;
+
     @FXML private Label walletKeyLabel;
     @FXML private Label walletTxCountLabel;
 
@@ -71,6 +81,7 @@ public class ReceiverDashboardController {
     private final UserManagementService userManagementService = new UserManagementService(apiClient);
 
     private final ObservableList<PackageRow> packageRows = FXCollections.observableArrayList();
+    private final ObservableList<TransitRow> transitRows = FXCollections.observableArrayList();
 
     @FXML
     private void initialize() {
@@ -123,6 +134,42 @@ public class ReceiverDashboardController {
                 setText(null);
             }
         });
+
+        // Setup transit table
+        transitTable.setItems(transitRows);
+        transitTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        colTransitAssetId.setCellValueFactory(d -> new ReadOnlyStringWrapper(d.getValue().assetId()));
+        colTransitSender.setCellValueFactory(d -> new ReadOnlyStringWrapper(d.getValue().sender()));
+        colTransitHolder.setCellValueFactory(d -> new ReadOnlyStringWrapper(d.getValue().holder()));
+        colTransitStatus.setCellValueFactory(d -> new ReadOnlyStringWrapper(d.getValue().status()));
+
+        // Action column with Confirm and Report buttons
+        colTransitAction.setCellFactory(col -> new TableCell<>() {
+            private final Button confirmBtn = new Button("Receive");
+            private final Button reportBtn = new Button("Report");
+            private final HBox box = new HBox(5, confirmBtn, reportBtn);
+            {
+                confirmBtn.setStyle("-fx-font-size: 11px;");
+                reportBtn.setStyle("-fx-font-size: 11px;");
+                confirmBtn.setOnAction(e -> {
+                    TransitRow row = getTableView().getItems().get(getIndex());
+                    if (row != null) confirmDeliveryForAsset(row.fullAssetId());
+                });
+                reportBtn.setOnAction(e -> {
+                    TransitRow row = getTableView().getItems().get(getIndex());
+                    if (row != null) reportDamageForAsset(row.fullAssetId());
+                });
+            }
+            @Override
+            protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
+                    setGraphic(null);
+                } else {
+                    setGraphic(box);
+                }
+            }
+        });
     }
 
     @FXML
@@ -148,6 +195,16 @@ public class ReceiverDashboardController {
 
     @FXML
     private void onConfirmDelivery() {
+        // Check for private key - prompt if not available
+        String privateKeyCached = AuthService.getCurrentPrivateKey();
+        final String privateKey;
+        if (privateKeyCached == null || privateKeyCached.isEmpty()) {
+            privateKey = promptForPrivateKey("Confirm Delivery");
+            if (privateKey == null) return; // User cancelled
+        } else {
+            privateKey = privateKeyCached;
+        }
+
         promptAssetId("Confirm Delivery (UC-05)").ifPresent(assetId -> {
             Dialog<DeliveryInput> dialog = new Dialog<>();
             dialog.setTitle("Confirm Delivery");
@@ -157,29 +214,23 @@ public class ReceiverDashboardController {
             TextField assetField = new TextField(assetId);
             assetField.setEditable(false);
             CheckBox damagedBox = new CheckBox("Package was damaged");
-            TextArea privateKey = privateKeyField();
 
             GridPane grid = formGrid();
             grid.add(new Label("Asset ID"), 0, 0);
             grid.add(assetField, 1, 0);
             grid.add(new Label("Condition"), 0, 1);
             grid.add(damagedBox, 1, 1);
-            grid.add(new Label("Your private key"), 0, 2);
-            grid.add(privateKey, 1, 2);
             dialog.getDialogPane().setContent(grid);
             dialog.setResultConverter(button -> button == submit
-                ? new DeliveryInput(assetId, damagedBox.isSelected(), privateKey.getText().trim())
+                ? new DeliveryInput(assetId, damagedBox.isSelected())
                 : null);
 
+            final String pk = privateKey;
             dialog.showAndWait().ifPresent(input -> {
-                if (input.privateKey().isEmpty()) {
-                    showError("Private key is required.");
-                    return;
-                }
                 User user = AuthService.getCurrentUser();
                 String deliveryStatus = input.damaged() ? "DELIVERED_DAMAGED" : "DELIVERED";
                 runTask("confirm-delivery",
-                    () -> deliveryService.confirmDelivery(input.assetId(), user.getPublicKey(), deliveryStatus, input.privateKey()),
+                    () -> deliveryService.confirmDelivery(input.assetId(), user.getPublicKey(), deliveryStatus, pk),
                     txHash -> {
                         showInfo("Delivery Confirmed", "Transaction hash:\n" + txHash);
                         onRefresh();
@@ -191,6 +242,16 @@ public class ReceiverDashboardController {
 
     @FXML
     private void onReportDamage() {
+        // Check for private key - prompt if not available
+        String privateKeyCached = AuthService.getCurrentPrivateKey();
+        final String privateKey;
+        if (privateKeyCached == null || privateKeyCached.isEmpty()) {
+            privateKey = promptForPrivateKey("Report Damage");
+            if (privateKey == null) return; // User cancelled
+        } else {
+            privateKey = privateKeyCached;
+        }
+
         promptAssetId("Report Damage (UC-06)").ifPresent(assetId -> {
             Dialog<DamageInput> dialog = new Dialog<>();
             dialog.setTitle("Report Damage");
@@ -202,28 +263,26 @@ public class ReceiverDashboardController {
             TextArea description = new TextArea();
             description.setPromptText("Describe the damage...");
             description.setPrefRowCount(4);
-            TextArea privateKey = privateKeyField();
 
             GridPane grid = formGrid();
             grid.add(new Label("Asset ID"), 0, 0);
             grid.add(assetField, 1, 0);
             grid.add(new Label("Description"), 0, 1);
             grid.add(description, 1, 1);
-            grid.add(new Label("Your private key"), 0, 2);
-            grid.add(privateKey, 1, 2);
             dialog.getDialogPane().setContent(grid);
             dialog.setResultConverter(button -> button == submit
-                ? new DamageInput(assetId, description.getText().trim(), privateKey.getText().trim())
+                ? new DamageInput(assetId, description.getText().trim())
                 : null);
 
+            final String pk = privateKey;
             dialog.showAndWait().ifPresent(input -> {
-                if (input.description().isEmpty() || input.privateKey().isEmpty()) {
-                    showError("Description and private key are required.");
+                if (input.description().isEmpty()) {
+                    showError("Description is required.");
                     return;
                 }
                 User user = AuthService.getCurrentUser();
                 runTask("report-damage",
-                    () -> damageService.reportDamage(input.assetId(), user.getPublicKey(), input.description(), input.privateKey()),
+                    () -> damageService.reportDamage(input.assetId(), user.getPublicKey(), input.description(), pk),
                     txHash -> {
                         showInfo("Damage Reported", "Transaction hash:\n" + txHash);
                         onRefresh();
@@ -311,6 +370,13 @@ public class ReceiverDashboardController {
             ? result.recentPackages() : new ArrayList<>();
         packageRows.setAll(rows.stream().map(PackageRow::from).toList());
 
+        // Populate transit table with IN_TRANSIT status packages
+        List<TransitRow> transitList = rows.stream()
+            .filter(r -> "IN_TRANSIT".equals(r.currentStatus()))
+            .map(TransitRow::from)
+            .toList();
+        transitRows.setAll(transitList);
+
         setDot(apiStatusDot, true);
         messageLabel.setText("Dashboard refreshed");
         clockLabel.setText(formatDateTime(System.currentTimeMillis()));
@@ -344,6 +410,98 @@ public class ReceiverDashboardController {
             "Holder: "   + status.holderName()    + "\n" +
             "Receiver: " + status.receiverName()  + "\n\n" +
             "Metadata:\n" + status.metadataJson());
+    }
+
+    /**
+     * Direct delivery confirmation from table row - no asset ID typing needed.
+     */
+    private void confirmDeliveryForAsset(String assetId) {
+        // Check for private key - prompt if not available
+        String privateKeyCached = AuthService.getCurrentPrivateKey();
+        final String privateKey;
+        if (privateKeyCached == null || privateKeyCached.isEmpty()) {
+            privateKey = promptForPrivateKey("Confirm Delivery");
+            if (privateKey == null) return; // User cancelled
+        } else {
+            privateKey = privateKeyCached;
+        }
+
+        User user = AuthService.getCurrentUser();
+        if (user == null) return;
+
+        // Show confirmation dialog
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Confirm Delivery");
+        confirm.setHeaderText("Confirm receipt of " + shortAsset(assetId));
+        confirm.setContentText("This will mark the package as delivered.\nWas the package damaged?");
+
+        // Add checkbox for damage
+        CheckBox damagedBox = new CheckBox("Package was damaged");
+        VBox content = new VBox(10, new Label(confirm.getContentText()), damagedBox);
+        confirm.getDialogPane().setContent(content);
+
+        final String pk = privateKey;
+        confirm.showAndWait().ifPresent(response -> {
+            if (response == ButtonType.OK) {
+                String deliveryStatus = damagedBox.isSelected() ? "DELIVERED_DAMAGED" : "DELIVERED";
+                runTask("confirm-delivery",
+                    () -> deliveryService.confirmDelivery(assetId, user.getPublicKey(), deliveryStatus, pk),
+                    txHash -> {
+                        showInfo("Delivery Confirmed", "Transaction hash:\n" + txHash);
+                        onRefresh();
+                    }
+                );
+            }
+        });
+    }
+
+    /**
+     * Direct damage report from table row - no asset ID typing needed.
+     */
+    private void reportDamageForAsset(String assetId) {
+        // Check for private key - prompt if not available
+        String privateKeyCached = AuthService.getCurrentPrivateKey();
+        final String privateKey;
+        if (privateKeyCached == null || privateKeyCached.isEmpty()) {
+            privateKey = promptForPrivateKey("Report Damage");
+            if (privateKey == null) return; // User cancelled
+        } else {
+            privateKey = privateKeyCached;
+        }
+
+        User user = AuthService.getCurrentUser();
+        if (user == null) return;
+
+        // Dialog for description
+        Dialog<String> dialog = new Dialog<>();
+        dialog.setTitle("Report Damage");
+        dialog.setHeaderText("Report damage for " + shortAsset(assetId));
+        ButtonType submit = new ButtonType("Report", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(submit, ButtonType.CANCEL);
+
+        TextArea description = new TextArea();
+        description.setPromptText("Describe the damage...");
+        description.setPrefRowCount(4);
+
+        VBox content = new VBox(10, new Label("Description:"), description);
+        content.setPrefWidth(400);
+        dialog.getDialogPane().setContent(content);
+        dialog.setResultConverter(button -> button == submit ? description.getText().trim() : null);
+
+        final String pk = privateKey;
+        dialog.showAndWait().ifPresent(desc -> {
+            if (desc.isEmpty()) {
+                showError("Description is required.");
+                return;
+            }
+            runTask("report-damage",
+                () -> damageService.reportDamage(assetId, user.getPublicKey(), desc, pk),
+                txHash -> {
+                    showInfo("Damage Reported", "Transaction hash:\n" + txHash);
+                    onRefresh();
+                }
+            );
+        });
     }
 
     private void openDirectoryDialog(List<ApiClient.ManagedUserResult> users, String filter) {
@@ -430,13 +588,43 @@ public class ReceiverDashboardController {
         a.showAndWait();
     }
 
-    private TextArea privateKeyField() {
-        TextArea ta = new TextArea();
-        ta.setPromptText("Private key hex");
-        ta.setPrefRowCount(3);
-        String sessionKey = AuthService.getCurrentPrivateKey();
-        if (sessionKey != null) ta.setText(sessionKey);
-        return ta;
+    /**
+     * Prompts user for private key if not cached. Also offers to store it for future.
+     */
+    private String promptForPrivateKey(String operationTitle) {
+        Dialog<String> dialog = new Dialog<>();
+        dialog.setTitle("Private Key Required");
+        dialog.setHeaderText("Private key needed for " + operationTitle);
+        ButtonType submit = new ButtonType("Continue", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(submit, ButtonType.CANCEL);
+
+        TextArea keyField = new TextArea();
+        keyField.setPromptText("Paste your private key hex here...");
+        keyField.setPrefRowCount(3);
+        keyField.setWrapText(true);
+
+        CheckBox rememberBox = new CheckBox("Remember for future sessions (encrypted with password)");
+        rememberBox.setSelected(true);
+
+        VBox content = new VBox(10,
+            new Label("Your private key is needed to sign this transaction."),
+            keyField,
+            rememberBox
+        );
+        content.setPrefWidth(500);
+        dialog.getDialogPane().setContent(content);
+        dialog.setResultConverter(button -> {
+            if (button == submit) {
+                String key = keyField.getText().trim();
+                if (rememberBox.isSelected() && !key.isEmpty()) {
+                    AuthService.setSessionPrivateKey(key);
+                }
+                return key.isEmpty() ? null : key;
+            }
+            return null;
+        });
+
+        return dialog.showAndWait().orElse(null);
     }
 
     private GridPane formGrid() {
@@ -512,8 +700,8 @@ public class ReceiverDashboardController {
         };
     }
 
-    private record DeliveryInput(String assetId, boolean damaged, String privateKey) {}
-    private record DamageInput(String assetId, String description, String privateKey) {}
+    private record DeliveryInput(String assetId, boolean damaged) {}
+    private record DamageInput(String assetId, String description) {}
     private record DirectoryRow(String publicKey, String username, String friendlyName, String role) {}
 
     private record PackageRow(
@@ -543,4 +731,28 @@ public class ReceiverDashboardController {
     }
 
     private record AssetBundle(ApiClient.AssetStatusResult status, List<ApiClient.AuditEntryResult> trail) {}
+
+    /**
+     * Row for "In Transit to You" table - includes full asset ID for action buttons.
+     */
+    private record TransitRow(
+        String assetId,
+        String sender,
+        String holder,
+        String status,
+        String fullAssetId
+    ) {
+        static TransitRow from(ApiClient.ReceiverPackageRowResult r) {
+            String assetShort = r.assetId() == null ? "" :
+                "PKG-" + r.assetId().substring(0, 4).toUpperCase(Locale.ROOT) +
+                "-" + r.assetId().substring(Math.max(0, r.assetId().length() - 4)).toUpperCase(Locale.ROOT);
+            return new TransitRow(
+                assetShort,
+                r.senderName() != null ? r.senderName() : "",
+                r.currentHolderName() != null ? r.currentHolderName() : "",
+                r.currentStatus() != null ? r.currentStatus() : "",
+                r.assetId()
+            );
+        }
+    }
 }

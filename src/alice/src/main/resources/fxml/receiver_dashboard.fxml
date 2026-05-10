@@ -115,6 +115,21 @@
                 </VBox>
             </HBox>
 
+            <VBox styleClass="group" spacing="8">
+                <Label text="IN TRANSIT TO YOU" styleClass="group-title">
+                    <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+                </Label>
+                <TableView fx:id="transitTable" prefHeight="140">
+                    <columns>
+                        <TableColumn fx:id="colTransitAssetId" text="Asset ID"    prefWidth="140"/>
+                        <TableColumn fx:id="colTransitSender"  text="Sender"      prefWidth="160"/>
+                        <TableColumn fx:id="colTransitHolder"  text="Courier"     prefWidth="160"/>
+                        <TableColumn fx:id="colTransitStatus"  text="Status"      prefWidth="110"/>
+                        <TableColumn fx:id="colTransitAction"  text="Action"      prefWidth="200"/>
+                    </columns>
+                </TableView>
+            </VBox>
+
             <VBox styleClass="group" VBox.vgrow="ALWAYS" spacing="8">
                 <Label text="MY INCOMING PACKAGES" styleClass="group-title">
                     <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>

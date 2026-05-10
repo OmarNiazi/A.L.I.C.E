@@ -115,6 +115,21 @@
                 </VBox>
             </HBox>
 
+            <VBox styleClass="group" spacing="8">
+                <Label text="READY FOR PICKUP" styleClass="group-title">
+                    <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+                </Label>
+                <TableView fx:id="pickupTable" prefHeight="140">
+                    <columns>
+                        <TableColumn fx:id="colPickupAssetId" text="Asset ID"    prefWidth="140"/>
+                        <TableColumn fx:id="colPickupSender"  text="Sender"      prefWidth="160"/>
+                        <TableColumn fx:id="colPickupReceiver" text="Receiver"   prefWidth="160"/>
+                        <TableColumn fx:id="colPickupStatus"  text="Status"      prefWidth="110"/>
+                        <TableColumn fx:id="colPickupAction"  text="Action"      prefWidth="140"/>
+                    </columns>
+                </TableView>
+            </VBox>
+
             <VBox styleClass="group" VBox.vgrow="ALWAYS" spacing="8">
                 <Label text="MY PACKAGES" styleClass="group-title">
                     <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
