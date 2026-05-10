@@ -468,7 +468,8 @@ public class ApiClient {
     // UC-12: Manage Users
 
     public List<ManagedUserResult> listUsers(String callerPK) throws IOException {
-        HttpResponse<String> res = get("/api/admin/users?callerPK=" + encode(callerPK));
+        // Use public directory endpoint - available to all authenticated users
+        HttpResponse<String> res = get("/api/directory?callerPK=" + encode(callerPK));
         return switch (res.statusCode()) {
             case 200 -> Arrays.asList(GSON.fromJson(res.body(), ManagedUserResult[].class));
             case 403 -> throw new IOException("Access denied: " + res.body());

@@ -41,6 +41,34 @@ public class UserManagementDAO {
         return users;
     }
 
+    /**
+     * Directory listing for all authenticated users (not just admins).
+     * Used for public key lookup in transaction dialogs.
+     */
+    public List<ManagedUserResponse> listUsersDirectory(String callerPK) throws SQLException {
+        List<ManagedUserResponse> users = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection()) {
+            // Only check that caller exists - any authenticated user can view directory
+            checkCallerExists(conn, callerPK);
+            try (CallableStatement cs = conn.prepareCall("{CALL dbo.sp_GetAllUsers}")) {
+                try (ResultSet rs = cs.executeQuery()) {
+                    while (rs.next()) {
+                        Timestamp createdAt = rs.getTimestamp("created_at");
+                        users.add(new ManagedUserResponse(
+                            rs.getString("public_key"),
+                            rs.getString("username"),
+                            rs.getString("friendly_name"),
+                            rs.getString("role"),
+                            rs.getString("account_status"),
+                            createdAt != null ? createdAt.getTime() : 0L
+                        ));
+                    }
+                }
+            }
+        }
+        return users;
+    }
+
     public boolean updateRole(String callerPK, String targetPublicKey, User.Role role) throws SQLException {
         try (Connection conn = dataSource.getConnection()) {
             checkAdmin(conn, callerPK);
@@ -81,6 +109,16 @@ public class UserManagementDAO {
         }
         if (!"ADMIN".equals(role)) {
             throw new SecurityException("ADMIN role required");
+        }
+    }
+
+    private void checkCallerExists(Connection conn, String callerPK) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT 1 FROM dbo.Users WHERE public_key = ?")) {
+            ps.setString(1, callerPK);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) throw new SecurityException("Caller not recognised");
+            }
         }
     }
 }
