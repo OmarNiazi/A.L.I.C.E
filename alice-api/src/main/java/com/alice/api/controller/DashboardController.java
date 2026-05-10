@@ -1,7 +1,6 @@
 package com.alice.api.controller;
 
 import com.alice.api.db.DashboardDAO;
-import com.alice.api.dto.DashboardSummaryResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -68,6 +67,30 @@ public class DashboardController {
             }
 
             return ResponseEntity.ok(dashboardDAO.getSenderDashboard(callerPK));
+        } catch (SQLException e) {
+            return ResponseEntity.internalServerError().body("Database error: " + e.getMessage());
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(e.getMessage());
+        }
+    }
+
+    @GetMapping("/directory")
+    public ResponseEntity<?> getDirectory(@RequestHeader("X-Caller-PK") String callerPK) {
+        try (Connection conn = dataSource.getConnection()) {
+            // Role check: only ADMINs can see the directory
+            String role = null;
+            try (PreparedStatement ps = conn.prepareStatement("SELECT role FROM dbo.Users WHERE public_key = ?")) {
+                ps.setString(1, callerPK);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) role = rs.getString("role");
+                }
+            }
+
+            if (!"ADMIN".equals(role)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Access denied: ADMIN role required");
+            }
+
+            return ResponseEntity.ok(dashboardDAO.getDirectory());
         } catch (SQLException e) {
             return ResponseEntity.internalServerError().body("Database error: " + e.getMessage());
         } catch (Exception e) {

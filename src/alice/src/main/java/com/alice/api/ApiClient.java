@@ -209,6 +209,15 @@ public class ApiClient {
         List<AssetStatusResult> activeShipments
     ) {}
 
+    public record UserDirectoryResult(
+        String publicKey,
+        String username,
+        String friendlyName,
+        String role,
+        long createdAt,
+        int txCount
+    ) {}
+
     public DashboardSummaryResult getDashboardSummary(String adminPK) throws IOException {
         HttpRequest request = HttpRequest.newBuilder()
             .uri(URI.create(BASE_URL + "/api/admin/dashboard-summary"))
@@ -241,6 +250,25 @@ public class ApiClient {
                 return GSON.fromJson(res.body(), SenderDashboardResult.class);
             }
             throw new IOException("Get sender dashboard failed (" + res.statusCode() + "): " + res.body());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("HTTP request interrupted", e);
+        }
+    }
+
+    public List<UserDirectoryResult> getDirectory(String adminPK) throws IOException {
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(BASE_URL + "/api/admin/directory"))
+            .header("X-Caller-PK", adminPK)
+            .GET()
+            .timeout(Duration.ofSeconds(60))
+            .build();
+        try {
+            HttpResponse<String> res = http().send(request, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() == 200) {
+                return Arrays.asList(GSON.fromJson(res.body(), UserDirectoryResult[].class));
+            }
+            throw new IOException("Get directory failed (" + res.statusCode() + "): " + res.body());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("HTTP request interrupted", e);

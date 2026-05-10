@@ -1,7 +1,10 @@
 package com.alice.api.db;
 
 import com.alice.api.dto.AuditEntryResponse;
+import com.alice.api.dto.AssetStatusResponse;
 import com.alice.api.dto.DashboardSummaryResponse;
+import com.alice.api.dto.SenderDashboardResponse;
+import com.alice.api.dto.UserDirectoryResponse;
 import org.springframework.stereotype.Repository;
 
 import javax.sql.DataSource;
@@ -61,6 +64,7 @@ public class DashboardDAO {
                 try (ResultSet rs = cs.executeQuery()) {
                     while (rs.next()) {
                         Timestamp txTs = rs.getTimestamp("tx_timestamp");
+                        Timestamp blockTs = rs.getTimestamp("block_timestamp");
                         recentActivity.add(new AuditEntryResponse(
                             rs.getString("asset_id"),
                             rs.getLong("tx_id"),
@@ -75,7 +79,7 @@ public class DashboardDAO {
                             rs.getString("signature"),
                             rs.getString("tx_hash"),
                             rs.getString("block_hash"),
-                            rs.getTimestamp("block_timestamp").getTime()
+                            blockTs != null ? blockTs.getTime() : 0L
                         ));
                     }
                 }
@@ -86,10 +90,11 @@ public class DashboardDAO {
             try (CallableStatement cs = conn.prepareCall("{CALL dbo.sp_GetChainTip()}")) {
                 try (ResultSet rs = cs.executeQuery()) {
                     while (rs.next()) {
+                        Timestamp blockTs = rs.getTimestamp("block_timestamp");
                         chainTip.add(new DashboardSummaryResponse.BlockResponse(
                             rs.getInt("block_height"),
                             rs.getString("block_hash"),
-                            rs.getTimestamp("block_timestamp").getTime()
+                            blockTs != null ? blockTs.getTime() : 0L
                         ));
                     }
                 }
@@ -128,6 +133,8 @@ public class DashboardDAO {
                 if (cs.getMoreResults()) {
                     try (ResultSet rs = cs.getResultSet()) {
                         while (rs.next()) {
+                            Timestamp genesisTs = rs.getTimestamp("genesis_timestamp");
+                            Timestamp lastUpdatedTs = rs.getTimestamp("last_updated");
                             shipments.add(new AssetStatusResponse(
                                 rs.getString("asset_id"),
                                 rs.getString("current_status"),
@@ -139,8 +146,8 @@ public class DashboardDAO {
                                 rs.getString("intended_receiver_public_key"),
                                 rs.getString("receiver_name"),
                                 rs.getString("metadata_json"),
-                                rs.getTimestamp("genesis_timestamp").getTime(),
-                                rs.getTimestamp("last_updated").getTime()
+                                genesisTs != null ? genesisTs.getTime() : 0L,
+                                lastUpdatedTs != null ? lastUpdatedTs.getTime() : 0L
                             ));
                         }
                     }
@@ -160,5 +167,38 @@ public class DashboardDAO {
                 total, inTransit, delivered, damage, awaiting, signedTxCount, shipments
             );
         }
+    }
+
+    public List<UserDirectoryResponse> getDirectory() throws SQLException {
+        List<UserDirectoryResponse> users = new ArrayList<>();
+        String sql = "SELECT u.public_key, u.username, u.friendly_name, u.role, u.created_at, " +
+                     " (SELECT COUNT(*) FROM ( " +
+                     "    SELECT sender_public_key FROM dbo.InitiateTransactions WHERE sender_public_key = u.public_key " +
+                     "    UNION ALL " +
+                     "    SELECT sender_public_key FROM dbo.CustodyTransferTransactions WHERE sender_public_key = u.public_key " +
+                     "    UNION ALL " +
+                     "    SELECT reporter_public_key FROM dbo.DamageReportTransactions WHERE reporter_public_key = u.public_key " +
+                     "    UNION ALL " +
+                     "    SELECT courier_public_key FROM dbo.DeliveryTransactions WHERE courier_public_key = u.public_key " +
+                     " ) AS txs) as tx_count " +
+                     "FROM dbo.Users u " +
+                     "ORDER BY u.role, u.friendly_name";
+        
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Timestamp ts = rs.getTimestamp("created_at");
+                users.add(new UserDirectoryResponse(
+                    rs.getString("public_key"),
+                    rs.getString("username"),
+                    rs.getString("friendly_name"),
+                    rs.getString("role"),
+                    ts != null ? ts.getTime() : 0L,
+                    rs.getInt("tx_count")
+                ));
+            }
+        }
+        return users;
     }
 }

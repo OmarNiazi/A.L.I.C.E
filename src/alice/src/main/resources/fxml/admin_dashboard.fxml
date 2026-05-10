@@ -12,7 +12,7 @@
     <!-- Titlebar -->
     <HBox styleClass="titlebar">
         <Label text="A" styleClass="title-icon"/>
-        <Label text="A.L.I.C.E. — Administrator Console" styleClass="title-text"/>
+        <Label fx:id="titleLabel" text="A.L.I.C.E. — Administrator Console" styleClass="title-text"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="_" styleClass="win-btn"/>
         <Button text="□" styleClass="win-btn"/>
@@ -45,7 +45,7 @@
             <VBox spacing="10" style="-fx-padding: 15 15 15 15;">
                 <Label text="SIGNED IN" styleClass="brand-subtitle" style="-fx-font-weight: bold;"/>
                 <HBox spacing="10" alignment="CENTER_LEFT">
-                    <Label text="OM" styleClass="brand-icon" style="-fx-min-width: 32; -fx-max-width: 32; -fx-min-height: 32; -fx-max-height: 32; -fx-font-size: 14px;"/>
+                    <Label fx:id="userInitialsLabel" text="OM" styleClass="brand-icon" style="-fx-min-width: 32; -fx-max-width: 32; -fx-min-height: 32; -fx-max-height: 32; -fx-font-size: 14px;"/>
                     <VBox>
                         <Label fx:id="userNameLabel" text="Omar Niazi" styleClass="field-label" style="-fx-font-weight: bold;"/>
                         <Label text="ADMIN" styleClass="badge badge-accent"/>
@@ -60,55 +60,56 @@
                     <padding><Insets top="10" left="0" right="0" bottom="10"/></padding>
                     
                     <Label text="OVERVIEW" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
-                    <HBox styleClass="step-item step-item-active">
+                    <HBox styleClass="step-item step-item-active" onMouseClicked="#onRefresh" style="-fx-cursor: hand;">
                         <Region styleClass="status-dot" style="-fx-background-color: -alice-accent;"/>
                         <Label text="Dashboard" styleClass="step-label"/>
                     </HBox>
-                    <HBox styleClass="step-item">
+                    <HBox styleClass="step-item" onMouseClicked="#onDirectory" style="-fx-cursor: hand;">
                         <Region styleClass="status-dot"/>
-                        <Label text="Directory" styleClass="step-label" onMouseClicked="#onDirectory"/>
+                        <Label text="Directory" styleClass="step-label"/>
                     </HBox>
 
                     <Label text="OPERATIONS" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
-                    <HBox styleClass="step-item">
+                    <HBox styleClass="step-item" onMouseClicked="#onNewShipment" style="-fx-cursor: hand;">
                         <Region styleClass="status-dot"/>
-                        <Label text="Initiate Shipment" styleClass="step-label" onMouseClicked="#onNewShipment"/>
+                        <Label text="Initiate Shipment" styleClass="step-label"/>
                     </HBox>
-                    <HBox styleClass="step-item">
+                    <HBox styleClass="step-item" onMouseClicked="#onAcceptCustody" style="-fx-cursor: hand;">
                         <Region styleClass="status-dot"/>
-                        <Label text="Accept Custody" styleClass="step-label" onMouseClicked="#onAcceptCustody"/>
+                        <Label text="Accept Custody" styleClass="step-label"/>
                     </HBox>
-                    <HBox styleClass="step-item">
+                    <HBox styleClass="step-item" onMouseClicked="#onTrackAsset" style="-fx-cursor: hand;">
                         <Region styleClass="status-dot"/>
-                        <Label text="Track Asset" styleClass="step-label" onMouseClicked="#onTrackAsset"/>
+                        <Label text="Track Asset" styleClass="step-label"/>      
                     </HBox>
 
                     <Label text="LEDGER" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
-                    <HBox styleClass="step-item">
+                    <HBox styleClass="step-item" onMouseClicked="#onAuditTrail" style="-fx-cursor: hand;">
                         <Region styleClass="status-dot"/>
-                        <Label text="Audit Trail" styleClass="step-label" onMouseClicked="#onAuditTrail"/>
+                        <Label text="Audit Trail" styleClass="step-label"/>      
                     </HBox>
-                    <HBox styleClass="step-item">
+                    <HBox styleClass="step-item" onMouseClicked="#onIntegrityCheck" style="-fx-cursor: hand;">
                         <Region styleClass="status-dot"/>
-                        <Label text="Integrity Check" styleClass="step-label" onMouseClicked="#onIntegrityCheck"/>
+                        <Label text="Integrity Check" styleClass="step-label"/>
                     </HBox>
 
                     <Label text="ADMINISTRATION" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
-                    <HBox styleClass="step-item">
+                    <HBox styleClass="step-item" onMouseClicked="#onManageUsers" style="-fx-cursor: hand;">
                         <Region styleClass="status-dot"/>
-                        <Label text="Manage Users" styleClass="step-label" onMouseClicked="#onManageUsers"/>
+                        <Label text="Manage Users" styleClass="step-label"/>    
                     </HBox>
-                    <HBox styleClass="step-item">
+
+                    <HBox styleClass="step-item" onMouseClicked="#onAddressBook" style="-fx-cursor: hand;">
                         <Region styleClass="status-dot"/>
                         <Label text="Address Book" styleClass="step-label"/>
                     </HBox>
-                    <HBox styleClass="step-item">
+                    <HBox styleClass="step-item" onMouseClicked="#onNodeSettings" style="-fx-cursor: hand;">
                         <Region styleClass="status-dot"/>
                         <Label text="Node Settings" styleClass="step-label"/>
                     </HBox>
 
                     <Label text="ACCOUNT" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
-                    <HBox styleClass="step-item">
+                    <HBox styleClass="step-item" onMouseClicked="#onProfile" style="-fx-cursor: hand;">
                         <Region styleClass="status-dot"/>
                         <Label text="My Profile" styleClass="step-label"/>
                     </HBox>

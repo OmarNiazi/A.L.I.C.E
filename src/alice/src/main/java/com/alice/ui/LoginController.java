@@ -43,6 +43,7 @@ public class LoginController {
                 showError("Invalid username or password.");
                 return;
             }
+            System.out.println("Login success: User=" + user.getUsername() + ", Role=" + user.getRole());
             navigateToDashboard(user);
         } catch (Exception e) {
             showError("Connection error: " + e.getMessage());
