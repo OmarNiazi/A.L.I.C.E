@@ -287,6 +287,24 @@ public class ApiClient {
         List<CourierPackageRowResult> recentPackages
     ) {}
 
+    public record ReceiverPackageRowResult(
+        String assetId,
+        String senderName,
+        String currentHolderName,
+        String currentStatus,
+        long lastUpdated,
+        int blockHeight
+    ) {}
+
+    public record ReceiverDashboardResult(
+        int incomingCount,
+        int inTransitCount,
+        int deliveredCount,
+        int damagedCount,
+        int awaitingDeliveryCount,
+        List<ReceiverPackageRowResult> recentPackages
+    ) {}
+
     public AdminDashboardResult getAdminDashboard(String callerPK) throws IOException {
         HttpResponse<String> res = get("/api/admin/dashboard?callerPK=" + encode(callerPK));
         return switch (res.statusCode()) {
@@ -314,6 +332,16 @@ public class ApiClient {
             case 403 -> throw new IOException("Access denied: " + res.body());
             default  -> throw new IOException(
                 "Load courier dashboard failed (" + res.statusCode() + "): " + res.body());
+        };
+    }
+
+    public ReceiverDashboardResult getReceiverDashboard(String callerPK) throws IOException {
+        HttpResponse<String> res = get("/api/receiver/dashboard?callerPK=" + encode(callerPK));
+        return switch (res.statusCode()) {
+            case 200 -> GSON.fromJson(res.body(), ReceiverDashboardResult.class);
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            default  -> throw new IOException(
+                "Load receiver dashboard failed (" + res.statusCode() + "): " + res.body());
         };
     }
 
