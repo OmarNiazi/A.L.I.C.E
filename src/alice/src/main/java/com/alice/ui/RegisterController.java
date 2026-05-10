@@ -155,9 +155,8 @@ public class RegisterController {
         String privKey = AuthService.getCurrentPrivateKey();
 
         publicKeyArea.setText(pubKey);
-        privateKeyArea.setText(
-            privKey != null && privKey.length() > 70 ? privKey.substring(0, 70) + "…" : privKey
-        );
+        // Show FULL private key - never truncate. User needs to see complete key.
+        privateKeyArea.setText(privKey != null ? privKey : "");
         fingerprintLabel.setText(
             "algo:  EC secp256r1  ·  fingerprint:  " + computeFingerprint(pubKey)
         );
@@ -192,18 +191,45 @@ public class RegisterController {
 
         try {
             File file = new File(path);
-            if (file.getParentFile() != null) file.getParentFile().mkdirs();
+            File parentDir = file.getParentFile();
+            if (parentDir != null && !parentDir.exists()) {
+                if (!parentDir.mkdirs()) {
+                    showStep3Error("Could not create directory: " + parentDir.getAbsolutePath());
+                    return;
+                }
+            }
+
+            String key = AuthService.getCurrentPrivateKey();
+            if (key == null || key.isEmpty()) {
+                showStep3Error("Private key not available. Please restart registration.");
+                return;
+            }
+
             try (FileWriter fw = new FileWriter(file)) {
                 fw.write("A.L.I.C.E Private Key\n");
                 fw.write("Username: " + AuthService.getCurrentUser().getUsername() + "\n");
+                fw.write("Generated: " + java.time.LocalDateTime.now() + "\n");
                 fw.write("KEEP THIS FILE SECURE. DO NOT SHARE.\n\n");
-                String key = AuthService.getCurrentPrivateKey();
-                fw.write(key != null ? key : "");
+                fw.write(key);
+                fw.write("\n");
             }
-            savedCheckBox.setSelected(true);
-            clearStep3Error();
+
+            // Verify file was written
+            if (file.exists() && file.length() > 0) {
+                savedCheckBox.setSelected(true);
+                clearStep3Error();
+                // Show success feedback on the button itself via alert
+                Alert success = new Alert(Alert.AlertType.INFORMATION);
+                success.setTitle("Key Saved");
+                success.setHeaderText(null);
+                success.setContentText("Private key saved to:\n" + file.getAbsolutePath() + "\n\n(" + file.length() + " bytes)");
+                success.showAndWait();
+            } else {
+                showStep3Error("File was not created. Check permissions.");
+            }
         } catch (Exception e) {
             showStep3Error("Could not save file: " + e.getMessage());
+            e.printStackTrace();
         }
     }
 
