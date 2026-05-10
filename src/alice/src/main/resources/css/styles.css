@@ -536,6 +536,35 @@
     -fx-border-color: -alice-accent-lo;
 }
 
+.metric-bad {
+    -fx-text-fill: -alice-bad;
+}
+
+.quick-action-card {
+    -fx-background-color: -alice-panel;
+    -fx-border-color: -alice-line;
+    -fx-border-width: 1;
+    -fx-padding: 12 14 12 14;
+    -fx-spacing: 4;
+    -fx-cursor: hand;
+}
+
+.quick-action-card:hover {
+    -fx-background-color: -alice-accent-soft;
+    -fx-border-color: -alice-accent;
+}
+
+.quick-action-title {
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -alice-ink;
+}
+
+.quick-action-uc {
+    -fx-font-size: 11px;
+    -fx-text-fill: -alice-muted;
+}
+
 /* ── Scroll bars ─────────────────────────────────────────────────── */
 
 .scroll-bar .thumb {

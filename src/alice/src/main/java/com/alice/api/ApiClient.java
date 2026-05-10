@@ -250,6 +250,25 @@ public class ApiClient {
         long blockTimestamp
     ) {}
 
+    public record SenderShipmentRowResult(
+        String assetId,
+        String receiverName,
+        String currentHolderName,
+        String currentStatus,
+        long genesisTimestamp,
+        int blockHeight
+    ) {}
+
+    public record SenderDashboardResult(
+        int totalShipments,
+        int inTransitCount,
+        int deliveredCount,
+        int damageReportCount,
+        String damageReportAssetId,
+        int awaitingAcceptanceCount,
+        List<SenderShipmentRowResult> recentShipments
+    ) {}
+
     public AdminDashboardResult getAdminDashboard(String callerPK) throws IOException {
         HttpResponse<String> res = get("/api/admin/dashboard?callerPK=" + encode(callerPK));
         return switch (res.statusCode()) {
@@ -257,6 +276,16 @@ public class ApiClient {
             case 403 -> throw new IOException("Access denied: " + res.body());
             default  -> throw new IOException(
                 "Load admin dashboard failed (" + res.statusCode() + "): " + res.body());
+        };
+    }
+
+    public SenderDashboardResult getSenderDashboard(String callerPK) throws IOException {
+        HttpResponse<String> res = get("/api/sender/dashboard?callerPK=" + encode(callerPK));
+        return switch (res.statusCode()) {
+            case 200 -> GSON.fromJson(res.body(), SenderDashboardResult.class);
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            default  -> throw new IOException(
+                "Load sender dashboard failed (" + res.statusCode() + "): " + res.body());
         };
     }
 
