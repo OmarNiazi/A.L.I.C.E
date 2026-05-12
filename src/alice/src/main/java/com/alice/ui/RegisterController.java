@@ -35,6 +35,8 @@ public class RegisterController {
     @FXML private Button backBtn;
     @FXML private Button nextBtn;
     @FXML private Label  stepStatusLabel;
+    @FXML private Label  stepTitleLabel;
+    @FXML private Label  stepSubtitleLabel;
 
     // -- Stepper sidebar -------------------------------------------
     @FXML private HBox  stepItem1;
@@ -89,8 +91,23 @@ public class RegisterController {
         step3Pane.setVisible(step == 3); step3Pane.setManaged(step == 3);
 
         backBtn.setDisable(step == 1);
-        nextBtn.setText(step == 3 ? "Create Account OK" : "Next >");
+        nextBtn.setText(step == 3 ? "Complete Registration" : "Next >");
         stepStatusLabel.setText("Step " + step + " of 3");
+
+        switch(step) {
+            case 1:
+                stepTitleLabel.setText("Account Details");
+                stepSubtitleLabel.setText("Please provide the basic information for your new enterprise account.");
+                break;
+            case 2:
+                stepTitleLabel.setText("Generate Wallet");
+                stepSubtitleLabel.setText("Your unique cryptographic identity is being created in the ledger.");
+                break;
+            case 3:
+                stepTitleLabel.setText("Security Backup");
+                stepSubtitleLabel.setText("Final step: protect your private key to ensure permanent access.");
+                break;
+        }
 
         updateStepper();
     }

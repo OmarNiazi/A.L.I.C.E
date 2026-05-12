@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+﻿<?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
@@ -61,7 +61,7 @@
                     <Label fx:id="statusLabel" text="AWAITING GENERATION..." styleClass="status-text"/>
                 </VBox>
                 
-                <!-- Section 3 & 4: Keys Display (Initially Hidden) -->
+                <!-- Section 3 &amp; 4: Keys Display (Initially Hidden) -->
                 <VBox fx:id="keysDisplayArea" spacing="20">
                     <!-- Public Key -->
                     <VBox spacing="8">
@@ -156,6 +156,8 @@
     </VBox>
     
 </StackPane>
+
+
 
 
 
