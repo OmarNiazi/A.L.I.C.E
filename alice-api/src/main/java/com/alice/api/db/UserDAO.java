@@ -57,7 +57,19 @@ public class UserDAO {
             rs.getString("public_key"),
             rs.getString("username"),
             rs.getString("friendly_name"),
-            User.Role.valueOf(rs.getString("role"))
+            User.Role.valueOf(rs.getString("role")),
+            User.AccountStatus.valueOf(getOptionalString(rs, "account_status", "ACTIVE"))
         );
+    }
+
+    private String getOptionalString(ResultSet rs, String column, String fallback) throws SQLException {
+        ResultSetMetaData md = rs.getMetaData();
+        for (int i = 1; i <= md.getColumnCount(); i++) {
+            if (column.equalsIgnoreCase(md.getColumnLabel(i))) {
+                String value = rs.getString(column);
+                return value != null ? value : fallback;
+            }
+        }
+        return fallback;
     }
 }

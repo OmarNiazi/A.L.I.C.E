@@ -145,12 +145,15 @@ CREATE TABLE dbo.Users (
     password_hash   VARCHAR(64)     NOT NULL,
     friendly_name   NVARCHAR(100)   NOT NULL,
     role            VARCHAR(20)     NOT NULL,
+    account_status  VARCHAR(20)     NOT NULL DEFAULT 'ACTIVE',
     created_at      DATETIME2(3)    NOT NULL DEFAULT SYSUTCDATETIME(),
-    CONSTRAINT chk_role CHECK (role IN ('ADMIN', 'SENDER', 'COURIER', 'RECEIVER'))
+    CONSTRAINT chk_role CHECK (role IN ('ADMIN', 'SENDER', 'COURIER', 'RECEIVER')),
+    CONSTRAINT chk_account_status CHECK (account_status IN ('ACTIVE', 'SUSPENDED'))
 );
 GO
 
 CREATE INDEX ix_users_role ON dbo.Users(role);
+CREATE INDEX ix_users_status ON dbo.Users(account_status);
 GO
 
 -- Personal address book, scoped per user.
@@ -296,9 +299,11 @@ CREATE PROCEDURE dbo.sp_LoginUser
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT public_key, username, friendly_name, role
+    SELECT public_key, username, friendly_name, role, account_status
     FROM dbo.Users
-    WHERE username = @username AND password_hash = @password_hash;
+    WHERE username = @username
+      AND password_hash = @password_hash
+      AND account_status = 'ACTIVE';
 END;
 GO
 
@@ -308,7 +313,7 @@ CREATE PROCEDURE dbo.sp_GetUser
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT public_key, username, friendly_name, role
+    SELECT public_key, username, friendly_name, role, account_status
     FROM dbo.Users
     WHERE public_key = @public_key;
 END;
@@ -319,9 +324,9 @@ CREATE PROCEDURE dbo.sp_GetAllUsers
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT public_key, friendly_name, role, created_at
+    SELECT public_key, username, friendly_name, role, account_status, created_at
     FROM dbo.Users
-    ORDER BY role, friendly_name;
+    ORDER BY role, account_status, friendly_name;
 END;
 GO
 

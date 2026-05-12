@@ -61,10 +61,10 @@ Role is stored in the `users` table and loaded at login (UC-02). Controllers che
 | UC-06 | Report Damage | **Done (console + REST API)** — reporter signs DamageReportTransaction; API state-guards with UPDLOCK (IN_TRANSIT or DAMAGED + caller == holder), transitions to DAMAGED/DELIVERED_DAMAGED, sets is_damaged=1, persists Block/LedgerTransaction/DamageAssessment. DeliveryDAO extended to accept DAMAGED as valid starting status for UC-05 (forces DELIVERED_DAMAGED outcome) |
 | UC-07 | Node Sync / Broadcast | Deprioritised — not needed with central DB model |
 | UC-08 | Register User | **Done** — registration screen with key pair generation |
-| UC-09 | Get Asset Status | Not started |
-| UC-10 | View Audit Trail | Not started |
-| UC-11 | Run Integrity Check | Not started |
-| UC-12 | Admin: Manage Users | Not started |
+| UC-09 | Get Asset Status | **Done (console + REST API)** — ADMIN/full-party access check, `sp_GetAssetStatus`, desktop `AssetQueryService` |
+| UC-10 | View Audit Trail | **Done (console + REST API)** — ADMIN/full-party access check, `sp_GetAssetTrail`, desktop `AssetQueryService` |
+| UC-11 | Run Integrity Check | **Done (console + REST API)** — ADMIN-only integrity controller/DAO, writes `IntegrityCheckLog`, desktop `IntegrityService` |
+| UC-12 | Admin: Manage Users | **Done (console + REST API)** — ADMIN-only list users, update role, update account status (`ACTIVE`/`SUSPENDED`) |
 
 ---
 
@@ -208,8 +208,8 @@ These are intentional departures from the original sequence diagrams, recorded h
 
 ### Users table schema extended
 **Original design:** `Users(public_key, friendly_name, role, created_at)`
-**Actual schema:** `Users(public_key, username, password_hash, friendly_name, role, created_at)`
-Two columns added to support username/password login. Public key remains the primary key.
+**Actual schema:** `Users(public_key, username, password_hash, friendly_name, role, account_status, created_at)`
+`username` and `password_hash` support username/password login. `account_status` supports UC-12 admin suspension/reactivation. Public key remains the primary key.
 
 ### NetworkService / P2P deprioritised
 All clients share one central SQL Server, so node-to-node sync (UC-07) and block broadcasting are not needed. `NetworkService` is retained in the design for architectural completeness but will not be implemented.

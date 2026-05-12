@@ -18,9 +18,11 @@ public class AuthService {
     private static String currentPrivateKeyHex;
 
     private final ApiClient apiClient = new ApiClient();
+    private final KeyStoreService keyStore = new KeyStoreService();
 
     /**
      * Authenticates a user against the API.
+     * Also attempts to auto-load the stored private key if available.
      *
      * @return the logged-in {@link User}, or {@code null} if credentials are wrong
      * @throws IOException on network error or unexpected API response
@@ -34,6 +36,19 @@ public class AuthService {
             result.friendlyName(),
             User.Role.valueOf(result.role())
         );
+
+        // Attempt to auto-load stored private key
+        if (keyStore.hasStoredKey()) {
+            try {
+                String storedKey = keyStore.loadKey(password);
+                if (storedKey != null) {
+                    currentPrivateKeyHex = storedKey;
+                }
+            } catch (IOException e) {
+                // Key exists but password doesn't match - ignore, user will need to load manually
+            }
+        }
+
         return currentUser;
     }
 
@@ -43,6 +58,7 @@ public class AuthService {
      *
      * Sets {@code currentUser} and {@code currentPrivateKeyHex} on success
      * (auto-login - no separate login call required after registration).
+     * Also securely stores the private key encrypted with the user's password.
      *
      * @throws IllegalArgumentException if the username is already taken (API 400)
      * @throws IOException on network error or unexpected API response
@@ -58,24 +74,32 @@ public class AuthService {
             result.friendlyName(),
             User.Role.valueOf(result.role())
         );
+
+        // Store private key securely for future sessions
+        keyStore.storeKey(currentPrivateKeyHex, password);
+
         return currentUser;
+    }
+
+    /**
+     * Manually loads and caches the private key for the current session.
+     * Used when auto-load fails (wrong password) or key wasn't stored.
+     *
+     * @param privateKeyHex the private key to cache
+     */
+    public static void setSessionPrivateKey(String privateKeyHex) {
+        currentPrivateKeyHex = privateKeyHex;
+    }
+
+    /**
+     * Stores the current session private key to disk encrypted with password.
+     */
+    public void savePrivateKeyToStore(String privateKeyHex, String password) throws IOException {
+        keyStore.storeKey(privateKeyHex, password);
+        currentPrivateKeyHex = privateKeyHex;
     }
 
     public static User   getCurrentUser()        { return currentUser; }
     public static String getCurrentPrivateKey()  { return currentPrivateKeyHex; }
     public static void   logout()                { currentUser = null; currentPrivateKeyHex = null; }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-

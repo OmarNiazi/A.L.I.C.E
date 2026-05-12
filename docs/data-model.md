@@ -89,11 +89,12 @@ Registered participants. Public key is the primary key.
 | `password_hash` | `VARCHAR(64)` | SHA-256 hex (lowercase). See ADR-003. |
 | `friendly_name` | `NVARCHAR(100)` | Display name |
 | `role` | `VARCHAR(20)` | One of `ADMIN`, `SENDER`, `COURIER`, `RECEIVER` (`chk_role`) |
+| `account_status` | `VARCHAR(20)` | One of `ACTIVE`, `SUSPENDED` (`chk_account_status`) |
 | `created_at` | `DATETIME2(3)` | Registration time |
 
-Index: `ix_users_role`.
+Indexes: `ix_users_role`, `ix_users_status`.
 
-> Schema deviation from the original design: `username` and `password_hash` were added during implementation. See [ADR-002](decisions/ADR-002-hybrid-auth-password-plus-keypair.md).
+> Schema deviation from the original design: `username`, `password_hash`, and `account_status` were added during implementation. See [ADR-002](decisions/ADR-002-hybrid-auth-password-plus-keypair.md).
 
 ### `IdentityAlias`
 Per-user address book entries — friendly names for other people's public keys.
@@ -159,11 +160,11 @@ UC-11 results.
 
 | Proc | Used by | What it returns |
 |---|---|---|
-| `sp_LoginUser(@username, @password_hash)` | `UserDAO.login()` | One `Users` row if credentials match, else empty |
+| `sp_LoginUser(@username, @password_hash)` | `UserDAO.login()` | One active `Users` row if credentials match, else empty |
 | `sp_GetUser(@public_key)` | UC-12, future | One `Users` row |
-| `sp_GetAllUsers` | UC-12, future | All users |
-| `sp_GetAssetStatus(@asset_id)` | UC-09, future | One `vw_AssetCurrentStatus` row |
-| `sp_GetAssetTrail(@asset_id)` | UC-10, future | All txs for the asset, ordered |
+| `sp_GetAllUsers` | UC-12 | All users with role and account status |
+| `sp_GetAssetStatus(@asset_id)` | UC-09 | One `vw_AssetCurrentStatus` row |
+| `sp_GetAssetTrail(@asset_id)` | UC-10 | All txs for the asset, ordered |
 | `sp_GetMyAssets(@public_key)` | Dashboard, future | All assets currently held by the given pk |
 
 ---

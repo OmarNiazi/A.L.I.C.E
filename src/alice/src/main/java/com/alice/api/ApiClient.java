@@ -5,9 +5,11 @@ import com.google.gson.JsonObject;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
@@ -137,6 +139,25 @@ public class ApiClient {
         }
     }
 
+    private HttpResponse<String> patch(String path, String jsonBody) throws IOException {
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(BASE_URL + path))
+            .header("Content-Type", "application/json")
+            .method("PATCH", HttpRequest.BodyPublishers.ofString(jsonBody))
+            .timeout(Duration.ofSeconds(60))
+            .build();
+        try {
+            return http().send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("HTTP request interrupted", e);
+        }
+    }
+
+    private String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
     // -- Result types -----------------------------------------------------------
 
     public record LoginResult(String publicKey, String username,
@@ -168,111 +189,158 @@ public class ApiClient {
         int sequenceInBlock,
         String txType,
         long txTimestamp,
-        String senderPK,
-        String senderName,
-        String receiverPK,
-        String receiverName,
-        String signature,
-        String txHash,
-        String blockHash,
-        long blockTimestamp
+        String senderPK, String senderName,
+        String receiverPK, String receiverName,
+        String signature, String txHash,
+        String blockHash, long blockTimestamp
     ) {}
 
-    public record DashboardSummaryResult(
-        int blockHeight,
-        int blocksToday,
-        int activeAssets,
-        int inTransit,
-        int delivered,
-        int totalUsers,
-        int adminUsers,
-        String lastIntegrityResult,
-        long lastIntegrityTime,
-        int lastIntegrityBlocks,
-        List<AuditEntryResult> recentActivity,
-        List<BlockResult> chainTip
-    ) {
-        public record BlockResult(
-            int height,
-            String hash,
-            long timestamp
-        ) {}
-    }
-
-    public record SenderDashboardResult(
-        int totalShipments,
-        int inTransit,
-        int delivered,
-        int damageReports,
-        int awaitingCourier,
-        int signedTxCount,
-        List<AssetStatusResult> activeShipments
+    public record IntegrityCheckResult(
+        String result,
+        int blocksChecked,
+        Integer mismatchedBlockHeight,
+        String notes,
+        long performedAt
     ) {}
 
-    public record UserDirectoryResult(
+    public record ManagedUserResult(
         String publicKey,
         String username,
         String friendlyName,
         String role,
-        long createdAt,
-        int txCount
+        String accountStatus,
+        long createdAt
     ) {}
 
-    public DashboardSummaryResult getDashboardSummary(String adminPK) throws IOException {
-        HttpRequest request = HttpRequest.newBuilder()
-            .uri(URI.create(BASE_URL + "/api/admin/dashboard-summary"))
-            .header("X-Caller-PK", adminPK)
-            .GET()
-            .timeout(Duration.ofSeconds(60))
-            .build();
-        try {
-            HttpResponse<String> res = http().send(request, HttpResponse.BodyHandlers.ofString());
-            if (res.statusCode() == 200) {
-                return GSON.fromJson(res.body(), DashboardSummaryResult.class);
-            }
-            throw new IOException("Get dashboard summary failed (" + res.statusCode() + "): " + res.body());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("HTTP request interrupted", e);
-        }
+    public record AdminDashboardResult(
+        int blockHeight,
+        int blocksToday,
+        int activeAssets,
+        int inTransitAssets,
+        int deliveredAssets,
+        int registeredUsers,
+        int adminUsers,
+        String lastIntegrityResult,
+        int lastIntegrityBlocks,
+        long lastIntegrityAt,
+        int pendingDamageReports,
+        String databaseName,
+        List<DashboardLedgerResult> recentLedger,
+        List<DashboardBlockResult> chainTip
+    ) {}
+
+    public record DashboardLedgerResult(
+        int blockHeight,
+        String txType,
+        String assetId,
+        String senderName,
+        String receiverName,
+        long txTimestamp,
+        String status,
+        String txHash,
+        String blockHash
+    ) {}
+
+    public record DashboardBlockResult(
+        int blockHeight,
+        String blockHash,
+        long blockTimestamp
+    ) {}
+
+    public record SenderShipmentRowResult(
+        String assetId,
+        String receiverName,
+        String currentHolderName,
+        String currentStatus,
+        long genesisTimestamp,
+        int blockHeight
+    ) {}
+
+    public record SenderDashboardResult(
+        int totalShipments,
+        int inTransitCount,
+        int deliveredCount,
+        int damageReportCount,
+        String damageReportAssetId,
+        int awaitingAcceptanceCount,
+        int signedTxCount,
+        List<SenderShipmentRowResult> recentShipments
+    ) {}
+
+    public record CourierPackageRowResult(
+        String assetId,
+        String senderName,
+        String receiverName,
+        String currentStatus,
+        long lastUpdated,
+        int blockHeight
+    ) {}
+
+    public record CourierDashboardResult(
+        int heldCount,
+        int pickupReadyCount,
+        int deliveryTotalCount,
+        int damagedCount,
+        String latestDamagedAssetId,
+        List<CourierPackageRowResult> recentPackages
+    ) {}
+
+    public record ReceiverPackageRowResult(
+        String assetId,
+        String senderName,
+        String currentHolderName,
+        String currentStatus,
+        long lastUpdated,
+        int blockHeight
+    ) {}
+
+    public record ReceiverDashboardResult(
+        int incomingCount,
+        int inTransitCount,
+        int deliveredCount,
+        int damagedCount,
+        int awaitingDeliveryCount,
+        List<ReceiverPackageRowResult> recentPackages
+    ) {}
+
+    public AdminDashboardResult getAdminDashboard(String callerPK) throws IOException {
+        HttpResponse<String> res = get("/api/admin/dashboard?callerPK=" + encode(callerPK));
+        return switch (res.statusCode()) {
+            case 200 -> GSON.fromJson(res.body(), AdminDashboardResult.class);
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            default  -> throw new IOException(
+                "Load admin dashboard failed (" + res.statusCode() + "): " + res.body());
+        };
     }
 
-    public SenderDashboardResult getSenderDashboard(String senderPK) throws IOException {
-        HttpRequest request = HttpRequest.newBuilder()
-            .uri(URI.create(BASE_URL + "/api/admin/sender-dashboard"))
-            .header("X-Caller-PK", senderPK)
-            .GET()
-            .timeout(Duration.ofSeconds(60))
-            .build();
-        try {
-            HttpResponse<String> res = http().send(request, HttpResponse.BodyHandlers.ofString());
-            if (res.statusCode() == 200) {
-                return GSON.fromJson(res.body(), SenderDashboardResult.class);
-            }
-            throw new IOException("Get sender dashboard failed (" + res.statusCode() + "): " + res.body());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("HTTP request interrupted", e);
-        }
+    public SenderDashboardResult getSenderDashboard(String callerPK) throws IOException {
+        HttpResponse<String> res = get("/api/sender/dashboard?callerPK=" + encode(callerPK));
+        return switch (res.statusCode()) {
+            case 200 -> GSON.fromJson(res.body(), SenderDashboardResult.class);
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            default  -> throw new IOException(
+                "Load sender dashboard failed (" + res.statusCode() + "): " + res.body());
+        };
     }
 
-    public List<UserDirectoryResult> getDirectory(String adminPK) throws IOException {
-        HttpRequest request = HttpRequest.newBuilder()
-            .uri(URI.create(BASE_URL + "/api/admin/directory"))
-            .header("X-Caller-PK", adminPK)
-            .GET()
-            .timeout(Duration.ofSeconds(60))
-            .build();
-        try {
-            HttpResponse<String> res = http().send(request, HttpResponse.BodyHandlers.ofString());
-            if (res.statusCode() == 200) {
-                return Arrays.asList(GSON.fromJson(res.body(), UserDirectoryResult[].class));
-            }
-            throw new IOException("Get directory failed (" + res.statusCode() + "): " + res.body());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("HTTP request interrupted", e);
-        }
+    public CourierDashboardResult getCourierDashboard(String callerPK) throws IOException {
+        HttpResponse<String> res = get("/api/courier/dashboard?callerPK=" + encode(callerPK));
+        return switch (res.statusCode()) {
+            case 200 -> GSON.fromJson(res.body(), CourierDashboardResult.class);
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            default  -> throw new IOException(
+                "Load courier dashboard failed (" + res.statusCode() + "): " + res.body());
+        };
+    }
+
+    public ReceiverDashboardResult getReceiverDashboard(String callerPK) throws IOException {
+        HttpResponse<String> res = get("/api/receiver/dashboard?callerPK=" + encode(callerPK));
+        return switch (res.statusCode()) {
+            case 200 -> GSON.fromJson(res.body(), ReceiverDashboardResult.class);
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            default  -> throw new IOException(
+                "Load receiver dashboard failed (" + res.statusCode() + "): " + res.body());
+        };
     }
 
     // -- Shipments --------------------------------------------------------------
@@ -402,18 +470,58 @@ public class ApiClient {
         }
         throw new IOException("Confirm delivery failed (" + res.statusCode() + "): " + res.body());
     }
+
+    // -- UC-11: Run Integrity Check ---------------------------------------------
+
+    public IntegrityCheckResult runIntegrityCheck(String callerPK) throws IOException {
+        HttpResponse<String> res = post("/api/integrity/check?callerPK=" + callerPK, "");
+        return switch (res.statusCode()) {
+            case 200  -> GSON.fromJson(res.body(), IntegrityCheckResult.class);
+            case 403  -> throw new IOException("Access denied: " + res.body());
+            default   -> throw new IOException(
+                "Integrity check failed (" + res.statusCode() + "): " + res.body());
+        };
+    }
+
+    // -- UC-12: Manage Users ----------------------------------------------------
+
+    public List<ManagedUserResult> listUsers(String callerPK) throws IOException {
+        // Use public directory endpoint - available to all authenticated users
+        HttpResponse<String> res = get("/api/directory?callerPK=" + encode(callerPK));
+        return switch (res.statusCode()) {
+            case 200 -> Arrays.asList(GSON.fromJson(res.body(), ManagedUserResult[].class));
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            default  -> throw new IOException(
+                "List users failed (" + res.statusCode() + "): " + res.body());
+        };
+    }
+
+    public void updateUserRole(String callerPK, String targetPublicKey, String role) throws IOException {
+        record Payload(String targetPublicKey, String role) {}
+        HttpResponse<String> res = patch("/api/admin/users/role?callerPK=" + encode(callerPK),
+            GSON.toJson(new Payload(targetPublicKey, role)));
+        switch (res.statusCode()) {
+            case 200 -> { return; }
+            case 400 -> throw new IllegalArgumentException(res.body().strip());
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            case 404 -> throw new IOException("User not found: " + targetPublicKey);
+            default  -> throw new IOException(
+                "Update user role failed (" + res.statusCode() + "): " + res.body());
+        }
+    }
+
+    public void updateUserStatus(String callerPK, String targetPublicKey,
+                                 String accountStatus) throws IOException {
+        record Payload(String targetPublicKey, String accountStatus) {}
+        HttpResponse<String> res = patch("/api/admin/users/status?callerPK=" + encode(callerPK),
+            GSON.toJson(new Payload(targetPublicKey, accountStatus)));
+        switch (res.statusCode()) {
+            case 200 -> { return; }
+            case 400 -> throw new IllegalArgumentException(res.body().strip());
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            case 404 -> throw new IOException("User not found: " + targetPublicKey);
+            default  -> throw new IOException(
+                "Update user status failed (" + res.statusCode() + "): " + res.body());
+        }
+    }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -76,12 +76,12 @@ Theme is **modern-classic** — white/grey with orange accents, beveled borders.
 |---|---|---|
 | `login.fxml` | `LoginController` | Complete |
 | `register.fxml` | `RegisterController` | Complete |
-| `admin_dashboard.fxml` | `DashboardController` | Placeholder |
+| `admin_dashboard.fxml` | `AdminDashboardController` | Complete |
 | `sender_dashboard.fxml` | `DashboardController` | Placeholder |
 | `courier_dashboard.fxml` | `DashboardController` | Placeholder |
 | `receiver_dashboard.fxml` | `DashboardController` | Placeholder |
 
-The 4 dashboard FXMLs share `DashboardController` for now (welcome label + logout button only). Each will get its own controller as features land — see [docs/handover/gui-handover-checklist.md](../handover/gui-handover-checklist.md).
+The non-admin dashboard FXMLs share `DashboardController` for now (welcome label + logout button only). Each will get its own controller as features land — see [docs/handover/gui-handover-checklist.md](../handover/gui-handover-checklist.md).
 
 ## Adding a new screen
 

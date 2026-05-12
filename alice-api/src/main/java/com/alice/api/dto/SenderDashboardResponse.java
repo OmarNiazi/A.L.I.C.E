@@ -4,10 +4,20 @@ import java.util.List;
 
 public record SenderDashboardResponse(
     int totalShipments,
-    int inTransit,
-    int delivered,
-    int damageReports,
-    int awaitingCourier,
+    int inTransitCount,
+    int deliveredCount,
+    int damageReportCount,
+    String damageReportAssetId,
+    int awaitingAcceptanceCount,
     int signedTxCount,
-    List<AssetStatusResponse> activeShipments
-) {}
+    List<ShipmentRow> recentShipments
+) {
+    public record ShipmentRow(
+        String assetId,
+        String receiverName,
+        String currentHolderName,
+        String currentStatus,
+        long genesisTimestamp,
+        int blockHeight
+    ) {}
+}

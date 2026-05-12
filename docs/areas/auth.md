@@ -14,7 +14,7 @@ Two separate concerns — see [ADR-001](../decisions/ADR-001-two-layer-authentic
 LoginController.onLogin()    OR    ConsoleApp.doLogin()
   → AuthService.login(username, password)
       → CryptoUtil.sha256(password)            // hash the password
-      → UserDAO.login(username, hash)          // calls sp_LoginUser
+      → UserDAO.login(username, hash)          // calls sp_LoginUser (active accounts only)
           → returns User or null
       → AuthService.currentUser = user (if not null)
   → Navigation:
@@ -57,7 +57,7 @@ All controllers and `ConsoleApp` access the current user via `AuthService.getCur
 |---|---|---|
 | `User` | `model` | Immutable POJO: publicKey, username, friendlyName, Role enum |
 | `CryptoUtil` | `blockchain` | sha256(), generateKeyPair(), publicKeyToHex(), privateKeyToHex(), sign(), verify() |
-| `UserDAO` | `db` | login() (calls `sp_LoginUser`), register(), usernameExists() |
+| `UserDAO` | `db` | login() (calls `sp_LoginUser`, active accounts only), register(), usernameExists() |
 | `AuthService` | `service` | Orchestrates login/register, owns session state, sets `currentUser` on both login and register |
 | `LoginController` | `ui` | Handles login.fxml events |
 | `RegisterController` | `ui` | Handles register.fxml events, FileChooser save |
@@ -124,7 +124,7 @@ Desktop ApiClient.login(username, password)
   → POST /api/auth/login  { "username": "...", "password": "..." }
       → AuthService.login()
           → CryptoUtil.sha256(password)
-          → UserDAO.login() → sp_LoginUser
+          → UserDAO.login() → sp_LoginUser (active accounts only)
       → 200 UserResponse | 401 | 500
   → Desktop stores User locally (replaces AuthService.currentUser)
 ```
