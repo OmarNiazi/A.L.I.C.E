@@ -599,6 +599,31 @@
     -fx-background-radius: 0;
 }
 
+/* Segmented progress style */
+.progress-bar-segmented > .bar {
+    -fx-background-color: repeat, -alice-accent;
+    -fx-background-image: linear-gradient(to right, transparent 80%, #ffffff 80%);
+    -fx-background-size: 15px 100%;
+}
+
+.chain-node {
+    -fx-background-color: #6b675e, #ffffff, #b8b4ab, -alice-panel-2;
+    -fx-background-insets: 0, 1 2 2 1, 2 1 1 2, 2;
+    -fx-padding: 6 8 6 8;
+    -fx-min-width: 80;
+    -fx-border-width: 0;
+}
+
+.chain-node-verified {
+    -fx-border-color: -alice-good;
+    -fx-border-width: 1;
+}
+
+.chain-node-error {
+    -fx-border-color: -alice-bad;
+    -fx-border-width: 1;
+}
+
 /* -- Toolbar ------------------------------------------------------- */
 
 .toolbar {

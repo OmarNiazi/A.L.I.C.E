@@ -154,20 +154,7 @@ public class AdminDashboardController {
 
     @FXML
     private void onRunIntegrityCheck() {
-        User user = AuthService.getCurrentUser();
-        setLoading("Running integrity check...");
-        runTask(
-            "integrity",
-            () -> integrityService.runIntegrityCheck(user.getPublicKey()),
-            result -> {
-                integrityLabel.setText(result.result());
-                integrityDetailLabel.setText(formatIntegrityDetail(
-                    result.result(), result.blocksChecked(), result.performedAt()));
-                chainHealthLabel.setText(result.blocksChecked() + " blocks verified");
-                showInfo("Integrity Check", result.result() + "\n" + result.notes());
-                onRefresh();
-            }
-        );
+        nav("integrity_check.fxml");
     }
 
     @FXML
