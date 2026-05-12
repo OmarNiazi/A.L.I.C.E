@@ -12,11 +12,11 @@
     <!-- Titlebar -->
     <HBox styleClass="titlebar">
         <Label text="A" styleClass="title-icon"/>
-        <Label fx:id="titleLabel" text="A.L.I.C.E. — Directory" styleClass="title-text"/>
+        <Label fx:id="titleLabel" text="A.L.I.C.E. - Directory" styleClass="title-text"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="_" styleClass="win-btn"/>
-        <Button text="□" styleClass="win-btn"/>
-        <Button text="✕" styleClass="win-btn win-btn-close" onAction="#onLogout"/>
+        <Button text="[ ]" styleClass="win-btn"/>
+        <Button text="X" styleClass="win-btn win-btn-close" onAction="#onLogout"/>
     </HBox>
 
     <!-- Menubar -->
@@ -40,7 +40,7 @@
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="+ New User" styleClass="btn-small" onAction="#onManageUsers"/>
         <Button text="Export CSV" styleClass="btn-small">
-            <graphic><Label text="↓" styleClass="mono"/></graphic>
+            <graphic><Label text="Exp" styleClass="mono"/></graphic>
         </Button>
     </HBox>
 
@@ -125,7 +125,7 @@
 
             <Separator styleClass="divider"/>
             <HBox styleClass="step-item" onMouseClicked="#onSidebarLogout" style="-fx-cursor: hand; -fx-padding: 10 15 10 15;">
-                <Label text="↩" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center; -fx-text-fill: -alice-bad;"/>
+                <Label text="Back" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center; -fx-text-fill: -alice-bad;"/>
                 <Label text="Sign Out" styleClass="step-label"/>
             </HBox>
         </VBox>
@@ -174,13 +174,13 @@
             <Label text="SAVED SEARCHES" styleClass="brand-subtitle" style="-fx-padding: 20 15 5 15; -fx-font-weight: bold;"/>
             <VBox spacing="2">
                 <HBox styleClass="step-item" style="-fx-padding: 8 15;">
-                    <Label text="★ My couriers" styleClass="brand-subtitle" style="-fx-font-size: 12px;"/>
+                    <Label text="* My couriers" styleClass="brand-subtitle" style="-fx-font-size: 12px;"/>
                 </HBox>
                 <HBox styleClass="step-item" style="-fx-padding: 8 15;">
-                    <Label text="★ Frequent receivers" styleClass="brand-subtitle" style="-fx-font-size: 12px;"/>
+                    <Label text="* Frequent receivers" styleClass="brand-subtitle" style="-fx-font-size: 12px;"/>
                 </HBox>
                 <HBox styleClass="step-item" style="-fx-padding: 8 15;">
-                    <Label text="★ Inactive 30+ d" styleClass="brand-subtitle" style="-fx-font-size: 12px;"/>
+                    <Label text="* Inactive 30+ d" styleClass="brand-subtitle" style="-fx-font-size: 12px;"/>
                 </HBox>
             </VBox>
         </VBox>
@@ -232,9 +232,9 @@
                     <VBox spacing="10">
                         <Label text="RECENT ACTIVITY" styleClass="brand-subtitle" style="-fx-font-weight: bold;"/>
                         <VBox spacing="8">
-                            <Label text="• Custody transfer — PKG-A41E-77B2 · 5m ago" style="-fx-font-size: 11px;"/>
-                            <Label text="• Delivery — PKG-2D90-1F44 · today" style="-fx-font-size: 11px;"/>
-                            <Label text="• Damage report — PKG-C821-90AE · 1d ago" style="-fx-font-size: 11px;"/>
+                            <Label text="- Custody transfer - PKG-A41E-77B2 - 5m ago" style="-fx-font-size: 11px;"/>
+                            <Label text="- Delivery - PKG-2D90-1F44 - today" style="-fx-font-size: 11px;"/>
+                            <Label text="- Damage report - PKG-C821-90AE - 1d ago" style="-fx-font-size: 11px;"/>
                         </VBox>
                     </VBox>
 
@@ -246,18 +246,18 @@
             <VBox spacing="8" style="-fx-padding: 15; -fx-border-color: #ddd transparent transparent transparent;">
                 <HBox spacing="8">
                     <Button text="Ship to" HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="btn-primary" style="-fx-background-color: #e65100;">
-                        <graphic><Label text="📦" styleClass="mono" style="-fx-text-fill: white;"/></graphic>
+                        <graphic><Label text="[PKG]" styleClass="mono" style="-fx-text-fill: white;"/></graphic>
                     </Button>
                     <Button text="Add to Address Book" HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="btn-small">
-                        <graphic><Label text="📖" styleClass="mono"/></graphic>
+                        <graphic><Label text="[LED]" styleClass="mono"/></graphic>
                     </Button>
                 </HBox>
                 <HBox spacing="8">
                     <Button text="View Audit Trail" HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="btn-small" onAction="#onAuditTrail">
-                        <graphic><Label text="📒" styleClass="mono"/></graphic>
+                        <graphic><Label text="[DIR]" styleClass="mono"/></graphic>
                     </Button>
                     <Button text="Manage..." HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="btn-small" onAction="#onManageUsers">
-                        <graphic><Label text="⚙" styleClass="mono"/></graphic>
+                        <graphic><Label text="[SET]" styleClass="mono"/></graphic>
                     </Button>
                 </HBox>
             </VBox>
@@ -274,10 +274,24 @@
         </HBox>
         <Region HBox.hgrow="ALWAYS"/>
         <HBox styleClass="status-cell">
-            <Label fx:id="statusUserLabel" text="Omar Niazi · ADMIN"/>
+            <Label fx:id="statusUserLabel" text="Omar Niazi - ADMIN"/>
         </HBox>
         <HBox styleClass="status-cell-last">
             <Label fx:id="dateTimeLabel" text="06 May 2026 14:23"/>
         </HBox>
     </HBox>
 </VBox>
+
+
+
+
+
+
+
+
+
+
+
+
+
+

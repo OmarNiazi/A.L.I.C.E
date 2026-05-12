@@ -28,3 +28,17 @@ public class DamageService {
         return apiClient.reportDamage(tx);
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

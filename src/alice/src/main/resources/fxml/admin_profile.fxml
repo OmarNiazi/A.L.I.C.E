@@ -12,11 +12,11 @@
     <!-- Titlebar -->
     <HBox styleClass="titlebar">
         <Label text="A" styleClass="title-icon"/>
-        <Label fx:id="titleLabel" text="A.L.I.C.E. — Profile · Omar Niazi" styleClass="title-text"/>
+        <Label fx:id="titleLabel" text="A.L.I.C.E. - Profile - Omar Niazi" styleClass="title-text"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="_" styleClass="win-btn"/>
-        <Button text="□" styleClass="win-btn"/>
-        <Button text="✕" styleClass="win-btn win-btn-close" onAction="#onLogout"/>
+        <Button text="[ ]" styleClass="win-btn"/>
+        <Button text="X" styleClass="win-btn win-btn-close" onAction="#onLogout"/>
     </HBox>
 
     <!-- Menubar -->
@@ -31,10 +31,10 @@
     <!-- Toolbar -->
     <HBox styleClass="toolbar" spacing="10">
         <Button text="Refresh" styleClass="btn-small" onAction="#onRefresh">
-            <graphic><Label text="↻" styleClass="mono"/></graphic>
+            <graphic><Label text="Ref" styleClass="mono"/></graphic>
         </Button>
         <Button text="Export Profile" styleClass="btn-small">
-            <graphic><Label text="↓" styleClass="mono"/></graphic>
+            <graphic><Label text="Exp" styleClass="mono"/></graphic>
         </Button>
         <Region HBox.hgrow="ALWAYS"/>
         <Label text="Joined Jan 12, 2026" styleClass="brand-subtitle" style="-fx-text-fill: -alice-ink-light;"/>
@@ -121,7 +121,7 @@
 
             <Separator styleClass="divider"/>
             <HBox styleClass="step-item" onMouseClicked="#onSidebarLogout" style="-fx-cursor: hand; -fx-padding: 10 15 10 15;">
-                <Label text="↩" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center; -fx-text-fill: -alice-bad;"/>
+                <Label text="Back" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center; -fx-text-fill: -alice-bad;"/>
                 <Label text="Sign Out" styleClass="step-label"/>
             </HBox>
         </VBox>
@@ -198,10 +198,10 @@
                         <Label text="Engineering" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
 
                         <Label text="Office" styleClass="brand-subtitle" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
-                        <Label text="Lahore HQ · Floor 3" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
+                        <Label text="Lahore HQ - Floor 3" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
 
                         <Label text="Manager" styleClass="brand-subtitle" GridPane.rowIndex="7" GridPane.columnIndex="0"/>
-                        <Label text="—" GridPane.rowIndex="7" GridPane.columnIndex="1"/>
+                        <Label text="-" GridPane.rowIndex="7" GridPane.columnIndex="1"/>
                     </GridPane>
 
                     <Separator/>
@@ -278,10 +278,24 @@
         </HBox>
         <Region HBox.hgrow="ALWAYS"/>
         <HBox styleClass="status-cell">
-            <Label fx:id="statusUserLabel" text="Omar Niazi · ADMIN"/>
+            <Label fx:id="statusUserLabel" text="Omar Niazi - ADMIN"/>
         </HBox>
         <HBox styleClass="status-cell-last">
             <Label fx:id="dateTimeLabel" text="06 May 2026 14:23"/>
         </HBox>
     </HBox>
 </VBox>
+
+
+
+
+
+
+
+
+
+
+
+
+
+

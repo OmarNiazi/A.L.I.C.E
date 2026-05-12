@@ -28,7 +28,7 @@ public class Block {
         transactions.add(tx);
     }
 
-    // SHA-256 over concatenated tx hashes — single-tx blocks collapse to that tx's hash
+    // SHA-256 over concatenated tx hashes - single-tx blocks collapse to that tx's hash
     public String computeMerkleRoot() {
         if (transactions.isEmpty()) return CryptoUtil.sha256("");
         StringBuilder sb = new StringBuilder();
@@ -53,3 +53,17 @@ public class Block {
     public int    getTransactionCount(){ return transactions.size(); }
     public List<Transaction> getTransactions() { return Collections.unmodifiableList(transactions); }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

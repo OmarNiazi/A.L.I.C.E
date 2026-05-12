@@ -67,3 +67,17 @@ public class ShipmentAssetDAO {
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+

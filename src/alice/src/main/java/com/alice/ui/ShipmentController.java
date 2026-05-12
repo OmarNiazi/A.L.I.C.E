@@ -44,9 +44,9 @@ public class ShipmentController {
         if (user != null) {
             userNameLabel.setText(user.getFriendlyName());
             userInitialsLabel.setText(getInitials(user.getFriendlyName()));
-            walletPkLabel.setText(user.getPublicKey());
+            if (walletPkLabel != null) walletPkLabel.setText(user.getPublicKey());
             statusWalletLabel.setText(truncatePk(user.getPublicKey()));
-            statusUserLabel.setText(user.getFriendlyName() + " · " + user.getRole());
+            statusUserLabel.setText(user.getFriendlyName() + " - " + user.getRole());
 
             previewSenderPkLabel.setText(truncatePk(user.getPublicKey()));
         }
@@ -144,9 +144,14 @@ public class ShipmentController {
 
     private void nav(String fxml) {
         try {
-            App.loadScene(fxml);
+            if (App.class.getResource("/fxml/" + fxml) != null) {
+                App.loadScene(fxml);
+            } else {
+                showAlert("Coming Soon", "The " + fxml + " screen is currently under development.");
+            }
         } catch (Exception e) {
-            System.err.println("Nav failed: " + e.getMessage());
+            System.err.println("Navigation failed for " + fxml + ": " + e.getMessage());
+            e.printStackTrace();
         }
     }
 
@@ -182,3 +187,17 @@ public class ShipmentController {
     @FXML public void onProfile() { nav("profile.fxml"); }
     @FXML public void onSidebarLogout() { nav("login.fxml"); }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

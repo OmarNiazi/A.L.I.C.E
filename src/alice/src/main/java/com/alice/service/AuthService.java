@@ -27,7 +27,7 @@ public class AuthService {
      */
     public User login(String username, String password) throws IOException {
         ApiClient.LoginResult result = apiClient.login(username, password);
-        if (result == null) return null;  // 401 — bad credentials
+        if (result == null) return null;  // 401 - bad credentials
         currentUser = new User(
             result.publicKey(),
             result.username(),
@@ -42,7 +42,7 @@ public class AuthService {
      * happen server-side; the private key is returned once and stored here.
      *
      * Sets {@code currentUser} and {@code currentPrivateKeyHex} on success
-     * (auto-login — no separate login call required after registration).
+     * (auto-login - no separate login call required after registration).
      *
      * @throws IllegalArgumentException if the username is already taken (API 400)
      * @throws IOException on network error or unexpected API response
@@ -65,3 +65,17 @@ public class AuthService {
     public static String getCurrentPrivateKey()  { return currentPrivateKeyHex; }
     public static void   logout()                { currentUser = null; currentPrivateKeyHex = null; }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

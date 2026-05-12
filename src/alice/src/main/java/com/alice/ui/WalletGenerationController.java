@@ -68,7 +68,7 @@ public class WalletGenerationController {
             fullPrivateKey = CryptoUtil.privateKeyToHex(kp.getPrivate());
 
             publicKeyLabel.setText(pubKey);
-            privateKeyLabel.setText("••••••••••••••••••••••••••••••••••••");
+            privateKeyLabel.setText("------------------------------------");
             
             keyGenerationArea.setVisible(false);
             keyGenerationArea.setManaged(false);
@@ -122,7 +122,7 @@ public class WalletGenerationController {
     }
 
     private void hidePrivateKey() {
-        privateKeyLabel.setText("••••••••••••••••••••••••••••••••••••");
+        privateKeyLabel.setText("------------------------------------");
         privateKeyLabel.getStyleClass().remove("revealed-key");
         revealButton.setDisable(false);
         countdownLabel.setText("");
@@ -178,3 +178,17 @@ public class WalletGenerationController {
         }
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

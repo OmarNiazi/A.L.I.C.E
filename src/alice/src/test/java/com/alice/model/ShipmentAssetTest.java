@@ -18,7 +18,7 @@ public class ShipmentAssetTest {
         asset = new ShipmentAsset(SENDER_PK, RECEIVER_PK, METADATA);
     }
 
-    // ── Initial state ─────────────────────────────────────────────────────────
+    // -- Initial state ---------------------------------------------------------
 
     @Test
     void newAsset_statusIsCREATED() {
@@ -74,7 +74,7 @@ public class ShipmentAssetTest {
         assertEquals(METADATA, asset.getMetadataJson());
     }
 
-    // ── transferTo (UC-04) ────────────────────────────────────────────────────
+    // -- transferTo (UC-04) ----------------------------------------------------
 
     @Test
     void transferTo_statusBecomesIN_TRANSIT() {
@@ -100,7 +100,7 @@ public class ShipmentAssetTest {
         assertEquals(RECEIVER_PK, asset.getIntendedReceiverPK());
     }
 
-    // ── confirmDelivery (UC-05) ───────────────────────────────────────────────
+    // -- confirmDelivery (UC-05) -----------------------------------------------
 
     @Test
     void confirmDelivery_notDamaged_statusBecomeDELIVERED() {
@@ -138,7 +138,7 @@ public class ShipmentAssetTest {
         assertTrue(asset.isDamaged());
     }
 
-    // ── flagDamage (UC-06) ────────────────────────────────────────────────────
+    // -- flagDamage (UC-06) ----------------------------------------------------
 
     @Test
     void flagDamage_onCreatedAsset_statusBecomesDAMAGED() {
@@ -161,7 +161,7 @@ public class ShipmentAssetTest {
 
     @Test
     void flagDamage_onDeliveredAsset_statusStaysDELIVERED() {
-        // Delivery is final — flagging damage after delivery must not demote the status
+        // Delivery is final - flagging damage after delivery must not demote the status
         asset.confirmDelivery(false);
         asset.flagDamage();
         assertEquals(ShipmentAsset.Status.DELIVERED, asset.getCurrentStatus());
@@ -188,7 +188,7 @@ public class ShipmentAssetTest {
         assertEquals("courierPK", asset.getCurrentHolderPK());
     }
 
-    // ── DB reconstruction constructor ─────────────────────────────────────────
+    // -- DB reconstruction constructor -----------------------------------------
 
     @Test
     void dbConstructor_allFieldsMatchInputs() {
@@ -207,3 +207,17 @@ public class ShipmentAssetTest {
         assertEquals(ts,                            loaded.getGenesisTimestamp());
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

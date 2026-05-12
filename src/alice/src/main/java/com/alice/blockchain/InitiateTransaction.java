@@ -25,3 +25,17 @@ public class InitiateTransaction extends Transaction {
     public String getReceiverPK()  { return receiverPK; }
     public String getMetadataJson(){ return metadataJson; }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

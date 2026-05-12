@@ -12,11 +12,11 @@
     <!-- Titlebar -->
     <HBox styleClass="titlebar">
         <Label text="A" styleClass="title-icon"/>
-        <Label fx:id="titleLabel" text="A.L.I.C.E. — Profile · Ahmad Kazmi" styleClass="title-text"/>
+        <Label fx:id="titleLabel" text="A.L.I.C.E. - Profile - Ahmad Kazmi" styleClass="title-text"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="_" styleClass="win-btn"/>
-        <Button text="□" styleClass="win-btn"/>
-        <Button text="✕" styleClass="win-btn win-btn-close" onAction="#onLogout"/>
+        <Button text="[ ]" styleClass="win-btn"/>
+        <Button text="X" styleClass="win-btn win-btn-close" onAction="#onLogout"/>
     </HBox>
 
     <!-- Menubar -->
@@ -31,13 +31,13 @@
     <!-- Toolbar -->
     <HBox styleClass="toolbar" spacing="10">
         <Button text="Refresh" styleClass="btn-small" onAction="#onRefresh">
-            <graphic><Label text="↻" styleClass="mono"/></graphic>
+            <graphic><Label text="Ref" styleClass="mono"/></graphic>
         </Button>
         <Button text="Export Profile" styleClass="btn-small">
-            <graphic><Label text="↓" styleClass="mono"/></graphic>
+            <graphic><Label text="Exp" styleClass="mono"/></graphic>
         </Button>
         <Button text="Re-download Key File" styleClass="btn-small">
-            <graphic><Label text="🗝" styleClass="mono"/></graphic>
+            <graphic><Label text="[PRV]" styleClass="mono"/></graphic>
         </Button>
         <Region HBox.hgrow="ALWAYS"/>
         <Label text="Joined Feb 03, 2026" styleClass="brand-subtitle" style="-fx-text-fill: -alice-ink-light;"/>
@@ -66,53 +66,53 @@
                     
                     <Label text="OVERVIEW" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
                     <HBox styleClass="step-item" onMouseClicked="#onDashboard" style="-fx-cursor: hand;">
-                        <Label text="⊞" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="[DSH]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="Dashboard" styleClass="step-label"/>
                     </HBox>
                     <HBox styleClass="step-item" onMouseClicked="#onDirectory" style="-fx-cursor: hand;">
-                        <Label text="⚇" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="[IDN]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="Directory" styleClass="step-label"/>
                     </HBox>
 
                     <Label text="OPERATIONS" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
                     <HBox styleClass="step-item" onMouseClicked="#onNewShipment" style="-fx-cursor: hand;">
-                        <Label text="📦" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="[PKG]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="Initiate Shipment" styleClass="step-label"/>
                     </HBox>
                     <VBox fx:id="adminSection">
                          <HBox styleClass="step-item" onMouseClicked="#onAcceptCustody" style="-fx-cursor: hand;">
-                            <Label text="🤝" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                            <Label text="[CST]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                             <Label text="Accept Custody" styleClass="step-label"/>
                         </HBox>
                         <HBox styleClass="step-item" onMouseClicked="#onIntegrityCheck" style="-fx-cursor: hand;">
-                            <Label text="🛡" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                            <Label text="[INT]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                             <Label text="Integrity Check" styleClass="step-label"/>
                         </HBox>
                     </VBox>
                     <HBox styleClass="step-item" onMouseClicked="#onMyShipments" style="-fx-cursor: hand;">
-                        <Label text="📄" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="[TXN]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="My Shipments" styleClass="step-label"/>
                     </HBox>
                     <HBox styleClass="step-item" onMouseClicked="#onTrackAsset" style="-fx-cursor: hand;">
-                        <Label text="🔍" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="[TRK]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="Track Asset" styleClass="step-label"/>      
                     </HBox>
 
                     <Label text="LEDGER" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
                     <HBox styleClass="step-item" onMouseClicked="#onAuditTrail" style="-fx-cursor: hand;">
-                        <Label text="📒" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="[DIR]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="Audit Trail" styleClass="step-label"/>      
                     </HBox>
 
                     <Label text="IDENTITY" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
                     <HBox styleClass="step-item" onMouseClicked="#onAddressBook" style="-fx-cursor: hand;">
-                        <Label text="📖" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="[LED]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="Address Book" styleClass="step-label"/>
                     </HBox>
 
                     <Label text="ACCOUNT" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
                     <HBox styleClass="step-item step-item-active" onMouseClicked="#onProfile" style="-fx-cursor: hand; -fx-border-color: transparent transparent transparent -alice-accent; -fx-border-width: 0 0 0 3;">
-                        <Label text="🔑" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="[KEY]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="My Profile" styleClass="step-label"/>
                     </HBox>
                 </VBox>
@@ -120,7 +120,7 @@
 
             <Separator styleClass="divider"/>
             <HBox styleClass="step-item" onMouseClicked="#onSidebarLogout" style="-fx-cursor: hand; -fx-padding: 10 15 10 15;">
-                <Label text="↩" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center; -fx-text-fill: -alice-bad;"/>
+                <Label text="Back" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center; -fx-text-fill: -alice-bad;"/>
                 <Label text="Sign Out" styleClass="step-label"/>
             </HBox>
         </VBox>
@@ -196,7 +196,7 @@
                         <Label text="Logistics" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
 
                         <Label text="Office" styleClass="brand-subtitle" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
-                        <Label text="Lahore HQ · Floor 3" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
+                        <Label text="Lahore HQ - Floor 3" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
 
                         <Label text="Manager" styleClass="brand-subtitle" GridPane.rowIndex="7" GridPane.columnIndex="0"/>
                         <Label text="Omar Niazi" GridPane.rowIndex="7" GridPane.columnIndex="1"/>
@@ -276,10 +276,24 @@
         </HBox>
         <Region HBox.hgrow="ALWAYS"/>
         <HBox styleClass="status-cell">
-            <Label fx:id="statusUserLabel" text="Ahmad Kazmi · SENDER"/>
+            <Label fx:id="statusUserLabel" text="Ahmad Kazmi - SENDER"/>
         </HBox>
         <HBox styleClass="status-cell-last">
             <Label fx:id="dateTimeLabel" text="06 May 2026 14:23"/>
         </HBox>
     </HBox>
 </VBox>
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -59,7 +59,7 @@ class AssetQueryServiceTest {
         service       = new AssetQueryService(mockApiClient);
     }
 
-    // ── UC-09: Get Asset Status ──────────────────────────────────────────────
+    // -- UC-09: Get Asset Status ----------------------------------------------
 
     @Test
     void getAssetStatus_validId_returnsStatus() throws IOException {
@@ -94,7 +94,7 @@ class AssetQueryServiceTest {
             () -> service.getAssetStatus(UUID.randomUUID().toString(), "callerPK"));
     }
 
-    // ── UC-10: View Audit Trail ──────────────────────────────────────────────
+    // -- UC-10: View Audit Trail ----------------------------------------------
 
     @Test
     void getAssetTrail_validId_returnsList() throws IOException {
@@ -125,3 +125,17 @@ class AssetQueryServiceTest {
             () -> service.getAssetTrail(UUID.randomUUID().toString(), "callerPK"));
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

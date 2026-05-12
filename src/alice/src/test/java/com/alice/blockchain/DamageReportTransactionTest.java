@@ -19,14 +19,14 @@ public class DamageReportTransactionTest {
         tx = new DamageReportTransaction(ASSET_ID, REPORTER_PK, true, DESCRIPTION, TIMESTAMP);
     }
 
-    // ── Type ─────────────────────────────────────────────────────────────────
+    // -- Type -----------------------------------------------------------------
 
     @Test
     void getType_isDAMAGE_FLAG() {
         assertEquals("DAMAGE_FLAG", tx.getType());
     }
 
-    // ── Accessors ─────────────────────────────────────────────────────────────
+    // -- Accessors -------------------------------------------------------------
 
     @Test
     void getReporterPK_returnsConstructorValue() {
@@ -49,7 +49,7 @@ public class DamageReportTransactionTest {
         assertEquals(DESCRIPTION, tx.getDamageDescription());
     }
 
-    // ── formatPayload ─────────────────────────────────────────────────────────
+    // -- formatPayload ---------------------------------------------------------
 
     @Test
     void formatPayload_startsWithDAMAGE_FLAG() {
@@ -105,3 +105,17 @@ public class DamageReportTransactionTest {
         assertNotEquals(tx.formatPayload(), other.formatPayload());
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

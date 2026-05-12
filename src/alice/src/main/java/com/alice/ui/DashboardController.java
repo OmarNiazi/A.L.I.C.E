@@ -102,7 +102,7 @@ public class DashboardController {
             String initials = getInitials(user.getFriendlyName());
 
             if (userNameLabel != null) userNameLabel.setText(user.getFriendlyName());
-            if (statusUserLabel != null) statusUserLabel.setText(user.getFriendlyName() + " · " + user.getRole());
+            if (statusUserLabel != null) statusUserLabel.setText(user.getFriendlyName() + " - " + user.getRole());
             if (userRoleLabel != null) {
                 userRoleLabel.setText(user.getRole().name());
                 if (user.getRole() == User.Role.SENDER) {
@@ -137,12 +137,12 @@ public class DashboardController {
             // Set Title dynamically if on a dashboard/profile that has titleLabel
             if (titleLabel != null) {
                 if (profileNameLabel != null) {
-                    titleLabel.setText("A.L.I.C.E. — Profile · " + user.getFriendlyName());
+                    titleLabel.setText("A.L.I.C.E. - Profile - " + user.getFriendlyName());
                 } else if (directoryTilePane != null) {
-                    titleLabel.setText("A.L.I.C.E. — Directory");
+                    titleLabel.setText("A.L.I.C.E. - Directory");
                 } else {
-                    if (user.getRole() == User.Role.ADMIN) titleLabel.setText("A.L.I.C.E. — Administrator Console");
-                    else if (user.getRole() == User.Role.SENDER) titleLabel.setText("A.L.I.C.E. — Sender Workspace");
+                    if (user.getRole() == User.Role.ADMIN) titleLabel.setText("A.L.I.C.E. - Administrator Console");
+                    else if (user.getRole() == User.Role.SENDER) titleLabel.setText("A.L.I.C.E. - Sender Workspace");
                 }
             }
 
@@ -322,7 +322,7 @@ public class DashboardController {
             ObservableList<ActivityEntry> data = FXCollections.observableArrayList();
             for (ApiClient.AuditEntryResult entry : summary.recentActivity()) {
                 data.add(new ActivityEntry("#" + entry.blockHeight(), entry.txType(), 
-                         entry.assetId().substring(0, 8) + "...", entry.senderName() + " → " + entry.receiverName(),
+                         entry.assetId().substring(0, 8) + "...", entry.senderName() + " -> " + entry.receiverName(),
                          formatTimestamp(entry.txTimestamp()), "OK"));
             }
             activityTable.setItems(data);
@@ -437,13 +437,15 @@ public class DashboardController {
 
     private void nav(String fxml) {
         try {
-            if (getClass().getResource("/fxml/" + fxml) != null) {
+            // Use the same resource resolution logic as App.loadScene
+            if (App.class.getResource("/fxml/" + fxml) != null) {
                 App.loadScene(fxml);
             } else {
                 showPlaceholderAlert("Coming Soon", "The " + fxml + " screen is currently under development.");
             }
         } catch (Exception e) {
-            System.err.println("Nav failed: " + e.getMessage());
+            System.err.println("Navigation failed for " + fxml + ": " + e.getMessage());
+            e.printStackTrace();
         }
     }
 
@@ -466,7 +468,7 @@ public class DashboardController {
             block.getChildren().addAll(new Label("#" + b.height()), new Label(b.hash().substring(0,4)+"..."), new Label(formatRelativeTime(b.timestamp())));
             chainTipBox.getChildren().add(block);
         }
-        if (!blocks.isEmpty()) tipHashLabel.setText("tip → " + blocks.get(0).hash());
+        if (!blocks.isEmpty()) tipHashLabel.setText("tip -> " + blocks.get(0).hash());
     }
 
     private void setupActivityTable() {
@@ -489,7 +491,7 @@ public class DashboardController {
         TableColumn<ActivityEntry, String> assetCol = new TableColumn<>("Asset");
         assetCol.setCellValueFactory(new PropertyValueFactory<>("asset"));
         assetCol.setPrefWidth(150);
-        TableColumn<ActivityEntry, String> routeCol = new TableColumn<>("Sender → Receiver");
+        TableColumn<ActivityEntry, String> routeCol = new TableColumn<>("Sender -> Receiver");
         routeCol.setCellValueFactory(new PropertyValueFactory<>("senderReceiver"));
         routeCol.setPrefWidth(350);
         TableColumn<ActivityEntry, String> timeCol = new TableColumn<>("Timestamp");
@@ -513,8 +515,8 @@ public class DashboardController {
 
     private void populateSampleData() {
         ObservableList<ActivityEntry> data = FXCollections.observableArrayList(
-            new ActivityEntry("#1247", "CUSTODY", "PKG-8F2A-3C19", "ahmad.kazmi → courier.bilal", "14:18:02", "OK"),
-            new ActivityEntry("#1246", "GENESIS", "PKG-A41E-77B2", "ahmad.kazmi → recv.zara", "14:11:48", "OK")
+            new ActivityEntry("#1247", "CUSTODY", "PKG-8F2A-3C19", "ahmad.kazmi -> courier.bilal", "14:18:02", "OK"),
+            new ActivityEntry("#1246", "GENESIS", "PKG-A41E-77B2", "ahmad.kazmi -> recv.zara", "14:11:48", "OK")
         );
         activityTable.setItems(data);
     }
@@ -561,3 +563,17 @@ public class DashboardController {
         public String getBlock() { return block; } public String getType() { return type; } public String getAsset() { return asset; } public String getSenderReceiver() { return senderReceiver; } public String getTimestamp() { return timestamp; } public String getStatus() { return status; }
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -20,7 +20,7 @@ public class BlockTest {
         sampleTx.setSignature("fakesig");
     }
 
-    // ── Genesis block ─────────────────────────────────────────────────────────
+    // -- Genesis block ---------------------------------------------------------
 
     @Test
     void genesis_hasHeight0() {
@@ -52,7 +52,7 @@ public class BlockTest {
         assertTrue(g.getCurrentHash().matches("[0-9a-f]{64}"));
     }
 
-    // ── computeHash determinism & sensitivity ─────────────────────────────────
+    // -- computeHash determinism & sensitivity ---------------------------------
 
     @Test
     void computeHash_sameBlock_returnsSameValueEachTime() {
@@ -89,7 +89,7 @@ public class BlockTest {
         assertNotEquals(hashBefore, b.computeHash());
     }
 
-    // ── finalise ──────────────────────────────────────────────────────────────
+    // -- finalise --------------------------------------------------------------
 
     @Test
     void finalise_locksCurrentHashToComputedHash() {
@@ -105,7 +105,7 @@ public class BlockTest {
         assertNull(b.getCurrentHash());
     }
 
-    // ── Merkle root ───────────────────────────────────────────────────────────
+    // -- Merkle root -----------------------------------------------------------
 
     @Test
     void computeMerkleRoot_emptyBlock_isHashOfEmptyString() {
@@ -150,7 +150,7 @@ public class BlockTest {
         assertNotEquals(b1.computeMerkleRoot(), b2.computeMerkleRoot());
     }
 
-    // ── Accessors ─────────────────────────────────────────────────────────────
+    // -- Accessors -------------------------------------------------------------
 
     @Test
     void getTransactions_returnsAllAddedTransactions() {
@@ -176,3 +176,17 @@ public class BlockTest {
         assertEquals(1, b.getTransactionCount());
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

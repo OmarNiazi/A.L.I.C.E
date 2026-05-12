@@ -1,4 +1,4 @@
-package com.alice.api;
+package com.alice.api; // API Client for A.L.I.C.E.
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
@@ -17,7 +17,7 @@ import java.util.List;
  * Thin HTTP client for the alice-api REST API.
  *
  * Change BASE_URL to "http://localhost:8080" to hit a locally running instance.
- * All methods are stateless — session state (currentUser) is managed by AuthService.
+ * All methods are stateless - session state (currentUser) is managed by AuthService.
  */
 public class ApiClient {
 
@@ -25,7 +25,7 @@ public class ApiClient {
     private static final String BASE_URL =
         "https://alice-api-ecd6fmexb3csacf5.southeastasia-01.azurewebsites.net";
 
-    // Lazy singleton — defers HttpClient construction until the first real network call.
+    // Lazy singleton - defers HttpClient construction until the first real network call.
     // Static init of HttpClient requires a loopback socket (WEPoll/NIO pipe) that is
     // unavailable in some Windows test environments, breaking subclass-based mocks.
     private static volatile HttpClient HTTP;
@@ -44,7 +44,7 @@ public class ApiClient {
 
     private static final Gson GSON = new Gson();
 
-    // ── Login ──────────────────────────────────────────────────────────────────
+    // -- Login ------------------------------------------------------------------
 
     /**
      * Authenticates a user.
@@ -72,7 +72,7 @@ public class ApiClient {
         };
     }
 
-    // ── Register ───────────────────────────────────────────────────────────────
+    // -- Register ---------------------------------------------------------------
 
     /**
      * Registers a new user. Key-pair generation and password hashing happen server-side.
@@ -105,7 +105,7 @@ public class ApiClient {
         };
     }
 
-    // ── HTTP helpers ───────────────────────────────────────────────────────────
+    // -- HTTP helpers -----------------------------------------------------------
 
     private HttpResponse<String> post(String path, String jsonBody) throws IOException {
         HttpRequest request = HttpRequest.newBuilder()
@@ -137,7 +137,7 @@ public class ApiClient {
         }
     }
 
-    // ── Result types ───────────────────────────────────────────────────────────
+    // -- Result types -----------------------------------------------------------
 
     public record LoginResult(String publicKey, String username,
                               String friendlyName, String role) {}
@@ -275,7 +275,7 @@ public class ApiClient {
         }
     }
 
-    // ── Shipments ──────────────────────────────────────────────────────────────
+    // -- Shipments --------------------------------------------------------------
 
     /**
      * UC-03: Initiate Shipment.
@@ -351,7 +351,7 @@ public class ApiClient {
         throw new IOException("Report damage failed (" + res.statusCode() + "): " + res.body());
     }
 
-    // ── UC-09: Get Asset Status ────────────────────────────────────────────────
+    // -- UC-09: Get Asset Status ------------------------------------------------
 
     public AssetStatusResult getAssetStatus(String assetId, String callerPK) throws IOException {
         HttpResponse<String> res = get("/api/shipments/" + assetId + "/status?callerPK=" + callerPK);
@@ -364,7 +364,7 @@ public class ApiClient {
         };
     }
 
-    // ── UC-10: View Audit Trail ────────────────────────────────────────────────
+    // -- UC-10: View Audit Trail ------------------------------------------------
 
     public List<AuditEntryResult> getAssetTrail(String assetId, String callerPK) throws IOException {
         HttpResponse<String> res = get("/api/shipments/" + assetId + "/trail?callerPK=" + callerPK);
@@ -403,3 +403,17 @@ public class ApiClient {
         throw new IOException("Confirm delivery failed (" + res.statusCode() + "): " + res.body());
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

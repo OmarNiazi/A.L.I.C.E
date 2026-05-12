@@ -34,7 +34,7 @@ public class ConsoleApp {
         }
     }
 
-    // ── Main menu ─────────────────────────────────────────────────────────────
+    // -- Main menu -------------------------------------------------------------
 
     private static void mainMenu() {
         System.out.println("\n1. Login");
@@ -50,7 +50,7 @@ public class ConsoleApp {
         }
     }
 
-    // ── Login ─────────────────────────────────────────────────────────────────
+    // -- Login -----------------------------------------------------------------
 
     private static void doLogin() {
         System.out.println("\n--- Login ---");
@@ -72,7 +72,7 @@ public class ConsoleApp {
         }
     }
 
-    // ── Register ──────────────────────────────────────────────────────────────
+    // -- Register --------------------------------------------------------------
 
     private static void doRegister() {
         System.out.println("\n--- Register ---");
@@ -136,7 +136,7 @@ public class ConsoleApp {
         }
     }
 
-    // ── Role dispatch ─────────────────────────────────────────────────────────
+    // -- Role dispatch ---------------------------------------------------------
 
     private static void roleMenu(User user) {
         switch (user.getRole()) {
@@ -147,11 +147,11 @@ public class ConsoleApp {
         }
     }
 
-    // ── Admin menu ────────────────────────────────────────────────────────────
+    // -- Admin menu ------------------------------------------------------------
 
     private static void adminMenu(User user) {
         while (true) {
-            System.out.println("\n=== ADMIN MENU — " + user.getFriendlyName() + " ===");
+            System.out.println("\n=== ADMIN MENU - " + user.getFriendlyName() + " ===");
             System.out.println("1. Run Integrity Check    [not yet implemented]");
             System.out.println("2. Get Asset Status");
             System.out.println("3. View Audit Trail");
@@ -169,11 +169,11 @@ public class ConsoleApp {
         }
     }
 
-    // ── Sender menu ───────────────────────────────────────────────────────────
+    // -- Sender menu -----------------------------------------------------------
 
     private static void senderMenu(User user) {
         while (true) {
-            System.out.println("\n=== SENDER MENU — " + user.getFriendlyName() + " ===");
+            System.out.println("\n=== SENDER MENU - " + user.getFriendlyName() + " ===");
             System.out.println("1. Initiate Shipment");
             System.out.println("2. Get Asset Status");
             System.out.println("3. View Audit Trail");
@@ -189,11 +189,11 @@ public class ConsoleApp {
         }
     }
 
-    // ── Courier menu ──────────────────────────────────────────────────────────
+    // -- Courier menu ----------------------------------------------------------
 
     private static void courierMenu(User user) {
         while (true) {
-            System.out.println("\n=== COURIER MENU — " + user.getFriendlyName() + " ===");
+            System.out.println("\n=== COURIER MENU - " + user.getFriendlyName() + " ===");
             System.out.println("1. Accept Custody");
             System.out.println("2. Report Damage");
             System.out.println("3. Get Asset Status");
@@ -211,11 +211,11 @@ public class ConsoleApp {
         }
     }
 
-    // ── Receiver menu ─────────────────────────────────────────────────────────
+    // -- Receiver menu ---------------------------------------------------------
 
     private static void receiverMenu(User user) {
         while (true) {
-            System.out.println("\n=== RECEIVER MENU — " + user.getFriendlyName() + " ===");
+            System.out.println("\n=== RECEIVER MENU - " + user.getFriendlyName() + " ===");
             System.out.println("1. Confirm Delivery");
             System.out.println("2. Report Damage");
             System.out.println("3. Get Asset Status");
@@ -233,14 +233,14 @@ public class ConsoleApp {
         }
     }
 
-    // ── Logout ────────────────────────────────────────────────────────────────
+    // -- Logout ----------------------------------------------------------------
 
     private static void doLogout() {
         AuthService.logout();
         System.out.println("Logged out.");
     }
 
-    // ── UC-03: Initiate Shipment ──────────────────────────────────────────────
+    // -- UC-03: Initiate Shipment ----------------------------------------------
 
     private static void doInitiateShipment(User user) {
         System.out.println("\n--- Initiate Shipment (UC-03) ---");
@@ -270,7 +270,7 @@ public class ConsoleApp {
         }
     }
 
-    // ── UC-05: Confirm Delivery ───────────────────────────────────────────────
+    // -- UC-05: Confirm Delivery -----------------------------------------------
 
     private static void doConfirmDelivery(User user) {
         System.out.println("\n--- Confirm Delivery (UC-05) ---");
@@ -313,7 +313,7 @@ public class ConsoleApp {
         }
     }
 
-    // ── UC-06: Report Damage ──────────────────────────────────────────────────
+    // -- UC-06: Report Damage --------------------------------------------------
 
     private static void doReportDamage(User user) {
         System.out.println("\n--- Report Damage (UC-06) ---");
@@ -345,7 +345,7 @@ public class ConsoleApp {
         }
     }
 
-    // ── UC-09: Get Asset Status ───────────────────────────────────────────────
+    // -- UC-09: Get Asset Status -----------------------------------------------
 
     private static void doGetAssetStatus(User user) {
         System.out.println("\n--- Get Asset Status (UC-09) ---");
@@ -372,7 +372,7 @@ public class ConsoleApp {
         }
     }
 
-    // ── UC-10: View Audit Trail ───────────────────────────────────────────────
+    // -- UC-10: View Audit Trail -----------------------------------------------
 
     private static void doViewAuditTrail(User user) {
         System.out.println("\n--- View Audit Trail (UC-10) ---");
@@ -405,7 +405,7 @@ public class ConsoleApp {
         }
     }
 
-    // ── UC-04: Accept Custody ─────────────────────────────────────────────────
+    // -- UC-04: Accept Custody -------------------------------------------------
 
     private static void doAcceptCustody(User user) {
         System.out.println("\n--- Accept Custody (UC-04) ---");
@@ -435,3 +435,17 @@ public class ConsoleApp {
         }
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

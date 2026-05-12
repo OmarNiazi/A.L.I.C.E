@@ -20,14 +20,14 @@ public class DeliveryTransactionTest {
         deliveredDamagedTx = new DeliveryTransaction(ASSET_ID, RECV_PK, "DELIVERED_DAMAGED", TIMESTAMP);
     }
 
-    // ── Type ─────────────────────────────────────────────────────────────────
+    // -- Type -----------------------------------------------------------------
 
     @Test
     void getType_isDELIVERY() {
         assertEquals("DELIVERY", deliveredTx.getType());
     }
 
-    // ── Accessors ─────────────────────────────────────────────────────────────
+    // -- Accessors -------------------------------------------------------------
 
     @Test
     void getReceiverPK_returnsConstructorValue() {
@@ -44,7 +44,7 @@ public class DeliveryTransactionTest {
         assertEquals("DELIVERED_DAMAGED", deliveredDamagedTx.getDeliveryStatus());
     }
 
-    // ── formatPayload ─────────────────────────────────────────────────────────
+    // -- formatPayload ---------------------------------------------------------
 
     @Test
     void formatPayload_startsWithDELIVERY() {
@@ -81,3 +81,17 @@ public class DeliveryTransactionTest {
         assertNotEquals(deliveredTx.formatPayload(), deliveredDamagedTx.formatPayload());
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -21,7 +21,7 @@ public class CryptoUtilTest {
         publicKeyHex = CryptoUtil.publicKeyToHex(keyPair.getPublic());
     }
 
-    // ── SHA-256 ──────────────────────────────────────────────────────────────
+    // -- SHA-256 --------------------------------------------------------------
 
     @Test
     void sha256_knownVector_abc_matchesNistExpected() {
@@ -68,7 +68,7 @@ public class CryptoUtilTest {
         assertTrue(matching < 32, "SHA-256 avalanche effect: fewer than 32 chars should match");
     }
 
-    // ── Key pair generation ───────────────────────────────────────────────────
+    // -- Key pair generation ---------------------------------------------------
 
     @Test
     void generateKeyPair_returnsNonNullPublicAndPrivateKey() {
@@ -89,13 +89,13 @@ public class CryptoUtilTest {
     }
 
     // Pins schema column width: secp256r1 X.509 SubjectPublicKeyInfo DER = 91 bytes = 182 hex chars.
-    // Users.public_key is VARCHAR(200) — widening this constant requires schema migration.
+    // Users.public_key is VARCHAR(200) - widening this constant requires schema migration.
     @Test
     void publicKeyToHex_secp256r1_x509Der_hexLengthIs182() {
         assertEquals(182, publicKeyHex.length());
     }
 
-    // ── Hex round-trips ───────────────────────────────────────────────────────
+    // -- Hex round-trips -------------------------------------------------------
 
     @Test
     void publicKeyToHex_hexToPublicKey_roundTrip_encodesAndDecodesIdentically() {
@@ -121,7 +121,7 @@ public class CryptoUtilTest {
         assertThrows(RuntimeException.class, () -> CryptoUtil.hexToPublicKey("notvalidhex!!"));
     }
 
-    // ── Sign / Verify ─────────────────────────────────────────────────────────
+    // -- Sign / Verify ---------------------------------------------------------
 
     @Test
     void sign_verify_roundTrip_returnsTrueWithMatchingKey() {
@@ -170,3 +170,17 @@ public class CryptoUtilTest {
         assertFalse(CryptoUtil.verify("payload", sigFromOther, publicKeyHex));
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

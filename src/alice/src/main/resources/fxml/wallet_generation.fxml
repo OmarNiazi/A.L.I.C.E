@@ -48,7 +48,7 @@
                                  fill="TRANSPARENT" stroke="#00E5FF" strokeWidth="2"/>
                         <Label text="GENERATE CRYPTOGRAPHIC WALLET" styleClass="card-title"/>
                     </HBox>
-                    <Label text="EC key pair generated locally — private key never leaves this device" styleClass="card-subtitle"/>
+                    <Label text="EC key pair generated locally - private key never leaves this device" styleClass="card-subtitle"/>
                 </VBox>
                 
                 <Separator styleClass="card-separator"/>
@@ -58,7 +58,7 @@
                     <StackPane>
                         <ProgressIndicator styleClass="hex-spinner"/>
                     </StackPane>
-                    <Label fx:id="statusLabel" text="AWAITING GENERATION…" styleClass="status-text"/>
+                    <Label fx:id="statusLabel" text="AWAITING GENERATION..." styleClass="status-text"/>
                 </VBox>
                 
                 <!-- Section 3 & 4: Keys Display (Initially Hidden) -->
@@ -120,7 +120,7 @@
                 
                 <!-- Section 6: CTA -->
                 <VBox spacing="15" alignment="CENTER">
-                    <Button fx:id="generateButton" onAction="#generateWallet" text="⬡ GENERATE WALLET" styleClass="main-cta-btn" maxWidth="Infinity"/>
+                    <Button fx:id="generateButton" onAction="#generateWallet" text="[GEN] GENERATE WALLET" styleClass="main-cta-btn" maxWidth="Infinity"/>
                     
                     <HBox spacing="10" alignment="CENTER_LEFT">
                         <CheckBox fx:id="backupCheckbox" styleClass="custom-checkbox"/>
@@ -156,3 +156,17 @@
     </VBox>
     
 </StackPane>
+
+
+
+
+
+
+
+
+
+
+
+
+
+

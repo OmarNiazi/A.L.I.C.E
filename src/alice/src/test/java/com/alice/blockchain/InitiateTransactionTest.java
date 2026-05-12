@@ -20,14 +20,14 @@ public class InitiateTransactionTest {
         tx = new InitiateTransaction(ASSET_ID, SENDER_PK, RECEIVER_PK, METADATA, TIMESTAMP);
     }
 
-    // ── Type ─────────────────────────────────────────────────────────────────
+    // -- Type -----------------------------------------------------------------
 
     @Test
     void getType_isGENESIS() {
         assertEquals("GENESIS", tx.getType());
     }
 
-    // ── Accessors ─────────────────────────────────────────────────────────────
+    // -- Accessors -------------------------------------------------------------
 
     @Test
     void getSenderPK_returnsConstructorValue() {
@@ -44,7 +44,7 @@ public class InitiateTransactionTest {
         assertEquals(METADATA, tx.getMetadataJson());
     }
 
-    // ── formatPayload ─────────────────────────────────────────────────────────
+    // -- formatPayload ---------------------------------------------------------
 
     @Test
     void formatPayload_startsWithGENESIS() {
@@ -68,7 +68,7 @@ public class InitiateTransactionTest {
 
     @Test
     void formatPayload_doesNotContainRawMetadata() {
-        // Metadata is hashed before inclusion — raw JSON must not appear in payload
+        // Metadata is hashed before inclusion - raw JSON must not appear in payload
         assertFalse(tx.formatPayload().contains(METADATA));
     }
 
@@ -118,3 +118,17 @@ public class InitiateTransactionTest {
         assertNotEquals(tx.formatPayload(), other.formatPayload());
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

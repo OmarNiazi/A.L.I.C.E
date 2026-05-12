@@ -16,7 +16,7 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
 
     private final AuthService authService = new AuthService();
 
-    // Direct DB access for test cleanup — DBConnection still works for this.
+    // Direct DB access for test cleanup - DBConnection still works for this.
     // AuthService itself no longer uses DBConnection; it goes through the API.
     @BeforeEach
     void cleanUsers() throws SQLException {
@@ -34,7 +34,7 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
         AuthService.logout();
     }
 
-    // ── Login ─────────────────────────────────────────────────────────────────
+    // -- Login -----------------------------------------------------------------
 
     @Test
     void login_validCredentials_returnsUserWithCorrectFields() throws Exception {
@@ -90,7 +90,7 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
         assertNull(AuthService.getCurrentUser());
     }
 
-    // ── Register ──────────────────────────────────────────────────────────────
+    // -- Register --------------------------------------------------------------
 
     @Test
     void register_validInput_userCanLoginAfterRegistration() throws Exception {
@@ -131,7 +131,7 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
         assertFalse(AuthService.getCurrentPrivateKey().isEmpty());
     }
 
-    // ── Logout / Session teardown ─────────────────────────────────────────────
+    // -- Logout / Session teardown ---------------------------------------------
 
     @Test
     void logout_afterLogin_clearsCurrentUser() throws Exception {
@@ -153,3 +153,17 @@ public class AuthServiceTest extends DatabaseIntegrationTest {
         assertNull(AuthService.getCurrentPrivateKey());
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

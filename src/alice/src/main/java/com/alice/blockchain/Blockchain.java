@@ -8,14 +8,14 @@ public class Blockchain {
 
     private final List<Block> chain = new ArrayList<>();
 
-    // Fresh chain — initialised with a genesis block
+    // Fresh chain - initialised with a genesis block
     public Blockchain() {
         Block genesis = Block.genesis();
         genesis.finalise();
         chain.add(genesis);
     }
 
-    // Reconstruction from DB — caller adds blocks via addBlock()
+    // Reconstruction from DB - caller adds blocks via addBlock()
     public Blockchain(boolean loadFromDb) {
         // intentionally empty; blocks added externally by BlockDAO
     }
@@ -73,3 +73,17 @@ public class Blockchain {
     public int          size()     { return chain.size(); }
     public List<Block>  getChain() { return Collections.unmodifiableList(chain); }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

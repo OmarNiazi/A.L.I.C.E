@@ -13,17 +13,24 @@ public class App extends Application {
     @Override
     public void start(Stage stage) throws Exception {
         primaryStage = stage;
-        stage.setTitle("A.L.I.C.E. — Sign In");
+        stage.setTitle("A.L.I.C.E. - Sign In");
         stage.setResizable(false);
         loadScene("login.fxml");
         stage.show();
     }
 
     public static void loadScene(String fxml) throws Exception {
-        FXMLLoader loader = new FXMLLoader(App.class.getResource("/fxml/" + fxml));
+        java.net.URL res = App.class.getResource("/fxml/" + fxml);
+        if (res == null) {
+            throw new java.io.FileNotFoundException("Could not find FXML file: /fxml/" + fxml);
+        }
+        FXMLLoader loader = new FXMLLoader(res);
         Parent root = loader.load();
         Scene scene = new Scene(root);
-        scene.getStylesheets().add(App.class.getResource("/css/styles.css").toExternalForm());
+        java.net.URL css = App.class.getResource("/css/styles.css");
+        if (css != null) {
+            scene.getStylesheets().add(css.toExternalForm());
+        }
         primaryStage.setScene(scene);
         primaryStage.sizeToScene();
         primaryStage.centerOnScreen();
@@ -33,3 +40,17 @@ public class App extends Application {
 
     public static void main(String[] args) { launch(args); }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

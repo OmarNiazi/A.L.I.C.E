@@ -19,3 +19,17 @@ public class DeliveryTransaction extends Transaction {
     public String getReceiverPK()     { return receiverPK; }
     public String getDeliveryStatus() { return deliveryStatus; }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

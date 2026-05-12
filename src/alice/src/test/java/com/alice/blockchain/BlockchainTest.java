@@ -27,7 +27,7 @@ public class BlockchainTest {
         return tx;
     }
 
-    // ── Initial state ─────────────────────────────────────────────────────────
+    // -- Initial state ---------------------------------------------------------
 
     @Test
     void newBlockchain_containsExactlyOneBlock() {
@@ -49,7 +49,7 @@ public class BlockchainTest {
         assertTrue(chain.isChainValid());
     }
 
-    // ── createBlock ───────────────────────────────────────────────────────────
+    // -- createBlock -----------------------------------------------------------
 
     @Test
     void createBlock_increasesChainSizeByOne() {
@@ -98,7 +98,7 @@ public class BlockchainTest {
         assertSame(tx, block.getTransactions().get(0));
     }
 
-    // ── isChainValid — tamper detection ───────────────────────────────────────
+    // -- isChainValid - tamper detection ---------------------------------------
 
     @Test
     void isChainValid_storedHashCorrupted_returnsFalse() throws Exception {
@@ -139,7 +139,7 @@ public class BlockchainTest {
         assertTrue(chain.isChainValid());
     }
 
-    // ── getLatestTransactionForAsset ──────────────────────────────────────────
+    // -- getLatestTransactionForAsset ------------------------------------------
 
     @Test
     void getLatestTransactionForAsset_unknownAsset_returnsNull() {
@@ -175,7 +175,7 @@ public class BlockchainTest {
         assertSame(txB, chain.getLatestTransactionForAsset(ASSET_B));
     }
 
-    // ── getAllTransactionsForAsset ─────────────────────────────────────────────
+    // -- getAllTransactionsForAsset ---------------------------------------------
 
     @Test
     void getAllTransactionsForAsset_unknownAsset_returnsEmptyList() {
@@ -211,7 +211,7 @@ public class BlockchainTest {
         assertEquals(1, chain.getAllTransactionsForAsset(ASSET_B).size());
     }
 
-    // ── getChain immutability ─────────────────────────────────────────────────
+    // -- getChain immutability -------------------------------------------------
 
     @Test
     void getChain_returnsUnmodifiableList() {
@@ -219,3 +219,17 @@ public class BlockchainTest {
         assertThrows(UnsupportedOperationException.class, () -> blocks.add(Block.genesis()));
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

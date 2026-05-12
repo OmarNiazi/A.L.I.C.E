@@ -77,3 +77,17 @@ public class ShipmentAsset {
         return "[" + assetId + "] status=" + currentStatus + " holder=" + currentHolderPK;
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

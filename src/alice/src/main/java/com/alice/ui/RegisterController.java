@@ -13,7 +13,7 @@ import java.io.FileWriter;
 
 public class RegisterController {
 
-    // ── Step 1 ────────────────────────────────────────────────────
+    // -- Step 1 ----------------------------------------------------
     @FXML private TextField     usernameField;
     @FXML private TextField     displayNameField;
     @FXML private PasswordField passwordField;
@@ -21,22 +21,22 @@ public class RegisterController {
     @FXML private ToggleGroup   roleGroup;
     @FXML private Label         errorLabel;
 
-    // ── Step 2 ────────────────────────────────────────────────────
+    // -- Step 2 ----------------------------------------------------
     @FXML private TextArea publicKeyArea;
     @FXML private TextArea privateKeyArea;
     @FXML private Label    fingerprintLabel;
 
-    // ── Step 3 ────────────────────────────────────────────────────
+    // -- Step 3 ----------------------------------------------------
     @FXML private TextField filePathField;
     @FXML private CheckBox  savedCheckBox;
     @FXML private Label     step3ErrorLabel;
 
-    // ── Navigation controls ───────────────────────────────────────
+    // -- Navigation controls ---------------------------------------
     @FXML private Button backBtn;
     @FXML private Button nextBtn;
     @FXML private Label  stepStatusLabel;
 
-    // ── Stepper sidebar ───────────────────────────────────────────
+    // -- Stepper sidebar -------------------------------------------
     @FXML private HBox  stepItem1;
     @FXML private HBox  stepItem2;
     @FXML private HBox  stepItem3;
@@ -44,7 +44,7 @@ public class RegisterController {
     @FXML private Label stepBadge2;
     @FXML private Label stepBadge3;
 
-    // ── Step panes ────────────────────────────────────────────────
+    // -- Step panes ------------------------------------------------
     @FXML private VBox step1Pane;
     @FXML private VBox step2Pane;
     @FXML private VBox step3Pane;
@@ -60,7 +60,7 @@ public class RegisterController {
         step3ErrorLabel.setVisible(false);
     }
 
-    // ── Navigation ────────────────────────────────────────────────
+    // -- Navigation ------------------------------------------------
 
     @FXML
     private void onNext() {
@@ -79,7 +79,7 @@ public class RegisterController {
         try { App.loadScene("login.fxml"); } catch (Exception ignored) {}
     }
 
-    // ── Step transitions ──────────────────────────────────────────
+    // -- Step transitions ------------------------------------------
 
     private void goToStep(int step) {
         currentStep = step;
@@ -89,7 +89,7 @@ public class RegisterController {
         step3Pane.setVisible(step == 3); step3Pane.setManaged(step == 3);
 
         backBtn.setDisable(step == 1);
-        nextBtn.setText(step == 3 ? "Create Account ✓" : "Next ›");
+        nextBtn.setText(step == 3 ? "Create Account OK" : "Next >");
         stepStatusLabel.setText("Step " + step + " of 3");
 
         updateStepper();
@@ -106,7 +106,7 @@ public class RegisterController {
         badge.getStyleClass().removeAll("step-badge-active", "step-badge-done");
 
         if (stepNum < currentStep) {
-            badge.setText("✓");
+            badge.setText("OK");
             badge.getStyleClass().add("step-badge-done");
         } else if (stepNum == currentStep) {
             badge.setText(String.valueOf(stepNum));
@@ -117,7 +117,7 @@ public class RegisterController {
         }
     }
 
-    // ── Step 1: validate → register → populate step 2 ────────────
+    // -- Step 1: validate -> register -> populate step 2 ------------
 
     private void doStep1() {
         String username    = usernameField.getText().trim();
@@ -156,17 +156,17 @@ public class RegisterController {
 
         publicKeyArea.setText(pubKey);
         privateKeyArea.setText(
-            privKey != null && privKey.length() > 70 ? privKey.substring(0, 70) + "…" : privKey
+            privKey != null && privKey.length() > 70 ? privKey.substring(0, 70) + "..." : privKey
         );
         fingerprintLabel.setText(
-            "algo:  EC secp256r1  ·  fingerprint:  " + computeFingerprint(pubKey)
+            "algo:  EC secp256r1  -  fingerprint:  " + computeFingerprint(pubKey)
         );
 
         String home = System.getProperty("user.home");
         filePathField.setText(home + File.separator + user.getUsername() + "_private_key.key");
     }
 
-    // ── Step 3: browse / save file / confirm ─────────────────────
+    // -- Step 3: browse / save file / confirm ---------------------
 
     @FXML
     private void onBrowse() {
@@ -217,7 +217,7 @@ public class RegisterController {
         }
     }
 
-    // ── Helpers ───────────────────────────────────────────────────
+    // -- Helpers ---------------------------------------------------
 
     private String computeFingerprint(String pubKey) {
         int start = pubKey.startsWith("04") ? 2 : 0;
@@ -255,3 +255,17 @@ public class RegisterController {
         step3ErrorLabel.setVisible(false);
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

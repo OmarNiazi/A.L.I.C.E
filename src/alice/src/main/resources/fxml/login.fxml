@@ -61,9 +61,9 @@
         <!-- Bottom info panel -->
         <HBox styleClass="panel-sunken" alignment="CENTER_LEFT" spacing="2">
             <Label text="New here?" styleClass="panel-text"/>
-            <Hyperlink text="Register a new wallet…" onAction="#onRegister"/>
+            <Hyperlink text="Register a new wallet..." onAction="#onRegister"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Label text="SHA-256 · secp256r1" styleClass="mono"/>
+            <Label text="SHA-256 - secp256r1" styleClass="mono"/>
         </HBox>
     </VBox>
 
@@ -79,3 +79,17 @@
         </HBox>
     </HBox>
 </VBox>
+
+
+
+
+
+
+
+
+
+
+
+
+
+

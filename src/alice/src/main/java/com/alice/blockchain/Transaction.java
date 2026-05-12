@@ -22,7 +22,7 @@ public abstract class Transaction {
 
     public void setSignature(String sig) { this.signature = sig; }
 
-    // Hash of (payload + signature) — stored as tx_hash in DB
+    // Hash of (payload + signature) - stored as tx_hash in DB
     public String computeHash() {
         return CryptoUtil.sha256(formatPayload() + (signature != null ? signature : ""));
     }
@@ -33,3 +33,17 @@ public abstract class Transaction {
     public long   getTimestamp()     { return timestamp; }
     public String getSignature()     { return signature; }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

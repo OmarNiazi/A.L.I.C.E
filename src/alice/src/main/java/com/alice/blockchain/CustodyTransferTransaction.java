@@ -19,3 +19,17 @@ public class CustodyTransferTransaction extends Transaction {
     public String getFromPK() { return fromPK; }
     public String getToPK()   { return toPK; }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

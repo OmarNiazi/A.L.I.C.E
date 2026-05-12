@@ -15,11 +15,11 @@
     <!-- Titlebar -->
     <HBox styleClass="titlebar" alignment="CENTER_LEFT" spacing="8">
         <Label text="A" styleClass="title-icon"/>
-        <Label text="A.L.I.C.E. — Register New Wallet" styleClass="title-text"/>
+        <Label text="A.L.I.C.E. - Register New Wallet" styleClass="title-text"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="_" styleClass="win-btn"/>
-        <Button text="□" styleClass="win-btn"/>
-        <Button text="✕" styleClass="win-btn win-btn-close"/>
+        <Button text="[ ]" styleClass="win-btn"/>
+        <Button text="X" styleClass="win-btn win-btn-close"/>
     </HBox>
 
     <!-- Menu bar -->
@@ -33,7 +33,7 @@
 
     <!-- Toolbar -->
     <HBox styleClass="toolbar" alignment="CENTER_LEFT" spacing="6">
-        <Button text="← Back" styleClass="btn-small" onAction="#onBackToLogin"/>
+        <Button text="< Back" styleClass="btn-small" onAction="#onBackToLogin"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Label text="Already have an account?" styleClass="panel-text"/>
         <Hyperlink text="Sign In" onAction="#onBackToLogin"/>
@@ -77,7 +77,7 @@
         <!-- Step content panes (StackPane: only one visible at a time) -->
         <StackPane HBox.hgrow="ALWAYS" VBox.vgrow="ALWAYS">
 
-            <!-- ── Step 1: Account Details ── -->
+            <!-- -- Step 1: Account Details -- -->
             <VBox fx:id="step1Pane" styleClass="step-content" spacing="14"
                   maxWidth="Infinity" maxHeight="Infinity">
 
@@ -133,7 +133,7 @@
                        wrapText="true" managed="false" visible="false"/>
             </VBox>
 
-            <!-- ── Step 2: Generate Key Pair ── -->
+            <!-- -- Step 2: Generate Key Pair -- -->
             <VBox fx:id="step2Pane" styleClass="step-content" spacing="14"
                   maxWidth="Infinity" maxHeight="Infinity"
                   visible="false" managed="false">
@@ -151,7 +151,7 @@
 
                     <!-- Public key -->
                     <VBox spacing="4">
-                        <Label text="Public key (X.509 DER · 182 chars)" styleClass="field-label"/>
+                        <Label text="Public key (X.509 DER - 182 chars)" styleClass="field-label"/>
                         <TextArea fx:id="publicKeyArea" styleClass="mono"
                                   editable="false" wrapText="true" prefRowCount="3"/>
                     </VBox>
@@ -159,11 +159,11 @@
                     <!-- Private key -->
                     <VBox spacing="4">
                         <HBox spacing="6" alignment="CENTER_LEFT">
-                            <Label text="⚠"
+                            <Label text="[!]"
                                    style="-fx-text-fill: -alice-warn; -fx-font-size: 13px;"/>
                             <Label text="Private key"
                                    style="-fx-text-fill: -alice-bad; -fx-font-size: 12px;"/>
-                            <Label text="(PKCS#8 · do not share)" styleClass="field-label"/>
+                            <Label text="(PKCS#8 - do not share)" styleClass="field-label"/>
                         </HBox>
                         <TextArea fx:id="privateKeyArea" styleClass="mono"
                                   editable="false" wrapText="true" prefRowCount="2"/>
@@ -176,7 +176,7 @@
                 </VBox>
             </VBox>
 
-            <!-- ── Step 3: Back Up Private Key ── -->
+            <!-- -- Step 3: Back Up Private Key -- -->
             <VBox fx:id="step3Pane" styleClass="step-content" spacing="14"
                   maxWidth="Infinity" maxHeight="Infinity"
                   visible="false" managed="false">
@@ -188,7 +188,7 @@
                 <HBox styleClass="warn-panel" spacing="10" alignment="TOP_LEFT">
                     <Label text="!" styleClass="warn-badge"/>
                     <Label wrapText="true" styleClass="panel-text" HBox.hgrow="ALWAYS"
-                           text="Losing your private key means permanent loss of identity and assets. No one — not even the system administrator — can recover it. Save the file somewhere safe and back it up."/>
+                           text="Losing your private key means permanent loss of identity and assets. No one - not even the system administrator - can recover it. Save the file somewhere safe and back it up."/>
                 </HBox>
 
                 <!-- Save file group -->
@@ -199,9 +199,9 @@
 
                     <HBox spacing="8" alignment="CENTER_LEFT">
                         <TextField fx:id="filePathField"
-                                   promptText="Choose a location to save your key file…"
+                                   promptText="Choose a location to save your key file..."
                                    HBox.hgrow="ALWAYS"/>
-                        <Button text="Browse…" onAction="#onBrowse"/>
+                        <Button text="Browse..." onAction="#onBrowse"/>
                         <Button text="Save File" styleClass="btn-primary" onAction="#onSaveFile"/>
                     </HBox>
 
@@ -218,11 +218,11 @@
 
     <!-- Bottom navigation row -->
     <HBox styleClass="toolbar" alignment="CENTER_LEFT" spacing="8">
-        <Button fx:id="backBtn" text="‹ Back" styleClass="btn-small"
+        <Button fx:id="backBtn" text="< Back" styleClass="btn-small"
                 disable="true" onAction="#onBack"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="Cancel" onAction="#onBackToLogin"/>
-        <Button fx:id="nextBtn" text="Next ›" styleClass="btn-primary" onAction="#onNext"/>
+        <Button fx:id="nextBtn" text="Next >" styleClass="btn-primary" onAction="#onNext"/>
     </HBox>
 
     <!-- Status bar -->
@@ -238,3 +238,17 @@
     </HBox>
 
 </VBox>
+
+
+
+
+
+
+
+
+
+
+
+
+
+

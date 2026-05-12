@@ -20,7 +20,7 @@ public class WalletTest {
         privateKeyHex = CryptoUtil.privateKeyToHex(keyPair.getPrivate());
     }
 
-    // ── Construction ─────────────────────────────────────────────────────────
+    // -- Construction ---------------------------------------------------------
 
     @Test
     void wallet_createdWithKeyPair_hasPrivateKey() {
@@ -58,7 +58,7 @@ public class WalletTest {
         assertTrue(wallet.isBackedUp());
     }
 
-    // ── setBackedUp ───────────────────────────────────────────────────────────
+    // -- setBackedUp -----------------------------------------------------------
 
     @Test
     void setBackedUp_true_isBackedUpReturnsTrue() {
@@ -74,7 +74,7 @@ public class WalletTest {
         assertFalse(wallet.isBackedUp());
     }
 
-    // ── loadPrivateKey ────────────────────────────────────────────────────────
+    // -- loadPrivateKey --------------------------------------------------------
 
     @Test
     void loadPrivateKey_validHex_hasPrivateKeyBecomesTrue() {
@@ -90,7 +90,7 @@ public class WalletTest {
         assertThrows(RuntimeException.class, () -> wallet.loadPrivateKey("badhex!!"));
     }
 
-    // ── sign ─────────────────────────────────────────────────────────────────
+    // -- sign -----------------------------------------------------------------
 
     @Test
     void sign_withoutPrivateKey_throwsIllegalStateException() {
@@ -137,3 +137,17 @@ public class WalletTest {
         assertTrue(CryptoUtil.verify("data", sig2, publicKeyHex));
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

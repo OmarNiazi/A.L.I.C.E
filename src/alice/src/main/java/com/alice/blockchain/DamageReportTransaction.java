@@ -24,3 +24,17 @@ public class DamageReportTransaction extends Transaction {
     public boolean isDamaged()            { return isDamaged; }
     public String  getDamageDescription() { return damageDescription; }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

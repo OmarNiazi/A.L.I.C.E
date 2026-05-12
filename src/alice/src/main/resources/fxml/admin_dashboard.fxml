@@ -12,11 +12,11 @@
     <!-- Titlebar -->
     <HBox styleClass="titlebar">
         <Label text="A" styleClass="title-icon"/>
-        <Label fx:id="titleLabel" text="A.L.I.C.E. — Administrator Console" styleClass="title-text"/>
+        <Label fx:id="titleLabel" text="A.L.I.C.E. - Administrator Console" styleClass="title-text"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="_" styleClass="win-btn"/>
-        <Button text="□" styleClass="win-btn"/>
-        <Button text="✕" styleClass="win-btn win-btn-close" onAction="#onLogout"/>
+        <Button text="[ ]" styleClass="win-btn"/>
+        <Button text="X" styleClass="win-btn win-btn-close" onAction="#onLogout"/>
     </HBox>
 
     <!-- Menubar -->
@@ -135,17 +135,17 @@
                 <VBox styleClass="panel" HBox.hgrow="ALWAYS" prefHeight="100" style="-fx-padding: 15;">
                     <Label text="ACTIVE ASSETS" styleClass="brand-subtitle" style="-fx-font-weight: bold;"/>
                     <Label fx:id="activeAssetsLabel" text="342" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: -alice-ink;"/>
-                    <Label text="286 in transit · 56 delivered" styleClass="brand-subtitle"/>
+                    <Label text="286 in transit - 56 delivered" styleClass="brand-subtitle"/>
                 </VBox>
                 <VBox styleClass="panel" HBox.hgrow="ALWAYS" prefHeight="100" style="-fx-padding: 15;">
                     <Label text="REGISTERED USERS" styleClass="brand-subtitle" style="-fx-font-weight: bold;"/>
                     <Label fx:id="registeredUsersLabel" text="47" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: -alice-ink;"/>
-                    <Label text="12 ADMIN · 35 others" styleClass="brand-subtitle"/>
+                    <Label text="12 ADMIN - 35 others" styleClass="brand-subtitle"/>
                 </VBox>
                 <VBox styleClass="panel" HBox.hgrow="ALWAYS" prefHeight="100" style="-fx-padding: 15;">
                     <Label text="LAST INTEGRITY CHECK" styleClass="brand-subtitle" style="-fx-font-weight: bold;"/>
                     <Label fx:id="integrityStatusLabel" text="INTACT" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: -alice-good;"/>
-                    <Label text="today, 09:14 — 1,247 blocks" styleClass="brand-subtitle"/>
+                    <Label text="today, 09:14 - 1,247 blocks" styleClass="brand-subtitle"/>
                 </VBox>
             </HBox>
 
@@ -169,7 +169,7 @@
                     <HBox fx:id="chainTipBox" spacing="5" alignment="CENTER_LEFT">
                         <!-- Simulated Blocks will be added here -->
                     </HBox>
-                    <Label fx:id="tipHashLabel" text="tip → e29a4f1c92b8e5d7064b2e1a48f03d6c" styleClass="mono"/>
+                    <Label fx:id="tipHashLabel" text="tip -> e29a4f1c92b8e5d7064b2e1a48f03d6c" styleClass="mono"/>
                 </VBox>
 
                 <!-- System Health -->
@@ -180,17 +180,17 @@
                     <HBox alignment="CENTER_LEFT" spacing="10">
                         <Region styleClass="status-dot"/>
                         <Label text="Azure SQL Database" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                        <Label text="ALICE_Database · 12ms" styleClass="mono"/>
+                        <Label text="ALICE_Database - 12ms" styleClass="mono"/>
                     </HBox>
                     <HBox alignment="CENTER_LEFT" spacing="10">
                         <Region styleClass="status-dot"/>
                         <Label text="alice-api REST service" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                        <Label text="B1 Basic · 38ms" styleClass="mono"/>
+                        <Label text="B1 Basic - 38ms" styleClass="mono"/>
                     </HBox>
                     <HBox alignment="CENTER_LEFT" spacing="10">
                         <Region styleClass="status-dot"/>
                         <Label text="NTP time source" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                        <Label text="pool.ntp.org · drift 8ms" styleClass="mono"/>
+                        <Label text="pool.ntp.org - drift 8ms" styleClass="mono"/>
                     </HBox>
                     <HBox alignment="CENTER_LEFT" spacing="10">
                         <Region styleClass="status-dot"/>
@@ -222,10 +222,24 @@
         </HBox>
         <Region HBox.hgrow="ALWAYS"/>
         <HBox styleClass="status-cell">
-            <Label fx:id="statusUserLabel" text="Omar Niazi · ADMIN"/>
+            <Label fx:id="statusUserLabel" text="Omar Niazi - ADMIN"/>
         </HBox>
         <HBox styleClass="status-cell-last">
             <Label fx:id="dateTimeLabel" text="06 May 2026 14:23"/>
         </HBox>
     </HBox>
 </VBox>
+
+
+
+
+
+
+
+
+
+
+
+
+
+

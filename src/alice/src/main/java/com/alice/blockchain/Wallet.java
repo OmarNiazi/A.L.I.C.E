@@ -8,14 +8,14 @@ public class Wallet {
     private PrivateKey privateKey;
     private boolean isBackedUp;
 
-    // Used at registration — we have both keys in memory
+    // Used at registration - we have both keys in memory
     public Wallet(String publicKeyHex, PrivateKey privateKey) {
         this.publicKeyHex = publicKeyHex;
         this.privateKey   = privateKey;
         this.isBackedUp   = false;
     }
 
-    // Used at login — public key loaded from DB, private key provided later for signing
+    // Used at login - public key loaded from DB, private key provided later for signing
     public Wallet(String publicKeyHex) {
         this.publicKeyHex = publicKeyHex;
         this.isBackedUp   = true;
@@ -31,7 +31,7 @@ public class Wallet {
     }
 
     public String sign(String data) {
-        if (privateKey == null) throw new IllegalStateException("Private key not loaded — call loadPrivateKey() first");
+        if (privateKey == null) throw new IllegalStateException("Private key not loaded - call loadPrivateKey() first");
         return CryptoUtil.sign(data, privateKey);
     }
 
@@ -39,3 +39,17 @@ public class Wallet {
     public boolean isBackedUp()        { return isBackedUp; }
     public void setBackedUp(boolean b) { this.isBackedUp = b; }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

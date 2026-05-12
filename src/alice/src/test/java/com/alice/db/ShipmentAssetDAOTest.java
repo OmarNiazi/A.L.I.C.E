@@ -55,3 +55,17 @@ public class ShipmentAssetDAOTest extends DatabaseIntegrationTest {
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+

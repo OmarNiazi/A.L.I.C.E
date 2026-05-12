@@ -24,7 +24,7 @@ public class TransactionTest {
         tx = new InitiateTransaction(ASSET_ID, SENDER_PK, RECEIVER_PK, METADATA, TIMESTAMP);
     }
 
-    // ── Identity fields ───────────────────────────────────────────────────────
+    // -- Identity fields -------------------------------------------------------
 
     @Test
     void getTransactionId_isNonNullAndNonEmpty() {
@@ -55,7 +55,7 @@ public class TransactionTest {
         assertEquals(TIMESTAMP, tx.getTimestamp());
     }
 
-    // ── Signature lifecycle ───────────────────────────────────────────────────
+    // -- Signature lifecycle ---------------------------------------------------
 
     @Test
     void getSignature_beforeSigning_isNull() {
@@ -68,7 +68,7 @@ public class TransactionTest {
         assertEquals("deadbeef", tx.getSignature());
     }
 
-    // ── computeHash ───────────────────────────────────────────────────────────
+    // -- computeHash -----------------------------------------------------------
 
     @Test
     void computeHash_output_is64HexChars() {
@@ -96,3 +96,17 @@ public class TransactionTest {
         assertEquals(tx.computeHash(), tx.computeHash());
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

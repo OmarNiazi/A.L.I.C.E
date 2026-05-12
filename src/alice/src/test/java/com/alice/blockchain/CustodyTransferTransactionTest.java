@@ -19,14 +19,14 @@ public class CustodyTransferTransactionTest {
         tx = new CustodyTransferTransaction(ASSET_ID, FROM_PK, TO_PK, TIMESTAMP);
     }
 
-    // ── Type ─────────────────────────────────────────────────────────────────
+    // -- Type -----------------------------------------------------------------
 
     @Test
     void getType_isCUSTODY_TRANSFER() {
         assertEquals("CUSTODY_TRANSFER", tx.getType());
     }
 
-    // ── Accessors ─────────────────────────────────────────────────────────────
+    // -- Accessors -------------------------------------------------------------
 
     @Test
     void getFromPK_returnsConstructorValue() {
@@ -38,7 +38,7 @@ public class CustodyTransferTransactionTest {
         assertEquals(TO_PK, tx.getToPK());
     }
 
-    // ── formatPayload ─────────────────────────────────────────────────────────
+    // -- formatPayload ---------------------------------------------------------
 
     @Test
     void formatPayload_startsWithCUSTODY_TRANSFER() {
@@ -84,8 +84,22 @@ public class CustodyTransferTransactionTest {
 
     @Test
     void formatPayload_swappedFromAndTo_producesDifferentPayload() {
-        // Transfer A→B must not equal transfer B→A
+        // Transfer A->B must not equal transfer B->A
         CustodyTransferTransaction swapped = new CustodyTransferTransaction(ASSET_ID, TO_PK, FROM_PK, TIMESTAMP);
         assertNotEquals(tx.formatPayload(), swapped.formatPayload());
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -21,3 +21,17 @@ public class AssetQueryService {
         return apiClient.getAssetTrail(assetId, callerPK);
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
