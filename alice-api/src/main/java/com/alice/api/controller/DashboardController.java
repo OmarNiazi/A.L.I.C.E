@@ -50,30 +50,6 @@ public class DashboardController {
         }
     }
 
-    @GetMapping("/sender-dashboard")
-    public ResponseEntity<?> getSenderDashboard(@RequestHeader("X-Caller-PK") String callerPK) {
-        try (Connection conn = dataSource.getConnection()) {
-            // Role check: only SENDERs can see this dashboard
-            String role = null;
-            try (PreparedStatement ps = conn.prepareStatement("SELECT role FROM dbo.Users WHERE public_key = ?")) {
-                ps.setString(1, callerPK);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) role = rs.getString("role");
-                }
-            }
-
-            if (!"SENDER".equals(role)) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Access denied: SENDER role required");
-            }
-
-            return ResponseEntity.ok(dashboardDAO.getSenderDashboard(callerPK));
-        } catch (SQLException e) {
-            return ResponseEntity.internalServerError().body("Database error: " + e.getMessage());
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(e.getMessage());
-        }
-    }
-
     @GetMapping("/directory")
     public ResponseEntity<?> getDirectory(@RequestHeader("X-Caller-PK") String callerPK) {
         try (Connection conn = dataSource.getConnection()) {

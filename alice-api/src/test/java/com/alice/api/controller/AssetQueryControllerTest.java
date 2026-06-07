@@ -57,7 +57,7 @@ class AssetQueryControllerTest {
                 if (simulateSecurityException) throw new SecurityException("Access denied: not a party to this shipment");
                 if (returnEmptyTrail)          return Collections.emptyList();
                 return List.of(new AuditEntryResponse(
-                    1L, 1, 1, "GENESIS", 1000L,
+                    assetId, 1L, 1, 1, "GENESIS", 1000L,
                     "senderPK", "Sender Name",
                     null, null,
                     "sig", "txhash64chars00000000000000000000000000000000000000000000000000",

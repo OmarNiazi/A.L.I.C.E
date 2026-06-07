@@ -1,9 +1,7 @@
 package com.alice.api.db;
 
 import com.alice.api.dto.AuditEntryResponse;
-import com.alice.api.dto.AssetStatusResponse;
 import com.alice.api.dto.DashboardSummaryResponse;
-import com.alice.api.dto.SenderDashboardResponse;
 import com.alice.api.dto.UserDirectoryResponse;
 import org.springframework.stereotype.Repository;
 
@@ -103,68 +101,6 @@ public class DashboardDAO {
             return new DashboardSummaryResponse(
                 blockHeight, blocksToday, activeAssets, inTransit, delivered, totalUsers, adminUsers,
                 lastIntegrityResult, lastIntegrityTime, lastIntegrityBlocks, recentActivity, chainTip
-            );
-        }
-    }
-
-    public SenderDashboardResponse getSenderDashboard(String senderPK) throws SQLException {
-        try (Connection conn = dataSource.getConnection()) {
-            int total = 0, inTransit = 0, delivered = 0, damage = 0, awaiting = 0, signedTxCount = 0;
-            List<AssetStatusResponse> shipments = new ArrayList<>();
-
-            try (CallableStatement cs = conn.prepareCall("{CALL dbo.sp_GetSenderDashboard(?)}")) {
-                cs.setString(1, senderPK);
-                boolean hasResultSet = cs.execute();
-
-                // 1. Summary
-                if (hasResultSet) {
-                    try (ResultSet rs = cs.getResultSet()) {
-                        if (rs.next()) {
-                            total = rs.getInt("total_shipments");
-                            inTransit = rs.getInt("in_transit");
-                            delivered = rs.getInt("delivered");
-                            damage = rs.getInt("damage_reports");
-                            awaiting = rs.getInt("awaiting_courier");
-                        }
-                    }
-                }
-
-                // 2. Table
-                if (cs.getMoreResults()) {
-                    try (ResultSet rs = cs.getResultSet()) {
-                        while (rs.next()) {
-                            Timestamp genesisTs = rs.getTimestamp("genesis_timestamp");
-                            Timestamp lastUpdatedTs = rs.getTimestamp("last_updated");
-                            shipments.add(new AssetStatusResponse(
-                                rs.getString("asset_id"),
-                                rs.getString("current_status"),
-                                rs.getBoolean("is_damaged"),
-                                rs.getString("current_holder_public_key"),
-                                rs.getString("holder_name"),
-                                rs.getString("sender_public_key"),
-                                rs.getString("sender_name"),
-                                rs.getString("intended_receiver_public_key"),
-                                rs.getString("receiver_name"),
-                                rs.getString("metadata_json"),
-                                genesisTs != null ? genesisTs.getTime() : 0L,
-                                lastUpdatedTs != null ? lastUpdatedTs.getTime() : 0L
-                            ));
-                        }
-                    }
-                }
-
-                // 3. Wallet
-                if (cs.getMoreResults()) {
-                    try (ResultSet rs = cs.getResultSet()) {
-                        if (rs.next()) {
-                            signedTxCount = rs.getInt("signed_tx_count");
-                        }
-                    }
-                }
-            }
-
-            return new SenderDashboardResponse(
-                total, inTransit, delivered, damage, awaiting, signedTxCount, shipments
             );
         }
     }

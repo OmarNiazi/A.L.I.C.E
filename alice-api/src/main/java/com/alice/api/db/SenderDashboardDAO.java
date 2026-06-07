@@ -38,6 +38,8 @@ public class SenderDashboardDAO {
                 "WHERE sender_public_key = ? AND current_status = 'CREATED'", callerPK);
 
             String damageReportAssetId = queryFirstDamagedAssetId(conn, callerPK);
+            int signedTxCount = queryInt(conn,
+                "SELECT COUNT(*) FROM dbo.LedgerTransaction WHERE sender_public_key = ?", callerPK);
             List<SenderDashboardResponse.ShipmentRow> recentShipments = getRecentShipments(conn, callerPK);
 
             return new SenderDashboardResponse(
@@ -47,6 +49,7 @@ public class SenderDashboardDAO {
                 damageReportCount,
                 damageReportAssetId,
                 awaitingAcceptanceCount,
+                signedTxCount,
                 recentShipments
             );
         }
