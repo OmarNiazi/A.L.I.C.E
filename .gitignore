@@ -5,3 +5,7 @@ target/
 *.iml
 src/alice/src/main/resources/config.properties
 
+# Credential backups & junk
+*.bak
+*.lnk
+

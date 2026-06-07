@@ -36,7 +36,7 @@ The local schema uses an `alice_app` SQL login (mirrors what the original design
 In SSMS connected as Windows Auth:
 
 ```sql
-CREATE LOGIN alice_app WITH PASSWORD = 'REPLACE_WITH_LOCAL_PASSWORD';
+CREATE LOGIN alice_app WITH PASSWORD = '<choose-a-strong-local-password>';
 ```
 
 Service account permissions (per ADR-001) are scoped to `ALICE_Database` after the database is created.
@@ -74,7 +74,7 @@ db.host=localhost\\SQLEXPRESS
 db.port=1433
 db.name=ALICE_Database
 db.user=alice_app
-db.password=REPLACE_WITH_LOCAL_PASSWORD
+db.password=<the-local-password-you-set-above>
 db.encrypt=false
 ```
 
