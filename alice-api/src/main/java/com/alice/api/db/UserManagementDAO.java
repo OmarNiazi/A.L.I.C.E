@@ -70,6 +70,7 @@ public class UserManagementDAO {
     }
 
     public boolean updateRole(String callerPK, String targetPublicKey, User.Role role) throws SQLException {
+        validateDifferentTarget(callerPK, targetPublicKey);
         try (Connection conn = dataSource.getConnection()) {
             checkAdmin(conn, callerPK);
             try (PreparedStatement ps = conn.prepareStatement(
@@ -83,6 +84,7 @@ public class UserManagementDAO {
 
     public boolean updateStatus(String callerPK, String targetPublicKey,
                                 User.AccountStatus accountStatus) throws SQLException {
+        validateDifferentTarget(callerPK, targetPublicKey);
         try (Connection conn = dataSource.getConnection()) {
             checkAdmin(conn, callerPK);
             try (PreparedStatement ps = conn.prepareStatement(
@@ -96,16 +98,26 @@ public class UserManagementDAO {
 
     private void checkAdmin(Connection conn, String callerPK) throws SQLException {
         String role = null;
+        String accountStatus = null;
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT role FROM dbo.Users WHERE public_key = ?")) {
+                "SELECT role, account_status FROM dbo.Users WHERE public_key = ?")) {
             ps.setString(1, callerPK);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) role = rs.getString("role");
+                if (rs.next()) {
+                    role = rs.getString("role");
+                    accountStatus = rs.getString("account_status");
+                }
             }
         }
+        validateAdminCaller(role, accountStatus);
+    }
 
-        if (role == null) {
+    static void validateAdminCaller(String role, String accountStatus) {
+        if (role == null || accountStatus == null) {
             throw new SecurityException("Caller not recognised");
+        }
+        if (!"ACTIVE".equals(accountStatus)) {
+            throw new SecurityException("ACTIVE account required");
         }
         if (!"ADMIN".equals(role)) {
             throw new SecurityException("ADMIN role required");
@@ -113,12 +125,32 @@ public class UserManagementDAO {
     }
 
     private void checkCallerExists(Connection conn, String callerPK) throws SQLException {
+        String accountStatus = null;
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT 1 FROM dbo.Users WHERE public_key = ?")) {
+                "SELECT account_status FROM dbo.Users WHERE public_key = ?")) {
             ps.setString(1, callerPK);
             try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) throw new SecurityException("Caller not recognised");
+                if (rs.next()) accountStatus = rs.getString("account_status");
             }
+        }
+        validateDirectoryCaller(accountStatus);
+    }
+
+    static void validateDirectoryCaller(String accountStatus) {
+        if (accountStatus == null) throw new SecurityException("Caller not recognised");
+        if (!"ACTIVE".equals(accountStatus)) {
+            throw new SecurityException("ACTIVE account required");
+        }
+    }
+
+    static void validateDifferentTarget(String callerPK, String targetPublicKey) {
+        if (callerPK == null || callerPK.isBlank()
+                || targetPublicKey == null || targetPublicKey.isBlank()) {
+            throw new IllegalArgumentException("Caller and target public keys are required");
+        }
+        if (callerPK.equals(targetPublicKey)) {
+            throw new SecurityException(
+                "Administrators cannot change their own role or account status");
         }
     }
 }

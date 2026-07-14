@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.*?>
@@ -14,7 +14,7 @@
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="_" styleClass="win-btn"/>
         <Button text="[ ]" styleClass="win-btn"/>
-        <Button text="X" styleClass="win-btn win-btn-close" onAction="#onLogout"/>
+        <Button text="X" styleClass="win-btn,win-btn-close" onAction="#onLogout"/>
     </HBox>
 
     <HBox styleClass="menubar" alignment="CENTER_LEFT">
@@ -87,7 +87,7 @@
             <HBox spacing="10">
                 <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
                     <Label text="BLOCK HEIGHT" styleClass="metric-title"/>
-                    <Label fx:id="blockHeightLabel" text="--" styleClass="metric-value metric-accent"/>
+                    <Label fx:id="blockHeightLabel" text="--" styleClass="metric-value,metric-accent"/>
                     <Label fx:id="blockDeltaLabel" text="loading" styleClass="metric-subtitle"/>
                 </VBox>
                 <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
@@ -102,7 +102,7 @@
                 </VBox>
                 <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
                     <Label text="LAST INTEGRITY CHECK" styleClass="metric-title"/>
-                    <Label fx:id="integrityLabel" text="--" styleClass="metric-value metric-good"/>
+                    <Label fx:id="integrityLabel" text="--" styleClass="metric-value,metric-good"/>
                     <Label fx:id="integrityDetailLabel" text="not loaded" styleClass="metric-subtitle"/>
                 </VBox>
             </HBox>
@@ -184,5 +184,4 @@
         </HBox>
     </HBox>
 </VBox>
-
 

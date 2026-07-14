@@ -1,13 +1,13 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.*?>
 <?import javafx.scene.shape.*?>
 
 <VBox xmlns:fx="http://javafx.com/fxml"
-      fx:controller="com.alice.ui.DashboardController"
+      fx:controller="com.alice.ui.DirectoryController"
       styleClass="appwin"
-      prefWidth="1200" prefHeight="800">
+      prefWidth="1100" prefHeight="720">
 
     <!-- Titlebar -->
     <HBox styleClass="titlebar">
@@ -16,7 +16,7 @@
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="_" styleClass="win-btn"/>
         <Button text="[ ]" styleClass="win-btn"/>
-        <Button text="X" styleClass="win-btn win-btn-close" onAction="#onLogout"/>
+        <Button text="X" styleClass="win-btn,win-btn-close" onAction="#onLogout"/>
     </HBox>
 
     <!-- Menubar -->
@@ -30,16 +30,11 @@
 
     <!-- Toolbar -->
     <HBox styleClass="toolbar" spacing="10" alignment="CENTER_LEFT">
-        <TextField fx:id="searchField" promptText="Search by name, username, or public key... (Ctrl+F)" prefWidth="350" styleClass="input-field"/>
-        <Button text="Advanced..." styleClass="btn-small"/>
-        <Separator orientation="VERTICAL" prefHeight="20"/>
-        <HBox spacing="0">
-            <Button text="Grid" styleClass="btn-small" style="-fx-background-radius: 4 0 0 4; -fx-background-color: -alice-accent; -fx-text-fill: white;"/>
-            <Button text="List" styleClass="btn-small" style="-fx-background-radius: 0 4 4 0;"/>
-        </HBox>
+        <TextField fx:id="searchField" promptText="Search by name, username, or public key... (Ctrl+F)" prefWidth="350"/>
+        <Button text="Clear Filters" styleClass="btn-small" onAction="#onClearFilters"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <Button text="+ New User" styleClass="btn-small" onAction="#onManageUsers"/>
-        <Button text="Export CSV" styleClass="btn-small">
+        <Button fx:id="manageUserButton" text="Manage Selected" styleClass="btn-small" onAction="#onManageUsers"/>
+        <Button text="Export CSV" styleClass="btn-small" onAction="#onExportCsv">
             <graphic><Label text="Exp" styleClass="mono"/></graphic>
         </Button>
     </HBox>
@@ -54,7 +49,7 @@
                     <Label fx:id="userInitialsLabel" text="OM" styleClass="brand-icon" style="-fx-min-width: 32; -fx-max-width: 32; -fx-min-height: 32; -fx-max-height: 32; -fx-font-size: 14px;"/>
                     <VBox>
                         <Label fx:id="userNameLabel" text="Omar Niazi" styleClass="field-label" style="-fx-font-weight: bold;"/>
-                        <Label fx:id="userRoleLabel" text="ADMIN" styleClass="badge badge-accent"/>
+                        <Label fx:id="userRoleLabel" text="ADMIN" styleClass="badge,badge-accent"/>
                     </VBox>
                 </HBox>
             </VBox>
@@ -70,15 +65,19 @@
                         <Region styleClass="status-dot"/>
                         <Label text="Dashboard" styleClass="step-label"/>
                     </HBox>
-                    <HBox styleClass="step-item step-item-active" onMouseClicked="#onDirectory" style="-fx-cursor: hand; -fx-border-color: transparent transparent transparent -alice-accent; -fx-border-width: 0 0 0 3;">
+                    <HBox styleClass="step-item,step-item-active" onMouseClicked="#onDirectory" style="-fx-cursor: hand; -fx-border-color: transparent transparent transparent -alice-accent; -fx-border-width: 0 0 0 3;">
                         <Region styleClass="status-dot" style="-fx-background-color: -alice-accent;"/>
                         <Label text="Directory" styleClass="step-label"/>
                     </HBox>
 
                     <Label text="OPERATIONS" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
-                    <HBox styleClass="step-item" onMouseClicked="#onNewShipment" style="-fx-cursor: hand;">
+                    <HBox fx:id="initiateShipmentItem" styleClass="step-item" onMouseClicked="#onNewShipment" style="-fx-cursor: hand;">
                         <Region styleClass="status-dot"/>
                         <Label text="Initiate Shipment" styleClass="step-label"/>
+                    </HBox>
+                    <HBox fx:id="myShipmentsItem" styleClass="step-item" onMouseClicked="#onMyShipments" style="-fx-cursor: hand;">
+                        <Region styleClass="status-dot"/>
+                        <Label text="My Shipments" styleClass="step-label"/>
                     </HBox>
                     <HBox fx:id="acceptCustodyItem" styleClass="step-item" onMouseClicked="#onAcceptCustody" style="-fx-cursor: hand;">
                         <Region styleClass="status-dot"/>
@@ -109,10 +108,6 @@
                             <Region styleClass="status-dot"/>
                             <Label text="Address Book" styleClass="step-label"/>
                         </HBox>
-                        <HBox styleClass="step-item" onMouseClicked="#onNodeSettings" style="-fx-cursor: hand;">
-                            <Region styleClass="status-dot"/>
-                            <Label text="Node Settings" styleClass="step-label"/>
-                        </HBox>
                     </VBox>
 
                     <Label text="ACCOUNT" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
@@ -136,51 +131,38 @@
             
             <Label text="ROLE" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
             <VBox spacing="2">
-                <HBox styleClass="step-item step-item-active" style="-fx-padding: 8 15; -fx-background-color: #eee;">
+                <HBox fx:id="allRolesFilter" styleClass="step-item,step-item-active" onMouseClicked="#onFilterAllRoles" style="-fx-padding: 8 15; -fx-cursor: hand;">
                     <Label text="All users" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
                     <Label fx:id="allUsersCountLabel" text="14" styleClass="brand-subtitle" style="-fx-font-size: 11px;"/>
                 </HBox>
-                <HBox styleClass="step-item" style="-fx-padding: 8 15;">
+                <HBox fx:id="adminRoleFilter" styleClass="step-item" onMouseClicked="#onFilterAdmins" style="-fx-padding: 8 15; -fx-cursor: hand;">
                     <Label text="Administrators" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
                     <Label fx:id="adminCountLabel" text="3" styleClass="brand-subtitle" style="-fx-font-size: 11px;"/>
                 </HBox>
-                <HBox styleClass="step-item" style="-fx-padding: 8 15;">
+                <HBox fx:id="senderRoleFilter" styleClass="step-item" onMouseClicked="#onFilterSenders" style="-fx-padding: 8 15; -fx-cursor: hand;">
                     <Label text="Senders" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                    <Label text="2" styleClass="brand-subtitle" style="-fx-font-size: 11px;"/>
+                    <Label fx:id="senderCountLabel" text="0" styleClass="brand-subtitle" style="-fx-font-size: 11px;"/>
                 </HBox>
-                <HBox styleClass="step-item" style="-fx-padding: 8 15;">
+                <HBox fx:id="courierRoleFilter" styleClass="step-item" onMouseClicked="#onFilterCouriers" style="-fx-padding: 8 15; -fx-cursor: hand;">
                     <Label text="Couriers" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                    <Label text="2" styleClass="brand-subtitle" style="-fx-font-size: 11px;"/>
+                    <Label fx:id="courierCountLabel" text="0" styleClass="brand-subtitle" style="-fx-font-size: 11px;"/>
                 </HBox>
-                <HBox styleClass="step-item" style="-fx-padding: 8 15;">
+                <HBox fx:id="receiverRoleFilter" styleClass="step-item" onMouseClicked="#onFilterReceivers" style="-fx-padding: 8 15; -fx-cursor: hand;">
                     <Label text="Receivers" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                    <Label text="7" styleClass="brand-subtitle" style="-fx-font-size: 11px;"/>
+                    <Label fx:id="receiverCountLabel" text="0" styleClass="brand-subtitle" style="-fx-font-size: 11px;"/>
                 </HBox>
             </VBox>
 
             <Label text="STATUS" styleClass="brand-subtitle" style="-fx-padding: 20 15 5 15; -fx-font-weight: bold;"/>
             <VBox spacing="2">
-                <HBox styleClass="step-item step-item-active" style="-fx-padding: 8 15; -fx-background-color: #eee;">
+                <HBox fx:id="allStatusesFilter" styleClass="step-item,step-item-active" onMouseClicked="#onFilterAllStatuses" style="-fx-padding: 8 15; -fx-cursor: hand;">
                     <Label text="All"/>
                 </HBox>
-                <HBox styleClass="step-item" style="-fx-padding: 8 15;">
+                <HBox fx:id="activeStatusFilter" styleClass="step-item" onMouseClicked="#onFilterActive" style="-fx-padding: 8 15; -fx-cursor: hand;">
                     <Label text="ACTIVE"/>
                 </HBox>
-                <HBox styleClass="step-item" style="-fx-padding: 8 15;">
-                    <Label text="INACTIVE"/>
-                </HBox>
-            </VBox>
-
-            <Label text="SAVED SEARCHES" styleClass="brand-subtitle" style="-fx-padding: 20 15 5 15; -fx-font-weight: bold;"/>
-            <VBox spacing="2">
-                <HBox styleClass="step-item" style="-fx-padding: 8 15;">
-                    <Label text="* My couriers" styleClass="brand-subtitle" style="-fx-font-size: 12px;"/>
-                </HBox>
-                <HBox styleClass="step-item" style="-fx-padding: 8 15;">
-                    <Label text="* Frequent receivers" styleClass="brand-subtitle" style="-fx-font-size: 12px;"/>
-                </HBox>
-                <HBox styleClass="step-item" style="-fx-padding: 8 15;">
-                    <Label text="* Inactive 30+ d" styleClass="brand-subtitle" style="-fx-font-size: 12px;"/>
+                <HBox fx:id="suspendedStatusFilter" styleClass="step-item" onMouseClicked="#onFilterSuspended" style="-fx-padding: 8 15; -fx-cursor: hand;">
+                    <Label text="SUSPENDED"/>
                 </HBox>
             </VBox>
         </VBox>
@@ -200,11 +182,11 @@
                 <VBox spacing="20" style="-fx-padding: 20;">
                     <!-- Selected User Header -->
                     <HBox spacing="15" alignment="CENTER_LEFT">
-                        <Label fx:id="detailInitialsLabel" text="BH" styleClass="brand-icon" style="-fx-min-width: 60; -fx-max-width: 60; -fx-min-height: 60; -fx-max-height: 60; -fx-font-size: 24px; -fx-background-color: #2e7d32;"/>
+                        <Label fx:id="detailInitialsLabel" text="--" styleClass="brand-icon" style="-fx-min-width: 60; -fx-max-width: 60; -fx-min-height: 60; -fx-max-height: 60; -fx-font-size: 24px;"/>
                         <VBox spacing="2">
-                            <Label fx:id="detailNameLabel" text="Bilal Hussain" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
-                            <Label fx:id="detailUsernameLabel" text="@courier.bilal" styleClass="brand-subtitle"/>
-                            <Label fx:id="detailRoleLabel" text="COURIER" styleClass="badge badge-accent" style="-fx-background-color: #e65100;"/>
+                            <Label fx:id="detailNameLabel" text="-" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
+                            <Label fx:id="detailUsernameLabel" text="-" styleClass="brand-subtitle"/>
+                            <Label fx:id="detailRoleLabel" text="-" styleClass="badge,badge-neutral"/>
                         </VBox>
                     </HBox>
 
@@ -212,31 +194,22 @@
 
                     <VBox spacing="10">
                         <Label text="PUBLIC KEY" styleClass="brand-subtitle" style="-fx-font-weight: bold;"/>
-                        <Label fx:id="detailPkLabel" text="04d27e0a9b3f1c6e825a47f309d1bce4a7f0e62815ca9d7301eb482f6c5d09aef1b8c06d4a93e2517f0b6d29c8e4a51f307bd6c92ef3a481b5d7c024e9f6810ab" wrapText="true" styleClass="mono" style="-fx-font-size: 10px; -fx-padding: 10; -fx-background-color: #f5f5f5; -fx-border-color: #ddd; -fx-border-radius: 4;"/>
+                        <Label fx:id="detailPkLabel" text="-" wrapText="true" styleClass="mono,panel-sunken" style="-fx-font-size: 10px; -fx-padding: 10;"/>
                     </VBox>
 
                     <GridPane vgap="8" hgap="10">
                         <Label text="Joined" styleClass="brand-subtitle" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-                        <Label fx:id="detailJoinedLabel" text="Feb 28, 2026" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                        <Label fx:id="detailJoinedLabel" text="-" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
 
                         <Label text="Txns signed" styleClass="brand-subtitle" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
-                        <Label fx:id="detailTxCountLabel" text="96" style="-fx-font-weight: bold;" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                        <Label fx:id="detailTxCountLabel" text="-" style="-fx-font-weight: bold;" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
 
                         <Label text="Status" styleClass="brand-subtitle" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
-                        <Label text="ACTIVE" styleClass="badge badge-ok" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                        <Label fx:id="detailStatusLabel" text="-" styleClass="badge,badge-neutral" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
 
                         <Label text="Algorithm" styleClass="brand-subtitle" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
                         <Label text="secp256r1" style="-fx-text-fill: -alice-accent;" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
                     </GridPane>
-
-                    <VBox spacing="10">
-                        <Label text="RECENT ACTIVITY" styleClass="brand-subtitle" style="-fx-font-weight: bold;"/>
-                        <VBox spacing="8">
-                            <Label text="- Custody transfer - PKG-A41E-77B2 - 5m ago" style="-fx-font-size: 11px;"/>
-                            <Label text="- Delivery - PKG-2D90-1F44 - today" style="-fx-font-size: 11px;"/>
-                            <Label text="- Damage report - PKG-C821-90AE - 1d ago" style="-fx-font-size: 11px;"/>
-                        </VBox>
-                    </VBox>
 
                     <Region VBox.vgrow="ALWAYS"/>
                 </VBox>
@@ -245,21 +218,16 @@
             <!-- Actions at bottom of details -->
             <VBox spacing="8" style="-fx-padding: 15; -fx-border-color: #ddd transparent transparent transparent;">
                 <HBox spacing="8">
-                    <Button text="Ship to" HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="btn-primary" style="-fx-background-color: #e65100;">
+                    <Button fx:id="shipToButton" text="Ship to..." HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="btn-primary" onAction="#onShipToSelected">
                         <graphic><Label text="[PKG]" styleClass="mono" style="-fx-text-fill: white;"/></graphic>
                     </Button>
-                    <Button text="Add to Address Book" HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="btn-small">
-                        <graphic><Label text="[LED]" styleClass="mono"/></graphic>
+                    <Button text="Copy Public Key" HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="btn-primary" onAction="#onCopySelectedKey">
+                        <graphic><Label text="[KEY]" styleClass="mono" style="-fx-text-fill: white;"/></graphic>
                     </Button>
                 </HBox>
-                <HBox spacing="8">
-                    <Button text="View Audit Trail" HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="btn-small" onAction="#onAuditTrail">
-                        <graphic><Label text="[DIR]" styleClass="mono"/></graphic>
-                    </Button>
-                    <Button text="Manage..." HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="btn-small" onAction="#onManageUsers">
-                        <graphic><Label text="[SET]" styleClass="mono"/></graphic>
-                    </Button>
-                </HBox>
+                <Button fx:id="manageSelectedButton" text="Manage..." maxWidth="Infinity" styleClass="btn-small" onAction="#onManageUsers">
+                    <graphic><Label text="[SET]" styleClass="mono"/></graphic>
+                </Button>
             </VBox>
         </VBox>
     </HBox>
@@ -270,7 +238,7 @@
             <Label fx:id="directoryStatusLabel" text="14 of 14 users"/>
         </HBox>
         <HBox styleClass="status-cell">
-            <Label text="Filter: ALL"/>
+            <Label fx:id="filterStatusLabel" text="Filter: ALL"/>
         </HBox>
         <Region HBox.hgrow="ALWAYS"/>
         <HBox styleClass="status-cell">
@@ -281,12 +249,6 @@
         </HBox>
     </HBox>
 </VBox>
-
-
-
-
-
-
 
 
 

@@ -1,6 +1,7 @@
 package com.alice.api.db;
 
 import com.alice.api.util.CryptoUtil;
+import com.alice.api.util.RequestValidation;
 import org.springframework.stereotype.Repository;
 import javax.sql.DataSource;
 import java.sql.*;
@@ -16,7 +17,15 @@ public class DamageDAO {
 
     public String reportDamage(String assetId, String reporterPK, String damageDescription,
                                long timestamp, String signature, String payload) throws SQLException {
-        String selectSql  = "SELECT current_status, current_holder_public_key " +
+        RequestValidation.requireAssetId(assetId);
+        RequestValidation.requirePublicKey("reporterPK", reporterPK);
+        RequestValidation.requireDamageDescription(damageDescription);
+        RequestValidation.requireSignedPayload(timestamp, signature, payload);
+        String canonicalPayload = "DAMAGE_FLAG|" + assetId + "|" + reporterPK
+            + "|true|" + CryptoUtil.sha256(damageDescription) + "|" + timestamp;
+        CryptoUtil.validateSignedPayload(canonicalPayload, payload, signature, reporterPK);
+        String selectSql  = "SELECT current_status, current_holder_public_key, " +
+                            "intended_receiver_public_key " +
                             "FROM dbo.ShipmentAsset WITH (UPDLOCK, HOLDLOCK) WHERE asset_id = ?";
         String updateSql  = "UPDATE dbo.ShipmentAsset " +
                             "SET current_status = ?, is_damaged = 1, " +
@@ -35,7 +44,11 @@ public class DamageDAO {
         try (Connection conn = dataSource.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                // 1. State guard — UPDLOCK + HOLDLOCK holds until commit
+                // 1. A suspended/unknown account cannot mutate the ledger, even
+                // when its public key is still recorded on the shipment.
+                requireActiveActor(conn, reporterPK);
+
+                // 2. State guard — UPDLOCK + HOLDLOCK holds until commit
                 String currentStatus;
                 try (PreparedStatement stmt = conn.prepareStatement(selectSql)) {
                     stmt.setString(1, assetId);
@@ -45,26 +58,22 @@ public class DamageDAO {
                         }
                         currentStatus = rs.getString("current_status");
                         String holder = rs.getString("current_holder_public_key");
-                        if (!currentStatus.equals("IN_TRANSIT") && !currentStatus.equals("DELIVERED")) {
-                            throw new IllegalStateException("Cannot report damage from status " + currentStatus);
-                        }
-                        if (!holder.equals(reporterPK)) {
-                            throw new IllegalStateException("Caller is not the current holder of this asset");
-                        }
+                        String intendedReceiver = rs.getString("intended_receiver_public_key");
+                        validateReporter(currentStatus, holder, intendedReceiver, reporterPK);
                     }
                 }
 
-                // 2. Determine new status
+                // 3. Determine new status
                 String newStatus = currentStatus.equals("IN_TRANSIT") ? "DAMAGED" : "DELIVERED_DAMAGED";
 
-                // 3. Update ShipmentAsset
+                // 4. Update ShipmentAsset
                 try (PreparedStatement stmt = conn.prepareStatement(updateSql)) {
                     stmt.setString(1, newStatus);
                     stmt.setString(2, assetId);
                     stmt.executeUpdate();
                 }
 
-                // 4. Next block height
+                // 5. Next block height
                 int height = 0;
                 try (Statement stmt = conn.createStatement();
                      ResultSet rs = stmt.executeQuery(
@@ -72,7 +81,7 @@ public class DamageDAO {
                     if (rs.next()) height = rs.getInt(1) + 1;
                 }
 
-                // 5. Previous block hash
+                // 6. Previous block hash
                 String prevHash = "0".repeat(64);
                 try (Statement stmt = conn.createStatement();
                      ResultSet rs = stmt.executeQuery(
@@ -80,13 +89,13 @@ public class DamageDAO {
                     if (rs.next()) prevHash = rs.getString(1);
                 }
 
-                // 6. Compute hashes — tx_hash uses client-supplied payload
+                // 7. Compute hashes — tx_hash uses client-supplied payload
                 String txHash       = CryptoUtil.sha256(payload + (signature != null ? signature : ""));
                 String merkleRoot   = CryptoUtil.sha256(txHash);
                 long blockTimestamp = System.currentTimeMillis();
                 String blockHash    = CryptoUtil.sha256(height + prevHash + merkleRoot + blockTimestamp);
 
-                // 7. Insert Block
+                // 8. Insert Block
                 try (PreparedStatement stmt = conn.prepareStatement(blockSql)) {
                     stmt.setInt(1, height);
                     stmt.setString(2, blockHash);
@@ -97,7 +106,7 @@ public class DamageDAO {
                     stmt.executeUpdate();
                 }
 
-                // 8. Insert LedgerTransaction — retrieve generated tx_id for DamageAssessment FK
+                // 9. Insert LedgerTransaction — retrieve generated tx_id for DamageAssessment FK
                 long txId;
                 try (PreparedStatement stmt = conn.prepareStatement(txSql, Statement.RETURN_GENERATED_KEYS)) {
                     stmt.setString(1, txHash);
@@ -117,7 +126,7 @@ public class DamageDAO {
                     }
                 }
 
-                // 9. Insert DamageAssessment (FK: tx_id -> LedgerTransaction, asset_id -> ShipmentAsset)
+                // 10. Insert DamageAssessment (FK: tx_id -> LedgerTransaction, asset_id -> ShipmentAsset)
                 try (PreparedStatement stmt = conn.prepareStatement(damageSql)) {
                     stmt.setLong(1, txId);
                     stmt.setString(2, assetId);
@@ -130,7 +139,7 @@ public class DamageDAO {
                 conn.commit();
                 return txHash;
 
-            } catch (IllegalArgumentException | IllegalStateException e) {
+            } catch (IllegalArgumentException | IllegalStateException | SecurityException e) {
                 conn.rollback();
                 throw e;
             } catch (SQLException e) {
@@ -139,6 +148,47 @@ public class DamageDAO {
             } finally {
                 conn.setAutoCommit(true);
             }
+        }
+    }
+
+    /**
+     * A courier may flag damage while holding an in-transit package. The intended
+     * receiver may also flag damage during receipt inspection, before recording
+     * the final DELIVERY transaction. Once delivery is complete, only the current
+     * holder may add a post-delivery assessment.
+     */
+    static void validateReporter(String currentStatus, String holderPK,
+                                 String intendedReceiverPK, String reporterPK) {
+        if (!"IN_TRANSIT".equals(currentStatus) && !"DELIVERED".equals(currentStatus)) {
+            throw new IllegalStateException("Cannot report damage from status " + currentStatus);
+        }
+
+        boolean currentHolder = reporterPK != null && reporterPK.equals(holderPK);
+        boolean receivingParty = "IN_TRANSIT".equals(currentStatus)
+            && reporterPK != null && reporterPK.equals(intendedReceiverPK);
+        if (!currentHolder && !receivingParty) {
+            throw new SecurityException(
+                "Caller is neither the current holder nor the intended receiver of this asset");
+        }
+    }
+
+    private void requireActiveActor(Connection conn, String publicKey) throws SQLException {
+        String accountStatus = null;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT account_status FROM dbo.Users WITH (UPDLOCK, HOLDLOCK) "
+                    + "WHERE public_key = ?")) {
+            ps.setString(1, publicKey);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) accountStatus = rs.getString("account_status");
+            }
+        }
+        validateActiveActor(accountStatus);
+    }
+
+    static void validateActiveActor(String accountStatus) {
+        if (accountStatus == null) throw new SecurityException("Reporter account not recognised");
+        if (!"ACTIVE".equals(accountStatus)) {
+            throw new SecurityException("ACTIVE account required");
         }
     }
 }

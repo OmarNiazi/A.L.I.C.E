@@ -19,7 +19,7 @@ public class ReceiverDashboardDAO {
 
     public ReceiverDashboardResponse getDashboard(String callerPK) throws SQLException {
         try (Connection conn = dataSource.getConnection()) {
-            checkCallerExists(conn, callerPK);
+            checkCallerAccess(conn, callerPK);
 
             int incomingCount = queryInt(conn,
                 "SELECT COUNT(*) FROM dbo.ShipmentAsset " +
@@ -110,13 +110,30 @@ public class ReceiverDashboardDAO {
         }
     }
 
-    private void checkCallerExists(Connection conn, String callerPK) throws SQLException {
+    private void checkCallerAccess(Connection conn, String callerPK) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT 1 FROM dbo.Users WHERE public_key = ?")) {
+                "SELECT role, account_status FROM dbo.Users WHERE public_key = ?")) {
             ps.setString(1, callerPK);
             try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) throw new SecurityException("Caller not recognised");
+                if (!rs.next()) {
+                    validateDashboardCaller(null, null);
+                    return;
+                }
+                validateDashboardCaller(
+                    rs.getString("role"), rs.getString("account_status"));
             }
+        }
+    }
+
+    static void validateDashboardCaller(String role, String accountStatus) {
+        if (role == null) {
+            throw new SecurityException("Caller not recognised");
+        }
+        if (!"ACTIVE".equals(accountStatus)) {
+            throw new SecurityException("ACTIVE account required");
+        }
+        if (!"RECEIVER".equals(role) && !"ADMIN".equals(role)) {
+            throw new SecurityException("RECEIVER or ADMIN role required");
         }
     }
 }

@@ -3,6 +3,7 @@ package com.alice.service;
 import com.alice.api.ApiClient;
 
 import java.io.IOException;
+import java.util.List;
 
 public class IntegrityService {
 
@@ -14,5 +15,9 @@ public class IntegrityService {
 
     public ApiClient.IntegrityCheckResult runIntegrityCheck(String callerPK) throws IOException {
         return apiClient.runIntegrityCheck(callerPK);
+    }
+
+    public List<ApiClient.IntegrityHistoryResult> getHistory(String callerPK) throws IOException {
+        return apiClient.getIntegrityHistory(callerPK);
     }
 }

@@ -5,9 +5,6 @@ import com.alice.model.User;
 import com.alice.service.AssetQueryService;
 import com.alice.service.AuthService;
 import com.alice.service.CourierDashboardService;
-import com.alice.service.CustodyService;
-import com.alice.service.DamageService;
-import com.alice.service.UserManagementService;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
@@ -15,11 +12,7 @@ import javafx.collections.ObservableList;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
-import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
-import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
-import javafx.scene.layout.VBox;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -28,7 +21,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
@@ -64,6 +56,7 @@ public class CourierDashboardController {
 
     @FXML private Label walletKeyLabel;
     @FXML private Label walletTxCountLabel;
+    @FXML private Label walletBackupLabel;
 
     @FXML private TextField searchField;
 
@@ -75,10 +68,7 @@ public class CourierDashboardController {
 
     private final ApiClient apiClient = new ApiClient();
     private final CourierDashboardService dashboardService = new CourierDashboardService(apiClient);
-    private final CustodyService custodyService = new CustodyService(apiClient);
-    private final DamageService damageService = new DamageService(apiClient);
     private final AssetQueryService assetQueryService = new AssetQueryService(apiClient);
-    private final UserManagementService userManagementService = new UserManagementService(apiClient);
 
     private final ObservableList<PackageRow> packageRows = FXCollections.observableArrayList();
     private final ObservableList<PickupRow> pickupRows = FXCollections.observableArrayList();
@@ -103,6 +93,7 @@ public class CourierDashboardController {
         String pk = user.getPublicKey();
         walletKeyLabel.setText(truncateKey(pk));
         walletStatusLabel.setText("Wallet: " + truncateKey(pk));
+        applyKeyStatus();
 
         setupTable();
         onRefresh();
@@ -134,6 +125,12 @@ public class CourierDashboardController {
                 setText(null);
             }
         });
+        packagesTable.setOnMouseClicked(event -> {
+            PackageRow row = packagesTable.getSelectionModel().getSelectedItem();
+            if (event.getClickCount() == 2 && row != null && !row.fullAssetId().isBlank()) {
+                openTrackAsset(row.fullAssetId());
+            }
+        });
 
         // Setup pickup table
         pickupTable.setItems(pickupRows);
@@ -151,7 +148,7 @@ public class CourierDashboardController {
                 btn.setOnAction(e -> {
                     PickupRow row = getTableView().getItems().get(getIndex());
                     if (row != null) {
-                        acceptCustodyForAsset(row.fullAssetId());
+                        openAcceptCustody(row.fullAssetId());
                     }
                 });
             }
@@ -181,31 +178,42 @@ public class CourierDashboardController {
     @FXML
     private void onSearch() {
         String query = searchField.getText().trim();
-        if (query.isEmpty()) {
-            onTrackAsset();
-        } else {
-            loadAsset(query, true);
-        }
+        openTrackAsset(query.isEmpty() ? null : query);
     }
 
     @FXML
     private void onAcceptCustody() {
-        nav("accept_custody.fxml");
+        PickupRow pickup = pickupTable.getSelectionModel().getSelectedItem();
+        PackageRow current = packagesTable.getSelectionModel().getSelectedItem();
+        String assetId = pickup != null ? pickup.fullAssetId()
+            : current != null ? current.fullAssetId() : null;
+        openAcceptCustody(assetId);
     }
 
     @FXML
     private void onReportDamage() {
-        nav("report_damage.fxml");
+        PackageRow current = packagesTable.getSelectionModel().getSelectedItem();
+        String query = searchField.getText() == null ? "" : searchField.getText().trim();
+        String assetId = current != null ? current.fullAssetId()
+            : looksLikeAssetId(query) ? query : null;
+        try {
+            ReportDamageController controller = App.loadScene("report_damage.fxml");
+            controller.setInitialAssetId(assetId);
+        } catch (Exception e) {
+            showError("Could not load Report Damage: " + e.getMessage());
+        }
     }
 
     @FXML
     private void onTrackAsset() {
-        nav("track_asset.fxml");
+        String query = searchField.getText().trim();
+        openTrackAsset(looksLikeAssetId(query) ? query : null);
     }
 
     @FXML
     private void onAuditTrail() {
-        nav("audit_trail.fxml");
+        String query = searchField.getText().trim();
+        openAuditTrail(looksLikeAssetId(query) ? query : null);
     }
 
     @FXML
@@ -230,6 +238,41 @@ public class CourierDashboardController {
         } catch (Exception e) {
             showError("Could not load screen " + fxml + ": " + e.getMessage());
         }
+    }
+
+    private void openTrackAsset(String assetId) {
+        try {
+            TrackAssetController controller = App.loadScene("track_asset.fxml");
+            if (assetId != null && !assetId.isBlank()) controller.loadAsset(assetId);
+        } catch (Exception e) {
+            showError("Could not load Track Asset: " + e.getMessage());
+        }
+    }
+
+    private void openAcceptCustody(String assetId) {
+        try {
+            CustodyController controller = App.loadScene("accept_custody.fxml");
+            if (assetId != null && !assetId.isBlank()) controller.setAssetId(assetId);
+        } catch (Exception e) {
+            showError("Could not load Accept Custody: " + e.getMessage());
+        }
+    }
+
+    private void openAuditTrail(String assetId) {
+        try {
+            AuditTrailController controller = App.loadScene("audit_trail.fxml");
+            if (assetId != null && !assetId.isBlank()) controller.loadAsset(assetId);
+        } catch (Exception e) {
+            showError("Could not load Audit Trail: " + e.getMessage());
+        }
+    }
+
+    private void applyKeyStatus() {
+        boolean loaded = AuthService.getCurrentPrivateKey() != null
+            && !AuthService.getCurrentPrivateKey().isBlank();
+        walletBackupLabel.setText(loaded ? "LOADED" : "NOT LOADED");
+        walletBackupLabel.getStyleClass().removeAll("badge-ok", "badge-warn", "badge-neutral");
+        walletBackupLabel.getStyleClass().add(loaded ? "badge-ok" : "badge-warn");
     }
 
     private void applyDashboard(ApiClient.CourierDashboardResult result) {
@@ -299,102 +342,6 @@ public class CourierDashboardController {
             "Metadata:\n" + status.metadataJson());
     }
 
-    /**
-     * Direct custody acceptance from table row - no asset ID typing needed.
-     * Queries asset status to get current holder (from) public key.
-     */
-    private void acceptCustodyForAsset(String assetId) {
-        User user = AuthService.getCurrentUser();
-        if (user == null) return;
-
-        setLoading("Loading asset details...");
-        runTask("asset-for-custody",
-            () -> assetQueryService.getAssetStatus(assetId, user.getPublicKey()),
-            status -> {
-                if (status == null) {
-                    showError("Asset not found: " + assetId);
-                    return;
-                }
-
-                // Check for private key - prompt if not available
-                String privateKeyCached = AuthService.getCurrentPrivateKey();
-                final String privateKey;
-                if (privateKeyCached == null || privateKeyCached.isEmpty()) {
-                    privateKey = promptForPrivateKey("Accept Custody");
-                    if (privateKey == null) return; // User cancelled
-                } else {
-                    privateKey = privateKeyCached;
-                }
-
-                String fromPublicKey = status.currentHolderPK();
-                if (fromPublicKey == null || fromPublicKey.isEmpty()) {
-                    showError("Could not determine current holder of this asset.");
-                    return;
-                }
-
-                // Show confirmation dialog with pre-populated info
-                Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-                confirm.setTitle("Confirm Custody Acceptance");
-                confirm.setHeaderText("Accept custody of " + shortAsset(assetId));
-                confirm.setContentText("From: " + status.holderName() + "\nStatus: " + status.currentStatus());
-
-                final String pk = privateKey;
-                confirm.showAndWait().ifPresent(response -> {
-                    if (response == ButtonType.OK) {
-                        runTask("accept-custody",
-                            () -> custodyService.acceptCustody(assetId, fromPublicKey, user.getPublicKey(), pk),
-                            txHash -> {
-                                showInfo("Custody Accepted", "Transaction hash:\n" + txHash);
-                                onRefresh();
-                            }
-                        );
-                    }
-                });
-            }
-        );
-    }
-
-    private void openDirectoryDialog(List<ApiClient.ManagedUserResult> users, String filter) {
-        String normalized = filter == null ? "" : filter.toLowerCase(Locale.ROOT);
-        ObservableList<DirectoryRow> rows = FXCollections.observableArrayList(
-            users.stream()
-                .filter(u -> normalized.isBlank()
-                    || u.username().toLowerCase(Locale.ROOT).contains(normalized)
-                    || u.friendlyName().toLowerCase(Locale.ROOT).contains(normalized))
-                .map(u -> new DirectoryRow(u.publicKey(), u.username(), u.friendlyName(), u.role()))
-                .toList());
-
-        TableView<DirectoryRow> table = new TableView<>(rows);
-        TableColumn<DirectoryRow, String> cName = new TableColumn<>("Name");
-        cName.setCellValueFactory(d -> new ReadOnlyStringWrapper(d.getValue().friendlyName()));
-        cName.setPrefWidth(160);
-        TableColumn<DirectoryRow, String> cUser = new TableColumn<>("Username");
-        cUser.setCellValueFactory(d -> new ReadOnlyStringWrapper(d.getValue().username()));
-        cUser.setPrefWidth(130);
-        TableColumn<DirectoryRow, String> cRole = new TableColumn<>("Role");
-        cRole.setCellValueFactory(d -> new ReadOnlyStringWrapper(d.getValue().role()));
-        cRole.setPrefWidth(100);
-        TableColumn<DirectoryRow, String> cKey = new TableColumn<>("Public key");
-        cKey.setCellValueFactory(d -> new ReadOnlyStringWrapper(truncateKey(d.getValue().publicKey())));
-        cKey.setPrefWidth(200);
-        table.getColumns().addAll(cName, cUser, cRole, cKey);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-
-        Button copy = new Button("Copy Public Key");
-        copy.setOnAction(e -> {
-            DirectoryRow row = table.getSelectionModel().getSelectedItem();
-            if (row != null) copyToClipboard(row.publicKey());
-        });
-
-        VBox body = new VBox(10, table, copy);
-        body.setPrefSize(660, 400);
-        Dialog<Void> dialog = new Dialog<>();
-        dialog.setTitle("Directory");
-        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-        dialog.getDialogPane().setContent(body);
-        dialog.showAndWait();
-    }
-
     private <T> void runTask(String name, Callable<T> work, Consumer<T> onSuccess) {
         Task<T> task = new Task<>() {
             @Override protected T call() throws Exception { return work.call(); }
@@ -438,120 +385,8 @@ public class CourierDashboardController {
         a.showAndWait();
     }
 
-    /**
-     * Prompts user for private key if not cached. Also offers to store it for future.
-     */
-    private String promptForPrivateKey(String operationTitle) {
-        Dialog<String> dialog = new Dialog<>();
-        dialog.setTitle("Private Key Required");
-        dialog.setHeaderText("Private key needed for " + operationTitle);
-        ButtonType submit = new ButtonType("Continue", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(submit, ButtonType.CANCEL);
-
-        TextArea keyField = new TextArea();
-        keyField.setPromptText("Paste your private key hex here...");
-        keyField.setPrefRowCount(3);
-        keyField.setWrapText(true);
-
-        CheckBox rememberBox = new CheckBox("Remember for future sessions (encrypted with password)");
-        rememberBox.setSelected(true);
-
-        VBox content = new VBox(10,
-            new Label("Your private key is needed to sign this transaction."),
-            keyField,
-            rememberBox
-        );
-        content.setPrefWidth(500);
-        dialog.getDialogPane().setContent(content);
-        dialog.setResultConverter(button -> {
-            if (button == submit) {
-                String key = keyField.getText().trim();
-                if (rememberBox.isSelected() && !key.isEmpty()) {
-                    AuthService.setSessionPrivateKey(key);
-                }
-                return key.isEmpty() ? null : key;
-            }
-            return null;
-        });
-
-        return dialog.showAndWait().orElse(null);
-    }
-
-    /**
-     * Shows directory picker and returns selected public key.
-     */
-    private Optional<String> showDirectoryPicker(List<ApiClient.ManagedUserResult> users, String title) {
-        Dialog<String> dialog = new Dialog<>();
-        dialog.setTitle(title);
-        ButtonType selectBtn = new ButtonType("Select", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(selectBtn, ButtonType.CANCEL);
-
-        ObservableList<DirectoryRow> rows = FXCollections.observableArrayList(
-            users.stream()
-                .map(u -> new DirectoryRow(u.publicKey(), u.username(), u.friendlyName(), u.role()))
-                .toList()
-        );
-
-        TableView<DirectoryRow> table = new TableView<>(rows);
-        TableColumn<DirectoryRow, String> cName = new TableColumn<>("Name");
-        cName.setCellValueFactory(d -> new ReadOnlyStringWrapper(d.getValue().friendlyName()));
-        cName.setPrefWidth(160);
-        TableColumn<DirectoryRow, String> cUser = new TableColumn<>("Username");
-        cUser.setCellValueFactory(d -> new ReadOnlyStringWrapper(d.getValue().username()));
-        cUser.setPrefWidth(130);
-        TableColumn<DirectoryRow, String> cRole = new TableColumn<>("Role");
-        cRole.setCellValueFactory(d -> new ReadOnlyStringWrapper(d.getValue().role()));
-        cRole.setPrefWidth(100);
-        TableColumn<DirectoryRow, String> cKey = new TableColumn<>("Public key");
-        cKey.setCellValueFactory(d -> new ReadOnlyStringWrapper(truncateKey(d.getValue().publicKey())));
-        cKey.setPrefWidth(200);
-        table.getColumns().addAll(cName, cUser, cRole, cKey);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-
-        // Double-click to select
-        table.setOnMouseClicked(e -> {
-            if (e.getClickCount() == 2 && table.getSelectionModel().getSelectedItem() != null) {
-                dialog.setResult(table.getSelectionModel().getSelectedItem().publicKey());
-                dialog.close();
-            }
-        });
-
-        VBox body = new VBox(10, table);
-        body.setPrefSize(660, 400);
-        dialog.getDialogPane().setContent(body);
-        dialog.setResultConverter(button -> {
-            if (button == selectBtn) {
-                DirectoryRow row = table.getSelectionModel().getSelectedItem();
-                return row != null ? row.publicKey() : null;
-            }
-            return null;
-        });
-
-        return dialog.showAndWait();
-    }
-
-    private GridPane formGrid() {
-        GridPane grid = new GridPane();
-        grid.setHgap(10); grid.setVgap(10); grid.setPrefWidth(620);
-        return grid;
-    }
-
-    private java.util.Optional<String> promptAssetId(String title) {
-        String current = searchField.getText().trim();
-        TextInputDialog dialog = new TextInputDialog(looksLikeAssetId(current) ? current : "");
-        dialog.setTitle(title); dialog.setHeaderText(null); dialog.setContentText("Asset ID:");
-        return dialog.showAndWait().map(String::trim).filter(v -> !v.isEmpty());
-    }
-
     private boolean looksLikeAssetId(String value) {
         return value.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
-    }
-
-    private void copyToClipboard(String value) {
-        ClipboardContent content = new ClipboardContent();
-        content.putString(value);
-        Clipboard.getSystemClipboard().setContent(content);
-        messageLabel.setText("Copied to clipboard");
     }
 
     private String initials(User user) {
@@ -603,13 +438,11 @@ public class CourierDashboardController {
         };
     }
 
-    private record CustodyInput(String assetId, String fromPK) {}
-    private record DamageInput(String assetId, String description) {}
     private record AssetBundle(ApiClient.AssetStatusResult status, List<ApiClient.AuditEntryResult> trail) {}
-    private record DirectoryRow(String publicKey, String username, String friendlyName, String role) {}
 
     private record PackageRow(
         String assetId,
+        String fullAssetId,
         String sender,
         String receiver,
         String status,
@@ -625,6 +458,7 @@ public class CourierDashboardController {
                     .format(DateTimeFormatter.ofPattern("MMM d, HH:mm"));
             return new PackageRow(
                 assetShort,
+                r.assetId() == null ? "" : r.assetId(),
                 r.senderName() != null ? r.senderName() : "",
                 r.receiverName() != null ? r.receiverName() : "",
                 r.currentStatus() != null ? r.currentStatus() : "",

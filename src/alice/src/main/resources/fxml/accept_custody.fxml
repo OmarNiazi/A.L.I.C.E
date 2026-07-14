@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.*?>
@@ -16,7 +16,7 @@
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="_" styleClass="win-btn"/>
         <Button text="[ ]" styleClass="win-btn"/>
-        <Button text="X" styleClass="win-btn win-btn-close" onAction="#onSidebarLogout"/>
+        <Button text="X" styleClass="win-btn,win-btn-close" onAction="#onSidebarLogout"/>
     </HBox>
 
     <!-- Menubar -->
@@ -37,7 +37,7 @@
                     <Label fx:id="userInitialsLabel" text="AK" styleClass="brand-icon" style="-fx-min-width: 32; -fx-max-width: 32; -fx-min-height: 32; -fx-max-height: 32; -fx-font-size: 14px;"/>
                     <VBox>
                         <Label fx:id="userNameLabel" text="Ahmad Kazmi" styleClass="field-label" style="-fx-font-weight: bold;"/>
-                        <Label text="ADMIN" styleClass="badge badge-accent"/>
+                        <Label fx:id="userRoleLabel" text="COURIER" styleClass="badge,badge-accent"/>
                     </VBox>
                 </HBox>
             </VBox>
@@ -59,15 +59,15 @@
                     </HBox>
 
                     <Label text="OPERATIONS" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
-                    <HBox styleClass="step-item" onMouseClicked="#onInitiateShipment" style="-fx-cursor: hand;">
+                    <HBox fx:id="initiateShipmentItem" styleClass="step-item" onMouseClicked="#onInitiateShipment" style="-fx-cursor: hand;">
                         <Label text="[PKG]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="Initiate Shipment" styleClass="step-label"/>
                     </HBox>
-                    <HBox styleClass="step-item step-item-active" style="-fx-border-color: transparent transparent transparent -alice-accent; -fx-border-width: 0 0 0 3;">
+                    <HBox styleClass="step-item,step-item-active" style="-fx-border-color: transparent transparent transparent -alice-accent; -fx-border-width: 0 0 0 3;">
                         <Label text="[CST]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="Accept Custody" styleClass="step-label"/>
                     </HBox>
-                    <HBox styleClass="step-item" onMouseClicked="#onMyShipments" style="-fx-cursor: hand;">
+                    <HBox fx:id="myShipmentsItem" styleClass="step-item" onMouseClicked="#onMyShipments" style="-fx-cursor: hand;">
                         <Label text="[TXN]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="My Shipments" styleClass="step-label"/>
                     </HBox>
@@ -128,9 +128,12 @@
                         <Label text="Asset ID" styleClass="field-label"/>
                         <TextField fx:id="assetIdField" promptText="PKG-XXXX-XXXX"/>
                     </VBox>
-                    <Button text="Lookup Asset" styleClass="btn-primary" onAction="#onLookupAsset" prefHeight="32"/>
+                    <Button fx:id="lookupButton" text="Lookup Asset" styleClass="btn-primary" onAction="#onLookupAsset" prefHeight="32"/>
+                    <ProgressIndicator fx:id="progressIndicator" prefWidth="28" prefHeight="28" visible="false" managed="false"/>
                 </HBox>
             </VBox>
+
+            <Label fx:id="errorLabel" styleClass="error-label" wrapText="true" visible="false" managed="false"/>
 
             <!-- Asset Details (Shown after lookup) -->
             <VBox fx:id="assetDetailsBox" spacing="15">
@@ -143,7 +146,7 @@
                         <Label fx:id="currentHolderLabel" text="-" styleClass="step-label" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
                         
                         <Label text="Current Status:" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
-                        <Label fx:id="currentStatusLabel" text="-" styleClass="badge badge-info" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                        <Label fx:id="currentStatusLabel" text="-" styleClass="badge,badge-info" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
                     </GridPane>
                 </VBox>
 
@@ -166,7 +169,7 @@
                         <Label fx:id="previewToPkLabel" text="-" styleClass="mono" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
 
                         <Label text="timestamp" styleClass="mono" GridPane.columnIndex="0" GridPane.rowIndex="4"/>
-                        <Label fx:id="previewTimestampLabel" text="(NTP at sign)" styleClass="mono" GridPane.columnIndex="1" GridPane.rowIndex="4"/>
+                        <Label text="(set at sign)" styleClass="mono" GridPane.columnIndex="1" GridPane.rowIndex="4"/>
 
                         <Label text="signature" styleClass="mono" GridPane.columnIndex="0" GridPane.rowIndex="5"/>
                         <Label fx:id="previewSignatureLabel" text="(EC-DSA on payload)" styleClass="mono" GridPane.columnIndex="1" GridPane.rowIndex="5"/>
@@ -174,7 +177,7 @@
                 </VBox>
 
                 <HBox spacing="10" alignment="CENTER_RIGHT">
-                     <Button text="Sign &amp; Accept Custody" styleClass="btn-primary" prefHeight="40" prefWidth="250" style="-fx-font-size: 14px;" onAction="#onAcceptCustody"/>
+                     <Button fx:id="acceptButton" text="Sign &amp; Accept Custody" styleClass="btn-primary" prefHeight="40" prefWidth="250" style="-fx-font-size: 14px;" onAction="#onAcceptCustody"/>
                 </HBox>
             </VBox>
         </VBox>
@@ -184,7 +187,7 @@
     <HBox styleClass="statusbar">
         <HBox styleClass="status-cell">
             <Region styleClass="status-dot"/>
-            <Label text="Ready"/>
+            <Label fx:id="statusMessageLabel" text="Ready"/>
         </HBox>
         <HBox styleClass="status-cell">
             <Label text="Wallet: "/>
@@ -199,5 +202,3 @@
         </HBox>
     </HBox>
 </VBox>
-
-

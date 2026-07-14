@@ -31,15 +31,21 @@ public class DashboardController {
         try (Connection conn = dataSource.getConnection()) {
             // Role check: only ADMINs can see the global dashboard
             String role = null;
-            try (PreparedStatement ps = conn.prepareStatement("SELECT role FROM dbo.Users WHERE public_key = ?")) {
+            String accountStatus = null;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT role, account_status FROM dbo.Users WHERE public_key = ?")) {
                 ps.setString(1, callerPK);
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) role = rs.getString("role");
+                    if (rs.next()) {
+                        role = rs.getString("role");
+                        accountStatus = rs.getString("account_status");
+                    }
                 }
             }
 
-            if (!"ADMIN".equals(role)) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Access denied: ADMIN role required");
+            if (!isActiveAdmin(role, accountStatus)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body("Access denied: ACTIVE ADMIN account required");
             }
 
             return ResponseEntity.ok(dashboardDAO.getDashboardSummary());
@@ -55,15 +61,21 @@ public class DashboardController {
         try (Connection conn = dataSource.getConnection()) {
             // Role check: only ADMINs can see the directory
             String role = null;
-            try (PreparedStatement ps = conn.prepareStatement("SELECT role FROM dbo.Users WHERE public_key = ?")) {
+            String accountStatus = null;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT role, account_status FROM dbo.Users WHERE public_key = ?")) {
                 ps.setString(1, callerPK);
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) role = rs.getString("role");
+                    if (rs.next()) {
+                        role = rs.getString("role");
+                        accountStatus = rs.getString("account_status");
+                    }
                 }
             }
 
-            if (!"ADMIN".equals(role)) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Access denied: ADMIN role required");
+            if (!isActiveAdmin(role, accountStatus)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body("Access denied: ACTIVE ADMIN account required");
             }
 
             return ResponseEntity.ok(dashboardDAO.getDirectory());
@@ -72,5 +84,9 @@ public class DashboardController {
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(e.getMessage());
         }
+    }
+
+    static boolean isActiveAdmin(String role, String accountStatus) {
+        return "ADMIN".equals(role) && "ACTIVE".equals(accountStatus);
     }
 }

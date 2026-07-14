@@ -601,9 +601,7 @@
 
 /* Segmented progress style */
 .progress-bar-segmented > .bar {
-    -fx-background-color: repeat, -alice-accent;
-    -fx-background-image: linear-gradient(to right, transparent 80%, #ffffff 80%);
-    -fx-background-size: 15px 100%;
+    -fx-background-color: linear-gradient(to right, -alice-accent, -alice-accent-hi);
 }
 
 .chain-node {

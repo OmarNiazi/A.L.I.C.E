@@ -8,6 +8,10 @@ Architecture and design reference for the Java implementation. Source `.puml` di
 
 A.L.I.C.E. is a delivery management company application. One Azure SQL Database is the central source of truth. Desktop clients do **not** connect to Azure SQL directly for new features; they call the `alice-api` REST API, and the API owns JDBC access to Azure SQL.
 
+The desktop defaults to the production App Service URL. Set JVM property
+`alice.api.baseUrl` or environment variable `ALICE_API_BASE_URL` (in that precedence
+order) to target a local/staging API without editing source.
+
 ```
    Desktop / ConsoleApp
    (JavaFX app or text runner)
@@ -25,12 +29,15 @@ A.L.I.C.E. is a delivery management company application. One Azure SQL Database 
 
 | Role | Who | UC Access |
 |---|---|---|
-| `ADMIN` | 3 developers | All 12 UCs — full system access |
+| `ADMIN` | 3 developers | Full administrative access; an ACTIVE admin is also accepted by operational sender/courier/receiver workflows where explicitly documented |
 | `SENDER` | Company staff | UC-03, UC-09, UC-10 |
 | `COURIER` | Delivery personnel | UC-04, UC-06, UC-09, UC-10 |
 | `RECEIVER` | Recipients | UC-05, UC-06, UC-09, UC-10 |
 
-Role is stored in the `users` table and loaded at login (UC-02). Controllers check the active session's role before exposing operations.
+Role and account status are stored in `Users` and loaded/validated at the relevant
+boundary. Self-registration creates only SENDER, COURIER, or RECEIVER accounts;
+ADMIN is assigned by an existing administrator. Operational APIs revalidate role,
+ACTIVE status, shipment relationship, and state instead of trusting GUI visibility.
 
 **Effect on P2P / NetworkService:** Because all clients share one central database, node-to-node sync (UC-07) and block broadcasting via `NetworkService` are not required for the base implementation. `NetworkService` is retained in the design for architectural completeness but is low priority for the initial build.
 
@@ -53,24 +60,25 @@ Role is stored in the `users` table and loaded at login (UC-02). Controllers che
 
 | UC | Name | Status |
 |---|---|---|
-| UC-01 | Generate Cryptographic Wallet | Partial — key pair generated at registration; no dedicated wallet screen |
+| UC-01 | Generate Cryptographic Wallet | **Done via registration** — API generates the key pair; GUI displays it and requires encrypted local/manual backup handling |
 | UC-02 | Authenticate Session | **Done** — login screen + username/password auth (see deviation below) |
-| UC-03 | Initiate Shipment | **Done (console + REST API)** — desktop signs transaction; API persists shipment, block, ledger row |
-| UC-04 | Accept Custody | **Done (console + REST API)** — courier signs CustodyTransferTransaction; API state-guards with UPDLOCK, updates holder + status, persists Block/LedgerTransaction/CustodyRecord |
-| UC-05 | Confirm Delivery | **Done (console + REST API)** — receiver signs DeliveryTransaction; API state-guards with UPDLOCK (IN_TRANSIT + intended receiver check), updates status/damage flag/holder, persists Block/LedgerTransaction/DeliveryReceipt |
-| UC-06 | Report Damage | **Done (console + REST API)** — reporter signs DamageReportTransaction; API state-guards with UPDLOCK (IN_TRANSIT or DAMAGED + caller == holder), transitions to DAMAGED/DELIVERED_DAMAGED, sets is_damaged=1, persists Block/LedgerTransaction/DamageAssessment. DeliveryDAO extended to accept DAMAGED as valid starting status for UC-05 (forces DELIVERED_DAMAGED outcome) |
+| UC-03 | Initiate Shipment | **Done (GUI + console + REST API)** — active SENDER/ADMIN signs; API requires a distinct active RECEIVER/ADMIN, then persists shipment, block and ledger row |
+| UC-04 | Accept Custody | **Done (GUI + console + REST API)** — active COURIER/ADMIN context and recipient validation; distinct parties/current-holder/state guards; signed transfer persists Block/LedgerTransaction/CustodyRecord |
+| UC-05 | Confirm Delivery | **Done (GUI + console + REST API)** — intended receiver signs from IN_TRANSIT or DAMAGED; API validates the requested DELIVERED versus DELIVERED_DAMAGED status against persisted state |
+| UC-06 | Report Damage | **Done (GUI + console + REST API)** — current holder or in-transit intended receiver may report; IN_TRANSIT becomes DAMAGED and post-delivery DELIVERED becomes DELIVERED_DAMAGED |
 | UC-07 | Node Sync / Broadcast | Deprioritised — not needed with central DB model |
-| UC-08 | Register User | **Done** — registration screen with key pair generation |
-| UC-09 | Get Asset Status | **Done (console + REST API)** — ADMIN/full-party access check, `sp_GetAssetStatus`, desktop `AssetQueryService` |
-| UC-10 | View Audit Trail | **Done (console + REST API)** — ADMIN/full-party access check, `sp_GetAssetTrail`, desktop `AssetQueryService` |
-| UC-11 | Run Integrity Check | **Done (console + REST API)** — ADMIN-only integrity controller/DAO, writes `IntegrityCheckLog`, desktop `IntegrityService` |
-| UC-12 | Admin: Manage Users | **Done (console + REST API)** — ADMIN-only list users, update role, update account status (`ACTIVE`/`SUSPENDED`) |
+| UC-08 | Register User | **Done** — three-step SENDER/COURIER/RECEIVER self-registration with key generation, encrypted local storage and manual backup |
+| UC-09 | Get Asset Status | **Done (GUI + console + REST API)** — ADMIN/full-party access check, `sp_GetAssetStatus`, desktop `AssetQueryService` |
+| UC-10 | View Audit Trail | **Done (GUI + console + REST API)** — ADMIN/full-party access check, `sp_GetAssetTrail`, desktop `AssetQueryService` |
+| UC-11 | Run Integrity Check | **Done (GUI + console + REST API)** — ADMIN-only integrity controller/DAO, writes `IntegrityCheckLog`, exposes newest-first history, desktop `IntegrityService` |
+| UC-12 | Admin: Manage Users | **Done (GUI + console + REST API)** — ADMIN-only list users, update role, update account status (`ACTIVE`/`SUSPENDED`) |
 
 ---
 
 ## GUI Account & UX Requirements
 
-Screens and data needed for a usable JavaFX GUI, per role. Recorded here so the backend gaps are visible before GUI work starts.
+The JavaFX GUI is implemented across 16 active screens; the detailed inventory and
+runtime behavior live in [areas/gui.md](areas/gui.md).
 
 ### Profile screen (all roles)
 
@@ -78,7 +86,7 @@ Screens and data needed for a usable JavaFX GUI, per role. Recorded here so the 
 |---|---|---|
 | Username, friendly name, role | Returned at login — in session state | No extra API call needed |
 | Public key | Session state | Display truncated + copy-to-clipboard button |
-| Private key | **Local file only — never the server** | GUI reads the `.txt` the user saved at registration. Show "Key loaded" / "Key not loaded" status indicator. Prompt to load if missing. |
+| Private key | **Local encrypted store/manual backup — never the server** | Login attempts password-based auto-load; Profile accepts `.key`/`.txt`, verifies the wallet match and caches it for the session |
 
 Private key is never stored in the DB by design (ADR-002). The GUI must manage it locally.
 
@@ -101,11 +109,13 @@ The landing screen after login should answer the role's obvious question immedia
 
 | Role | Question | DB query | API endpoint needed |
 |---|---|---|---|
-| SENDER | Where are my shipments? | `ShipmentAsset WHERE sender_public_key = pk` | Not yet built |
-| COURIER | What am I holding right now? | `sp_GetMyAssets(@pk)` — WHERE `current_holder_public_key = pk` | Not yet built |
-| RECEIVER | What's coming to me? | `ShipmentAsset WHERE intended_receiver_public_key = pk` | Not yet built |
+| SENDER | Where are my shipments? | `ShipmentAsset WHERE sender_public_key = pk` | `GET /api/sender/shipments` — complete newest-first list |
+| COURIER | What am I holding or able to pick up? | current-holder rows plus global `CREATED` rows | `GET /api/courier/dashboard` |
+| RECEIVER | What's coming to me? | `ShipmentAsset WHERE intended_receiver_public_key = pk` | `GET /api/receiver/dashboard` |
 
-`sp_GetMyAssets` already exists and covers the COURIER case. SENDER and RECEIVER need new queries (no stored procedure). All three need new read API endpoints — natural deliverables of UC-09/UC-10.
+All three role dashboards are API-backed. The dedicated sender shipment endpoint
+returns the complete list; dashboard endpoints return metrics plus bounded recent
+rows for landing-screen use.
 
 Each row in the dashboard list should be drillable to a **Shipment Detail** screen showing full status + audit trail (UC-09 + UC-10 combined).
 
@@ -147,11 +157,13 @@ All raw data is already being written correctly. Gaps are in the API layer, not 
 
 | GUI feature | DB has it? | API has it? |
 |---|---|---|
-| Asset status by ID | Yes — `sp_GetAssetStatus` | No — UC-09 not started |
-| Full audit trail by ID | Yes — `sp_GetAssetTrail` | No — UC-10 not started |
-| My assets (COURIER, current holder) | Yes — `sp_GetMyAssets` | No |
-| My sent shipments (SENDER) | Yes — query on `sender_public_key` | No |
-| Incoming shipments (RECEIVER) | Yes — query on `intended_receiver_public_key` | No |
+| Asset status by ID | Yes — `sp_GetAssetStatus` | Yes — `GET /api/shipments/{assetId}/status` |
+| Full audit trail by ID | Yes — `sp_GetAssetTrail` | Yes — `GET /api/shipments/{assetId}/trail` |
+| Courier held/pickup rows | Yes — `ShipmentAsset` queries | Yes — `GET /api/courier/dashboard` |
+| My sent shipments (SENDER) | Yes — query on `sender_public_key` | Yes — `GET /api/sender/shipments` |
+| Incoming shipments (RECEIVER) | Yes — query on `intended_receiver_public_key` | Yes — `GET /api/receiver/dashboard` |
+| Pre-transfer custody context (COURIER/ADMIN) | Yes — `ShipmentAsset` + `Users` joins | Yes — `GET /api/shipments/custody/context/{assetId}` |
+| Integrity-check history (ADMIN) | Yes — `IntegrityCheckLog` | Yes — `GET /api/integrity/history` |
 | Address book | Yes — `IdentityAlias` table | No — UC-11 not started |
 | Change password / profile | No stored proc | No |
 
@@ -178,7 +190,7 @@ Responsibilities:
 | Desktop service | Build domain transaction, load/use private key, sign payload, call `ApiClient` |
 | `ApiClient` | Serialize DTO, call exact API route, preserve HTTP status and response body on failure |
 | API controller | Validate request boundary, return meaningful 4xx/5xx responses |
-| API DAO | Persist rows in FK-safe order using transactions |
+| API DAO | Rebuild/verify canonical signed payloads, enforce state/party rules, and persist rows in FK-safe transactions |
 | Domain classes | Define canonical payload/hash/signature formulas |
 
 Checklist for every API-backed UC:
@@ -193,9 +205,16 @@ Checklist for every API-backed UC:
 8. Update `docs/areas/api.md`, `docs/areas/console-app.md`, and this UC status table.
 9. After deploy, verify Azure Log stream shows the expected request and status.
 
-Public keys are stored full-length in `Users.public_key VARCHAR(200)` (182-char secp256r1 X.509 DER hex + 18-char margin). API-side ECDSA verification is unblocked but not yet enforced — when UC-04..UC-06 add `CryptoUtil.verify` checks, they can rely on the stored key being decodable.
+Public keys are stored full-length in `Users.public_key VARCHAR(200)` (182-char
+secp256r1 X.509 DER hex + 18-char margin). For UC-03 through UC-06, the API rebuilds
+the canonical payload from request fields, compares it with the submitted payload,
+and verifies the `SHA256withECDSA` signature against the acting wallet before any DB
+mutation. Integrity checks therefore operate on field-bound, authenticated ledger
+transactions rather than arbitrary client hashes.
 
 Pre-existing seed admins (`alice/bob/charlie/omar`) use 130-char placeholder keys (`'04' + 'X'*128`) and are NOT decodable as DER. They are login-only test users. Any UC requiring signature verification must use a freshly registered user.
+For an operational admin with a real signing key, self-register an allowed role and
+have an existing admin promote that account through Manage Users.
 
 ## Design Deviations
 
@@ -223,11 +242,12 @@ All clients share one central SQL Server, so node-to-node sync (UC-07) and block
 | Password hashing | SHA-256 via `java.security.MessageDigest`, lowercase 64-char hex |
 | Key pair algorithm | EC secp256r1 via `java.security.KeyPairGenerator` (NIST P-256) |
 | Public key storage | Hex-encoded X.509 DER, full-length 182 chars (`VARCHAR(200)`, 18-char margin) |
-| Private key delivery | Saved to `.txt` file by user at registration — never stored in DB |
+| Private key delivery | One-time registration response; per-account AES-GCM files under `~/.alice/keys/` plus manual `.key` backup; never stored in DB/API |
+| API base URL | JVM `alice.api.baseUrl` > `ALICE_API_BASE_URL` > production Azure default |
 | Scene navigation | `App.loadScene("screen.fxml")` — static method, CSS auto-applied |
 | Session state | `AuthService.getCurrentUser()` — static field, cleared on logout |
 | DB connection | New desktop flows use `ApiClient` -> `alice-api`; `DBConnection.get()` remains for legacy DAO tests/direct fallback |
-| Run method | `mvn javafx:run` only — direct IntelliJ run breaks JavaFX module path |
+| Run method | `.\mvnw javafx:run` only — direct IntelliJ run breaks JavaFX module path |
 
 ---
 

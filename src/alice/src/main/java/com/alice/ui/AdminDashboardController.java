@@ -113,6 +113,12 @@ public class AdminDashboardController {
         routeColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().route()));
         timestampColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().timestamp()));
         statusColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().status()));
+        ledgerTable.setOnMouseClicked(event -> {
+            LedgerRow row = ledgerTable.getSelectionModel().getSelectedItem();
+            if (event.getClickCount() == 2 && row != null && !row.fullAssetId().isBlank()) {
+                openTrackAsset(row.fullAssetId());
+            }
+        });
     }
 
     @FXML
@@ -141,7 +147,7 @@ public class AdminDashboardController {
         if (query.isEmpty()) {
             onTrackAsset();
         } else if (looksLikeAssetId(query)) {
-            loadAsset(query, true);
+            openTrackAsset(query);
         } else {
             openDirectory(query);
         }
@@ -182,12 +188,14 @@ public class AdminDashboardController {
 
     @FXML
     private void onTrackAsset() {
-        promptAssetId("Track Asset").ifPresent(assetId -> loadAsset(assetId, true));
+        String assetId = searchField.getText().trim();
+        openTrackAsset(looksLikeAssetId(assetId) ? assetId : null);
     }
 
     @FXML
     private void onAuditTrail() {
-        promptAssetId("View Audit Trail").ifPresent(assetId -> loadAsset(assetId, false));
+        String assetId = searchField.getText().trim();
+        openAuditTrail(looksLikeAssetId(assetId) ? assetId : null);
     }
 
     @FXML
@@ -203,30 +211,7 @@ public class AdminDashboardController {
 
     @FXML
     private void onProfile() {
-        User user = AuthService.getCurrentUser();
-        if (user == null) return;
-
-        Dialog<Void> dialog = new Dialog<>();
-        dialog.setTitle("My Profile");
-        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-
-        TextArea publicKey = new TextArea(user.getPublicKey());
-        publicKey.setEditable(false);
-        publicKey.setWrapText(true);
-        publicKey.setPrefRowCount(4);
-        Button copy = new Button("Copy Public Key");
-        copy.setOnAction(event -> copyToClipboard(user.getPublicKey()));
-
-        VBox body = new VBox(10,
-            new Label(user.getFriendlyName() + " (" + user.getUsername() + ")"),
-            new Label("Role: " + user.getRole().name()),
-            new Label("Public key"),
-            publicKey,
-            copy
-        );
-        body.setPrefWidth(560);
-        dialog.getDialogPane().setContent(body);
-        dialog.showAndWait();
+        nav("profile.fxml");
     }
 
     @FXML
@@ -323,7 +308,30 @@ public class AdminDashboardController {
     }
 
     private void openDirectory(String filter) {
-        loadUsers("Directory", users -> openDirectoryDialog(users, filter));
+        try {
+            DirectoryController controller = App.loadScene("directory.fxml");
+            controller.setInitialQuery(filter);
+        } catch (Exception e) {
+            showError("Could not load Directory: " + e.getMessage());
+        }
+    }
+
+    private void openTrackAsset(String assetId) {
+        try {
+            TrackAssetController controller = App.loadScene("track_asset.fxml");
+            if (assetId != null && !assetId.isBlank()) controller.loadAsset(assetId);
+        } catch (Exception e) {
+            showError("Could not load Track Asset: " + e.getMessage());
+        }
+    }
+
+    private void openAuditTrail(String assetId) {
+        try {
+            AuditTrailController controller = App.loadScene("audit_trail.fxml");
+            if (assetId != null && !assetId.isBlank()) controller.loadAsset(assetId);
+        } catch (Exception e) {
+            showError("Could not load Audit Trail: " + e.getMessage());
+        }
     }
 
     private void loadUsers(String title, Consumer<List<ApiClient.ManagedUserResult>> onSuccess) {
@@ -609,7 +617,8 @@ public class AdminDashboardController {
         String asset,
         String route,
         String timestamp,
-        String status
+        String status,
+        String fullAssetId
     ) {
         static LedgerRow from(ApiClient.DashboardLedgerResult entry) {
             String receiver = entry.receiverName() == null || entry.receiverName().isBlank()
@@ -621,7 +630,8 @@ public class AdminDashboardController {
                 shortAssetStatic(entry.assetId()),
                 entry.senderName() + receiver,
                 formatTimeStatic(entry.txTimestamp()),
-                entry.status()
+                entry.status(),
+                entry.assetId() == null ? "" : entry.assetId()
             );
         }
 
@@ -635,7 +645,8 @@ public class AdminDashboardController {
                 shortAssetStatic(assetId),
                 entry.senderName() + receiver,
                 formatTimeStatic(entry.txTimestamp()),
-                "OK"
+                "OK",
+                assetId == null ? "" : assetId
             );
         }
 

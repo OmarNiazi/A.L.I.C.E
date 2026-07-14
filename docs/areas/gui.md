@@ -8,20 +8,33 @@ Source mockups: `A.L.I.C.E. — JavaFX GUI Mockups (Print).pdf` and the Claude D
 
 ## Screens Overview
 
-The mockup defines these screens:
+The current application has 16 active screens. Every active FXML/controller pair is
+wired into navigation and backed by the service/API layer where it needs remote
+data. `wallet_generation.fxml` also loads successfully, but it is dormant legacy:
+wallet generation and backup now happen inside the three-step registration screen.
 
-| Screen | Mockup Size | Menu Bar | Sidebar | Use Cases |
-|---|---|---|---|---|
-| Login | 460 × 560 (compact) | No | No | UC-02 |
-| Register | 1100 × 720 | No (has toolbar) | Stepper panel | UC-01, UC-08 |
-| Admin Dashboard | 1100 × 720 | Yes | Yes | Overview |
-| Sender Dashboard | 1100 × 720 | Yes | Yes | Overview |
-| Profile | 1100 × 720 | Yes | Yes | Account info |
-| Directory | 1100 × 720 | Yes | Yes | User search |
-| Initiate Shipment | 1100 × 720 | Yes | Yes | UC-03 |
-| Integrity Check | 1100 × 720 | Yes | Yes | UC-11 |
+| Screen | FXML / controller | Access and implemented behavior | Status |
+|---|---|---|---|
+| Login | `login.fxml` / `LoginController` | Username/password login, remembered username, role-based dashboard routing | Active |
+| Register | `register.fxml` / `RegisterController` | SENDER/COURIER/RECEIVER self-registration, wallet display, encrypted local storage and manual backup | Active |
+| Admin Dashboard | `admin_dashboard.fxml` / `AdminDashboardController` | Live global metrics, ledger activity, chain tip and operations navigation | Active |
+| Sender Dashboard | `sender_dashboard.fxml` / `SenderDashboardController` | Live sender metrics, recent shipments and drill-down actions | Active |
+| Courier Dashboard | `courier_dashboard.fxml` / `CourierDashboardController` | Held packages, global CREATED pickups, custody and damage actions | Active |
+| Receiver Dashboard | `receiver_dashboard.fxml` / `ReceiverDashboardController` | Incoming packages, damage-first action and final delivery action | Active |
+| Directory | `directory.fxml` / `DirectoryController` | User search/filter/export; ADMIN role/status management; recipient hand-off | Active |
+| Profile | `profile.fxml` / `ProfileController` | Identity, live role statistics, account metadata and signing-key loading | Active |
+| Initiate Shipment | `initiate_shipment.fxml` / `ShipmentController` | Active RECEIVER/ADMIN picker, local signing and API submission | Active |
+| Accept Custody | `accept_custody.fxml` / `CustodyController` | Eligible context lookup, local signing and custody transfer | Active |
+| Confirm Delivery | `confirm_delivery.fxml` / `ConfirmDeliveryController` | Intended-receiver/state validation, optional damage-first flow and final signing | Active |
+| Report Damage | `report_damage.fxml` / `ReportDamageController` | Signed damage report for an eligible holder/intended receiver | Active |
+| Track Asset | `track_asset.fxml` / `TrackAssetController` | Authorized live status lookup and contextual actions | Active |
+| Audit Trail | `audit_trail.fxml` / `AuditTrailController` | Authorized ledger history with track/custody/damage hand-offs | Active |
+| My Shipments | `my_shipments.fxml` / `MyShipmentsController` | Complete sender list, filtering and drill-down actions | Active |
+| Integrity Check | `integrity_check.fxml` / `IntegrityCheckController` | ADMIN check execution, persisted history and CSV export | Active |
+| Wallet Generation | `wallet_generation.fxml` / `WalletGenerationController` | Superseded by registration; not linked from active navigation | Dormant legacy |
 
-Every screen shares the same chrome (titlebar, status bar) and visual language. The login screen is compact (no sidebar, no menu bar); all others are full-size with sidebar navigation.
+The login screen is compact and has no sidebar. Registration uses a stepper panel;
+the authenticated workspaces use the shared full-size chrome and role-aware sidebar.
 
 ---
 
@@ -284,17 +297,25 @@ Using `setManaged(false)` (not just `setVisible(false)`) ensures the label colla
 
 ## Scene Navigation & Window Sizing
 
-`App.loadScene(fxml)` loads a scene, attaches `styles.css`, and resizes the stage to fit:
+`App.loadScene(fxml)` validates the resource, loads the scene, applies shared CSS and
+the central title/minimum-size mapping, then returns the controller for contextual
+handoffs such as a selected asset ID:
 
 ```java
-public static void loadScene(String fxml) throws Exception {
-    FXMLLoader loader = new FXMLLoader(App.class.getResource("/fxml/" + fxml));
+public static <T> T loadScene(String fxml) throws Exception {
+    URL resource = App.class.getResource("/fxml/" + fxml);
+    if (resource == null) throw new FileNotFoundException(fxml);
+    FXMLLoader loader = new FXMLLoader(resource);
     Parent root = loader.load();
     Scene scene = new Scene(root);
     scene.getStylesheets().add(App.class.getResource("/css/styles.css").toExternalForm());
     primaryStage.setScene(scene);
+    primaryStage.setTitle(titleFor(fxml));
+    primaryStage.setMinWidth("login.fxml".equals(fxml) ? 460 : 900);
+    primaryStage.setMinHeight("login.fxml".equals(fxml) ? 560 : 600);
     primaryStage.sizeToScene();
     primaryStage.centerOnScreen();
+    return loader.getController();
 }
 ```
 
@@ -324,8 +345,8 @@ src/alice/src/main/java/com/alice/ui/App.java
 7. **Status bar** — HBox `.statusbar`: green dot + connection text | spacer | version
 
 ### Controller highlights
-- `initialize()` hides the error label and auto-focuses the username field
-- `onLogin()` validates, calls `AuthService.login()`, routes by role via `App.loadScene()`
+- `initialize()` hides the error label, restores the remembered username, and focuses the appropriate field
+- `onLogin()` validates, runs `AuthService.login()` in a JavaFX `Task`, then routes by role via `App.loadScene()`
 - `onRegister()` navigates to `register.fxml`
 - `onCancel()` calls `Platform.exit()`
 - Enter key in either text field triggers `onLogin` (via `onAction="#onLogin"` in FXML)
@@ -342,11 +363,33 @@ Functional wiring:
 - `CustodyService` powers the Accept Custody dialog.
 - `AssetQueryService` powers Track Asset, Audit Trail, and asset-ID searches.
 
-All network calls run in JavaFX `Task`s so the UI thread stays responsive during Azure/API latency. Private-key actions prompt for a key because login only restores username/password session state; `AuthService.getCurrentPrivateKey()` is available only immediately after registration.
+### Asynchronous work and signing-key lifecycle
+
+All network-backed actions on active screens run in daemon JavaFX `Task`s. Buttons,
+progress indicators and status labels expose the running state; success/failure
+handlers update controls on the JavaFX thread. Controllers do not perform HTTP or
+JDBC calls directly on the UI thread.
+
+Private keys remain client-side:
+
+- Registration receives the private key once, caches it for the registration flow,
+  attempts to store an AES-256-GCM encrypted copy at
+  `~/.alice/keys/<sha256-public-key>.dat`, and requires a separate plaintext `.key`
+  backup before completion. Account-specific files let multiple local users coexist.
+  A local-store failure does not discard the one-time key; the UI warns the user to
+  save the manual backup.
+- Login uses the entered password to auto-decrypt only that account's local key,
+  then verifies that it derives the signed-in public key before caching it. A matching
+  legacy `~/.alice/keystore.dat` is migrated safely without deleting the source.
+- Profile can load a `.key` or `.txt` file, extracts the key, verifies the same
+  public/private-key match, and caches it for the current session only.
+- Transaction screens reuse the cached session key or prompt for one; the dedicated
+  forms verify key ownership before submission. The key signs locally and is never
+  sent to `alice-api`; logout clears both user and key session state.
 
 ---
 
-## How to Build the Next Screen
+## Adding or Changing a Screen
 
 Follow this checklist for every new screen. The login screen sets the pattern; the [handover checklist](../handover/gui-handover-checklist.md) formalises the contract.
 

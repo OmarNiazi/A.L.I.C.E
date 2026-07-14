@@ -167,15 +167,28 @@ public class AdminDashboardDAO {
 
     private void checkAdmin(Connection conn, String callerPK) throws SQLException {
         String role = null;
+        String accountStatus = null;
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT role FROM dbo.Users WHERE public_key = ?")) {
+                "SELECT role, account_status FROM dbo.Users WHERE public_key = ?")) {
             ps.setString(1, callerPK);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) role = rs.getString("role");
+                if (rs.next()) {
+                    role = rs.getString("role");
+                    accountStatus = rs.getString("account_status");
+                }
             }
         }
 
-        if (role == null) throw new SecurityException("Caller not recognised");
+        validateAdminCaller(role, accountStatus);
+    }
+
+    static void validateAdminCaller(String role, String accountStatus) {
+        if (role == null || accountStatus == null) {
+            throw new SecurityException("Caller not recognised");
+        }
+        if (!"ACTIVE".equals(accountStatus)) {
+            throw new SecurityException("ACTIVE account required");
+        }
         if (!"ADMIN".equals(role)) throw new SecurityException("ADMIN role required");
     }
 

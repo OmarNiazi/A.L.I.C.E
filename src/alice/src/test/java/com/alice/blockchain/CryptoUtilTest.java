@@ -169,8 +169,28 @@ public class CryptoUtilTest {
         String sigFromOther = CryptoUtil.sign("payload", other.getPrivate());
         assertFalse(CryptoUtil.verify("payload", sigFromOther, publicKeyHex));
     }
-}
 
+    @Test
+    void keysMatch_matchingPrivateAndPublicKey_returnsTrue() {
+        assertTrue(CryptoUtil.keysMatch(
+            CryptoUtil.privateKeyToHex(privateKey),
+            publicKeyHex));
+    }
+
+    @Test
+    void keysMatch_privateKeyFromDifferentPair_returnsFalse() {
+        KeyPair other = CryptoUtil.generateKeyPair();
+        assertFalse(CryptoUtil.keysMatch(
+            CryptoUtil.privateKeyToHex(other.getPrivate()),
+            publicKeyHex));
+    }
+
+    @Test
+    void keysMatch_invalidKeyEncoding_returnsFalse() {
+        assertFalse(CryptoUtil.keysMatch("not-a-private-key", publicKeyHex));
+        assertFalse(CryptoUtil.keysMatch(CryptoUtil.privateKeyToHex(privateKey), "not-a-public-key"));
+    }
+}
 
 
 

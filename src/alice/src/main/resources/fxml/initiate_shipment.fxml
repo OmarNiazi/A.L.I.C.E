@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.*?>
@@ -16,7 +16,7 @@
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="_" styleClass="win-btn"/>
         <Button text="[ ]" styleClass="win-btn"/>
-        <Button text="X" styleClass="win-btn win-btn-close" onAction="#onSidebarLogout"/>
+        <Button text="X" styleClass="win-btn,win-btn-close" onAction="#onSidebarLogout"/>
     </HBox>
 
     <!-- Menubar -->
@@ -37,7 +37,7 @@
                     <Label fx:id="userInitialsLabel" text="AK" styleClass="brand-icon" style="-fx-min-width: 32; -fx-max-width: 32; -fx-min-height: 32; -fx-max-height: 32; -fx-font-size: 14px;"/>
                     <VBox>
                         <Label fx:id="userNameLabel" text="Ahmad Kazmi" styleClass="field-label" style="-fx-font-weight: bold;"/>
-                        <Label text="SENDER" styleClass="badge badge-accent"/>
+                        <Label fx:id="userRoleLabel" text="SENDER" styleClass="badge,badge-accent"/>
                     </VBox>
                 </HBox>
             </VBox>
@@ -59,7 +59,7 @@
                     </HBox>
 
                     <Label text="OPERATIONS" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
-                    <HBox styleClass="step-item step-item-active" style="-fx-border-color: transparent transparent transparent -alice-accent; -fx-border-width: 0 0 0 3;">
+                    <HBox styleClass="step-item,step-item-active" style="-fx-border-color: transparent transparent transparent -alice-accent; -fx-border-width: 0 0 0 3;">
                         <Label text="[PKG]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="Initiate Shipment" styleClass="step-label"/>
                     </HBox>
@@ -128,17 +128,8 @@
                         <graphic><Label text="[LED]" style="-fx-font-size: 12px;"/></graphic>
                     </Button>
                 </HBox>
-                <HBox spacing="10" alignment="CENTER_LEFT">
-                    <Label text="Recent receivers:" styleClass="brand-subtitle"/>
-                    <Button text="Zara Iqbal" styleClass="btn-small" onAction="#onRecent1" style="-fx-font-size: 11px;">
-                        <graphic><Label text="ZI" styleClass="badge badge-neutral" style="-fx-font-size: 9px; -fx-padding: 0 2 0 2;"/></graphic>
-                    </Button>
-                    <Button text="Maryam Tariq" styleClass="btn-small" onAction="#onRecent2" style="-fx-font-size: 11px;">
-                        <graphic><Label text="MT" styleClass="badge badge-neutral" style="-fx-font-size: 9px; -fx-padding: 0 2 0 2;"/></graphic>
-                    </Button>
-                    <Button text="Adeel Hassan" styleClass="btn-small" onAction="#onRecent3" style="-fx-font-size: 11px;">
-                        <graphic><Label text="AH" styleClass="badge badge-neutral" style="-fx-font-size: 9px; -fx-padding: 0 2 0 2;"/></graphic>
-                    </Button>
+                <HBox fx:id="recentReceiversBox" spacing="10" alignment="CENTER_LEFT">
+                    <Label text="Loading active receivers..." styleClass="brand-subtitle"/>
                 </HBox>
                 <VBox spacing="5">
                     <Label text="Selected Receiver PK" styleClass="field-label"/>
@@ -205,15 +196,17 @@
                     <Label fx:id="previewReceiverPkLabel" text="- required -" styleClass="mono" style="-fx-text-fill: -alice-bad;" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
 
                     <Label text="timestamp" styleClass="mono" GridPane.columnIndex="0" GridPane.rowIndex="4"/>
-                    <Label fx:id="previewTimestampLabel" text="(NTP at sign - pool.ntp.org)" styleClass="mono" GridPane.columnIndex="1" GridPane.rowIndex="4"/>
+                    <Label text="(set at sign)" styleClass="mono" GridPane.columnIndex="1" GridPane.rowIndex="4"/>
 
                     <Label text="signature" styleClass="mono" GridPane.columnIndex="0" GridPane.rowIndex="5"/>
                     <Label fx:id="previewSignatureLabel" text="(EC-DSA on payload)" styleClass="mono" GridPane.columnIndex="1" GridPane.rowIndex="5"/>
                 </GridPane>
             </VBox>
 
+            <Label fx:id="errorLabel" styleClass="error-label" wrapText="true" visible="false" managed="false"/>
+
             <HBox spacing="10" alignment="CENTER_RIGHT">
-                 <Button text="Sign &amp; Initiate Shipment" styleClass="btn-primary" prefHeight="40" prefWidth="250" style="-fx-font-size: 14px;" onAction="#onSignAndInitiate"/>
+                 <Button fx:id="submitButton" text="Sign &amp; Initiate Shipment" styleClass="btn-primary" prefHeight="40" prefWidth="250" style="-fx-font-size: 14px;" onAction="#onSignAndInitiate"/>
             </HBox>
         </VBox>
     </HBox>
@@ -222,10 +215,10 @@
     <HBox styleClass="statusbar">
         <HBox styleClass="status-cell">
             <Region styleClass="status-dot"/>
-            <Label text="Ready to sign"/>
+            <Label fx:id="operationStatusLabel" text="Ready to sign"/>
         </HBox>
         <HBox styleClass="status-cell">
-            <Label text="NTP drift: 8ms" styleClass="mono"/>
+            <Label text="Timestamp: local system clock" styleClass="mono"/>
         </HBox>
         <HBox styleClass="status-cell">
             <Label text="Wallet: "/>
@@ -240,8 +233,6 @@
         </HBox>
     </HBox>
 </VBox>
-
-
 
 
 

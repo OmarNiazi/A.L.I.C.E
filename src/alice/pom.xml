@@ -14,6 +14,8 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <javafx.version>21.0.2</javafx.version>
         <mainClass>com.alice.ui.App</mainClass>
+        <!-- Integration tests touch the shared SQL database and must be opt-in. -->
+        <excludedTestGroups>integration</excludedTestGroups>
     </properties>
 
     <dependencies>
@@ -61,6 +63,7 @@
                 <version>3.2.5</version>
                 <configuration>
                     <argLine>-Dfile.encoding=UTF-8</argLine>
+                    <excludedGroups>${excludedTestGroups}</excludedGroups>
                 </configuration>
             </plugin>
 
@@ -75,5 +78,21 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- `./mvnw test -Dgroups=integration` explicitly selects DB-backed tests. -->
+        <profile>
+            <id>integration-tests</id>
+            <activation>
+                <property>
+                    <name>groups</name>
+                    <value>integration</value>
+                </property>
+            </activation>
+            <properties>
+                <excludedTestGroups></excludedTestGroups>
+            </properties>
+        </profile>
+    </profiles>
 
 </project>

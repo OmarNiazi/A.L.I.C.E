@@ -2,6 +2,7 @@ package com.alice.api.controller;
 
 import com.alice.api.db.IntegrityDAO;
 import com.alice.api.dto.IntegrityCheckResponse;
+import com.alice.api.dto.IntegrityHistoryResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import java.sql.SQLException;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -22,7 +24,9 @@ class IntegrityControllerTest {
     private boolean simulateForbidden;
     private boolean simulateUnknownCaller;
     private IntegrityCheckResponse stubResponse;
+    private List<IntegrityHistoryResponse> historyStub;
     private String capturedCallerPK;
+    private int capturedLimit;
 
     @BeforeEach
     void setUp() {
@@ -31,7 +35,11 @@ class IntegrityControllerTest {
         simulateForbidden = false;
         simulateUnknownCaller = false;
         stubResponse = new IntegrityCheckResponse("INTACT", 5, null, null, 1000L);
+        historyStub = List.of(new IntegrityHistoryResponse(
+            9L, 2000L, "admin-pk", "Alice Admin", 5,
+            "INTACT", null, null));
         capturedCallerPK = null;
+        capturedLimit = 0;
 
         mockDao = new IntegrityDAO(null) {
             @Override
@@ -42,6 +50,21 @@ class IntegrityControllerTest {
                 if (simulateForbidden) throw new SecurityException("ADMIN role required");
                 if (simulateUnknownCaller) throw new SecurityException("Caller not recognised");
                 return stubResponse;
+            }
+
+            @Override
+            public List<IntegrityHistoryResponse> getHistory(String callerPK, int limit)
+                    throws SQLException {
+                capturedCallerPK = callerPK;
+                capturedLimit = limit;
+                if (limit < 1 || limit > 100) {
+                    throw new IllegalArgumentException("limit must be between 1 and 100");
+                }
+                if (simulateSqlException) throw new SQLException("Simulated connection failure");
+                if (simulateGenericException) throw new RuntimeException("Simulated runtime");
+                if (simulateForbidden) throw new SecurityException("ADMIN role required");
+                if (simulateUnknownCaller) throw new SecurityException("Caller not recognised");
+                return historyStub;
             }
         };
         controller = new IntegrityController(mockDao);
@@ -128,5 +151,44 @@ class IntegrityControllerTest {
         simulateGenericException = true;
         ResponseEntity<?> res = controller.runCheck("admin-pk");
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
+    }
+
+    @Test
+    void getHistory_admin_returns200WithRealRows() {
+        ResponseEntity<?> res = controller.getHistory("admin-pk", 25);
+        assertEquals(HttpStatus.OK, res.getStatusCode());
+        assertSame(historyStub, res.getBody());
+        assertEquals("INTACT", historyStub.get(0).result());
+        assertEquals("Alice Admin", historyStub.get(0).performedByName());
+    }
+
+    @Test
+    void getHistory_arguments_forwardedToDao() {
+        controller.getHistory("history-admin", 40);
+        assertEquals("history-admin", capturedCallerPK);
+        assertEquals(40, capturedLimit);
+    }
+
+    @Test
+    void getHistory_nonAdmin_returns403() {
+        simulateForbidden = true;
+        ResponseEntity<?> res = controller.getHistory("sender-pk", 25);
+        assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
+        assertTrue(res.getBody().toString().contains("ADMIN"));
+    }
+
+    @Test
+    void getHistory_invalidLimit_returns400() {
+        ResponseEntity<?> res = controller.getHistory("admin-pk", 101);
+        assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
+        assertTrue(res.getBody().toString().contains("between 1 and 100"));
+    }
+
+    @Test
+    void getHistory_databaseFailure_returns500WithDetails() {
+        simulateSqlException = true;
+        ResponseEntity<?> res = controller.getHistory("admin-pk", 25);
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
+        assertTrue(res.getBody().toString().contains("Simulated connection failure"));
     }
 }

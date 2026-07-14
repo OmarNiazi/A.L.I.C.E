@@ -1,6 +1,7 @@
 package com.alice.api.db;
 
 import com.alice.api.dto.IntegrityCheckResponse;
+import com.alice.api.dto.IntegrityHistoryResponse;
 import com.alice.api.util.CryptoUtil;
 import org.springframework.stereotype.Repository;
 
@@ -98,16 +99,75 @@ public class IntegrityDAO {
         }
     }
 
+    public List<IntegrityHistoryResponse> getHistory(String callerPK, int limit) throws SQLException {
+        if (limit < 1 || limit > 100) {
+            throw new IllegalArgumentException("limit must be between 1 and 100");
+        }
+
+        String sql = """
+            SELECT TOP (?)
+                   log.check_id,
+                   log.performed_at,
+                   log.performed_by_public_key,
+                   COALESCE(NULLIF(u.friendly_name, ''), u.username, 'System') AS performed_by_name,
+                   log.blocks_checked,
+                   log.result,
+                   log.mismatched_block_height,
+                   log.notes
+            FROM dbo.IntegrityCheckLog log
+            LEFT JOIN dbo.Users u ON u.public_key = log.performed_by_public_key
+            ORDER BY log.performed_at DESC, log.check_id DESC
+            """;
+
+        try (Connection conn = dataSource.getConnection()) {
+            checkAdmin(conn, callerPK);
+            List<IntegrityHistoryResponse> rows = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, limit);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        int mismatch = rs.getInt("mismatched_block_height");
+                        Integer mismatchHeight = rs.wasNull() ? null : mismatch;
+                        rows.add(new IntegrityHistoryResponse(
+                            rs.getLong("check_id"),
+                            rs.getTimestamp("performed_at").getTime(),
+                            rs.getString("performed_by_public_key"),
+                            rs.getString("performed_by_name"),
+                            rs.getInt("blocks_checked"),
+                            rs.getString("result"),
+                            mismatchHeight,
+                            rs.getString("notes")
+                        ));
+                    }
+                }
+            }
+            return rows;
+        }
+    }
+
     private void checkAdmin(Connection conn, String callerPK) throws SQLException {
         String role = null;
+        String accountStatus = null;
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT role FROM dbo.Users WHERE public_key = ?")) {
+                "SELECT role, account_status FROM dbo.Users WHERE public_key = ?")) {
             ps.setString(1, callerPK);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) role = rs.getString("role");
+                if (rs.next()) {
+                    role = rs.getString("role");
+                    accountStatus = rs.getString("account_status");
+                }
             }
         }
-        if (role == null) throw new SecurityException("Caller not recognised");
+        validateAdminCaller(role, accountStatus);
+    }
+
+    static void validateAdminCaller(String role, String accountStatus) {
+        if (role == null || accountStatus == null) {
+            throw new SecurityException("Caller not recognised");
+        }
+        if (!"ACTIVE".equals(accountStatus)) {
+            throw new SecurityException("ACTIVE account required");
+        }
         if (!"ADMIN".equals(role)) throw new SecurityException("ADMIN role required");
     }
 

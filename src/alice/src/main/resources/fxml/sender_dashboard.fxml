@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.*?>
@@ -14,7 +14,7 @@
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="_" styleClass="win-btn"/>
         <Button text="[ ]" styleClass="win-btn"/>
-        <Button text="X" styleClass="win-btn win-btn-close" onAction="#onLogout"/>
+        <Button text="X" styleClass="win-btn,win-btn-close" onAction="#onLogout"/>
     </HBox>
 
     <HBox styleClass="menubar" alignment="CENTER_LEFT">
@@ -60,7 +60,7 @@
 
             <Label text="OPERATIONS" styleClass="sidebar-section"/>
             <Button text="Initiate Shipment" styleClass="navitem" onAction="#onNewShipment"/>
-            <Button text="My Shipments" styleClass="navitem" onAction="#onRefresh"/>
+            <Button text="My Shipments" styleClass="navitem" onAction="#onMyShipments"/>
             <Button text="Track Asset" styleClass="navitem" onAction="#onTrackAsset"/>
 
             <Label text="LEDGER" styleClass="sidebar-section"/>
@@ -97,7 +97,7 @@
             <HBox spacing="10">
                 <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
                     <Label text="TOTAL SHIPMENTS" styleClass="metric-title"/>
-                    <Label fx:id="totalShipmentsLabel" text="--" styleClass="metric-value metric-accent"/>
+                    <Label fx:id="totalShipmentsLabel" text="--" styleClass="metric-value,metric-accent"/>
                     <Label text="lifetime" styleClass="metric-subtitle"/>
                 </VBox>
                 <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
@@ -107,12 +107,12 @@
                 </VBox>
                 <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
                     <Label text="DELIVERED" styleClass="metric-title"/>
-                    <Label fx:id="deliveredLabel" text="--" styleClass="metric-value metric-good"/>
+                    <Label fx:id="deliveredLabel" text="--" styleClass="metric-value,metric-good"/>
                     <Label text="all-time" styleClass="metric-subtitle"/>
                 </VBox>
                 <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
                     <Label text="DAMAGE REPORTS" styleClass="metric-title"/>
-                    <Label fx:id="damageCountLabel" text="--" styleClass="metric-value metric-bad"/>
+                    <Label fx:id="damageCountLabel" text="--" styleClass="metric-value,metric-bad"/>
                     <Label fx:id="damageAssetLabel" text="" styleClass="metric-subtitle"/>
                 </VBox>
             </HBox>
@@ -180,8 +180,8 @@
                                 <Label text="secp256r1" styleClass="mono"/>
                                 <Label text="signed txs" styleClass="metric-subtitle"/>
                                 <Label fx:id="walletTxCountLabel" text="--" styleClass="mono"/>
-                                <Label text="backed up" styleClass="metric-subtitle"/>
-                                <Label text="YES" styleClass="badge,badge-ok"/>
+                                <Label text="signing key" styleClass="metric-subtitle"/>
+                                <Label fx:id="walletBackupLabel" text="--" styleClass="badge,badge-neutral"/>
                             </HBox>
                         </VBox>
                     </HBox>
@@ -210,5 +210,3 @@
         </HBox>
     </HBox>
 </VBox>
-
-

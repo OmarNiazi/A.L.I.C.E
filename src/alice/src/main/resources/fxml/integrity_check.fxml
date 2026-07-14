@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.*?>
@@ -18,7 +18,7 @@
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="_" styleClass="win-btn"/>
         <Button text="[ ]" styleClass="win-btn"/>
-        <Button text="X" styleClass="win-btn win-btn-close" onAction="#onSidebarLogout"/>
+        <Button text="X" styleClass="win-btn,win-btn-close" onAction="#onSidebarLogout"/>
     </HBox>
 
     <!-- Menubar -->
@@ -33,18 +33,10 @@
     <!-- Toolbar -->
     <HBox styleClass="toolbar">
         <Button fx:id="runCheckBtn" text="Run Integrity Check" styleClass="btn-primary,btn-small" onAction="#onRunCheck"/>
-        <Button text="Export Report" styleClass="btn-small"/>
-        <Button text="View History" styleClass="btn-small"/>
+        <Button text="Export Report" styleClass="btn-small" onAction="#onExportReport"/>
+        <Button text="Refresh History" styleClass="btn-small" onAction="#onViewHistory"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <Label text="Demo:" styleClass="field-label"/>
-        <ComboBox fx:id="demoCombo" prefWidth="150" value="Chain INTACT">
-            <items>
-                <FXCollections fx:factory="observableArrayList">
-                    <String fx:value="Chain INTACT"/>
-                    <String fx:value="Simulate CORRUPTION"/>
-                </FXCollections>
-            </items>
-        </ComboBox>
+        <Label text="Live Azure ledger verification" styleClass="brand-subtitle"/>
     </HBox>
 
     <HBox VBox.vgrow="ALWAYS">
@@ -56,7 +48,7 @@
                     <Label fx:id="userInitialsLabel" text="AK" styleClass="brand-icon" style="-fx-min-width: 32; -fx-max-width: 32; -fx-min-height: 32; -fx-max-height: 32; -fx-font-size: 14px;"/>
                     <VBox>
                         <Label fx:id="userNameLabel" text="Ahmad Kazmi" styleClass="field-label" style="-fx-font-weight: bold;"/>
-                        <Label text="ADMIN" styleClass="badge badge-accent"/>
+                        <Label text="ADMIN" styleClass="badge,badge-accent"/>
                     </VBox>
                 </HBox>
             </VBox>
@@ -96,7 +88,7 @@
                         <Label text="[DIR]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="Audit Trail" styleClass="step-label"/>      
                     </HBox>
-                    <HBox styleClass="step-item step-item-active" style="-fx-border-color: transparent transparent transparent -alice-accent; -fx-border-width: 0 0 0 3;">
+                    <HBox styleClass="step-item,step-item-active" style="-fx-border-color: transparent transparent transparent -alice-accent; -fx-border-width: 0 0 0 3;">
                         <Label text="[INT]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="Integrity Check" styleClass="step-label"/>      
                     </HBox>
@@ -106,11 +98,11 @@
                         <Label text="[USR]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="Manage Users" styleClass="step-label"/>
                     </HBox>
-                    <HBox styleClass="step-item" style="-fx-cursor: hand;">
+                    <HBox styleClass="step-item" onMouseClicked="#onAddressBook" style="-fx-cursor: hand;">
                         <Label text="[LED]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="Address Book" styleClass="step-label"/>
                     </HBox>
-                    <HBox styleClass="step-item" style="-fx-cursor: hand;">
+                    <HBox styleClass="step-item" onMouseClicked="#onNodeSettings" style="-fx-cursor: hand;">
                         <Label text="[SET]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
                         <Label text="Node Settings" styleClass="step-label"/>
                     </HBox>
@@ -222,5 +214,3 @@
         </HBox>
     </HBox>
 </VBox>
-
-

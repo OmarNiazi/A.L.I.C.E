@@ -21,6 +21,7 @@ class DeliveryControllerTest {
     private boolean simulateGenericException;
     private boolean simulateIllegalArgument;
     private boolean simulateIllegalState;
+    private boolean simulateSecurityException;
 
     @BeforeEach
     void setUp() {
@@ -28,6 +29,7 @@ class DeliveryControllerTest {
         simulateGenericException = false;
         simulateIllegalArgument  = false;
         simulateIllegalState     = false;
+        simulateSecurityException = false;
 
         mockDao = new DeliveryDAO(null) {
             @Override
@@ -36,6 +38,7 @@ class DeliveryControllerTest {
                 if (simulateSqlException)     throw new SQLException("Simulated connection failure");
                 if (simulateGenericException) throw new RuntimeException("Simulated runtime exception");
                 if (simulateIllegalArgument)  throw new IllegalArgumentException("Asset not found: " + assetId);
+                if (simulateSecurityException) throw new SecurityException("Caller is not the intended receiver");
                 if (simulateIllegalState)     throw new IllegalStateException("Cannot confirm delivery from status CREATED");
                 return "mocktxhash64charvalue000000000000000000000000000000000000000000";
             }
@@ -93,13 +96,20 @@ class DeliveryControllerTest {
     }
 
     @Test
-    void confirmDelivery_damagedAsset_returns200() {
-        // DAO accepts DAMAGED status and overrides deliveryStatus to DELIVERED_DAMAGED internally
+    void confirmDelivery_unauthorisedParty_returns403() {
+        simulateSecurityException = true;
+        ResponseEntity<?> res = controller.confirmDelivery(validReq());
+        assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
+    }
+
+    @Test
+    void confirmDelivery_damagedStatusRequest_returns200() {
+        // The signed terminal status is passed through unchanged to the DAO.
         DeliveryRequest req = new DeliveryRequest(
             "550e8400-e29b-41d4-a716-446655440000",
-            "receiverPK", "DELIVERED", 1000L,
+            "receiverPK", "DELIVERED_DAMAGED", 1000L,
             "sig",
-            "DELIVERY|550e8400-e29b-41d4-a716-446655440000|receiverPK|DELIVERED|1000"
+            "DELIVERY|550e8400-e29b-41d4-a716-446655440000|receiverPK|DELIVERED_DAMAGED|1000"
         );
         ResponseEntity<?> res = controller.confirmDelivery(req);
         assertEquals(HttpStatus.OK, res.getStatusCode());

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.*?>
@@ -52,7 +52,7 @@
         <HBox alignment="CENTER_RIGHT" spacing="8">
             <VBox.margin><Insets top="4"/></VBox.margin>
             <Button text="Cancel" onAction="#onCancel"/>
-            <Button text="Sign In" styleClass="btn-primary" onAction="#onLogin"/>
+            <Button fx:id="signInButton" text="Sign In" styleClass="btn-primary" onAction="#onLogin"/>
         </HBox>
 
         <!-- Spacer pushes bottom panel down -->
@@ -79,7 +79,6 @@
         </HBox>
     </HBox>
 </VBox>
-
 
 
 

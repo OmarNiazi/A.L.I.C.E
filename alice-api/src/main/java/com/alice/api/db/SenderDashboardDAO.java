@@ -1,6 +1,7 @@
 package com.alice.api.db;
 
 import com.alice.api.dto.SenderDashboardResponse;
+import com.alice.api.dto.SenderShipmentResponse;
 import org.springframework.stereotype.Repository;
 
 import javax.sql.DataSource;
@@ -19,7 +20,7 @@ public class SenderDashboardDAO {
 
     public SenderDashboardResponse getDashboard(String callerPK) throws SQLException {
         try (Connection conn = dataSource.getConnection()) {
-            checkCallerExists(conn, callerPK);
+            checkCallerAccess(conn, callerPK);
 
             int totalShipments = queryInt(conn,
                 "SELECT COUNT(*) FROM dbo.ShipmentAsset WHERE sender_public_key = ?", callerPK);
@@ -52,6 +53,59 @@ public class SenderDashboardDAO {
                 signedTxCount,
                 recentShipments
             );
+        }
+    }
+
+    /**
+     * Returns the sender's complete shipment list, newest first. Unlike the dashboard
+     * preview, this query is intentionally not capped with TOP (10).
+     */
+    public List<SenderShipmentResponse> getAllShipments(String callerPK) throws SQLException {
+        String sql = """
+            SELECT CONVERT(varchar(36), sa.asset_id)           AS asset_id,
+                   COALESCE(recv.friendly_name, recv.username,
+                            LEFT(sa.intended_receiver_public_key, 12)) AS receiver_name,
+                   CASE
+                       WHEN sa.current_status = 'CREATED' THEN '(awaiting)'
+                       ELSE COALESCE(holder.friendly_name, holder.username,
+                                     LEFT(sa.current_holder_public_key, 12))
+                   END                                          AS current_holder_name,
+                   sa.current_status,
+                   sa.genesis_timestamp,
+                   ISNULL(
+                       (SELECT TOP (1) lt.block_height
+                        FROM dbo.LedgerTransaction lt
+                        WHERE lt.asset_id = sa.asset_id
+                        ORDER BY lt.block_height DESC),
+                       0
+                   )                                            AS block_height
+            FROM dbo.ShipmentAsset sa
+            LEFT JOIN dbo.Users recv   ON recv.public_key   = sa.intended_receiver_public_key
+            LEFT JOIN dbo.Users holder ON holder.public_key = sa.current_holder_public_key
+            WHERE sa.sender_public_key = ?
+            ORDER BY sa.genesis_timestamp DESC
+            """;
+
+        try (Connection conn = dataSource.getConnection()) {
+            checkCallerAccess(conn, callerPK);
+            List<SenderShipmentResponse> rows = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, callerPK);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        Timestamp genesis = rs.getTimestamp("genesis_timestamp");
+                        rows.add(new SenderShipmentResponse(
+                            rs.getString("asset_id"),
+                            rs.getString("receiver_name"),
+                            rs.getString("current_holder_name"),
+                            rs.getString("current_status"),
+                            genesis != null ? genesis.getTime() : 0L,
+                            rs.getInt("block_height")
+                        ));
+                    }
+                }
+            }
+            return rows;
         }
     }
 
@@ -128,13 +182,30 @@ public class SenderDashboardDAO {
         }
     }
 
-    private void checkCallerExists(Connection conn, String callerPK) throws SQLException {
+    private void checkCallerAccess(Connection conn, String callerPK) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT 1 FROM dbo.Users WHERE public_key = ?")) {
+                "SELECT role, account_status FROM dbo.Users WHERE public_key = ?")) {
             ps.setString(1, callerPK);
             try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) throw new SecurityException("Caller not recognised");
+                if (!rs.next()) {
+                    validateDashboardCaller(null, null);
+                    return;
+                }
+                validateDashboardCaller(
+                    rs.getString("role"), rs.getString("account_status"));
             }
+        }
+    }
+
+    static void validateDashboardCaller(String role, String accountStatus) {
+        if (role == null) {
+            throw new SecurityException("Caller not recognised");
+        }
+        if (!"ACTIVE".equals(accountStatus)) {
+            throw new SecurityException("ACTIVE account required");
+        }
+        if (!"SENDER".equals(role) && !"ADMIN".equals(role)) {
+            throw new SecurityException("SENDER or ADMIN role required");
         }
     }
 }

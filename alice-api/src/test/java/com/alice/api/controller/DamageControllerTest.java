@@ -21,6 +21,7 @@ class DamageControllerTest {
     private boolean simulateGenericException;
     private boolean simulateIllegalArgument;
     private boolean simulateIllegalState;
+    private boolean simulateSecurityException;
 
     @BeforeEach
     void setUp() {
@@ -28,6 +29,7 @@ class DamageControllerTest {
         simulateGenericException = false;
         simulateIllegalArgument  = false;
         simulateIllegalState     = false;
+        simulateSecurityException = false;
 
         mockDao = new DamageDAO(null) {
             @Override
@@ -36,6 +38,7 @@ class DamageControllerTest {
                 if (simulateSqlException)     throw new SQLException("Simulated connection failure");
                 if (simulateGenericException) throw new RuntimeException("Simulated runtime exception");
                 if (simulateIllegalArgument)  throw new IllegalArgumentException("Asset not found: " + assetId);
+                if (simulateSecurityException) throw new SecurityException("Caller is not authorised");
                 if (simulateIllegalState)     throw new IllegalStateException("Cannot report damage from status CREATED");
                 return "mocktxhash64charvalue000000000000000000000000000000000000000000";
             }
@@ -90,6 +93,13 @@ class DamageControllerTest {
         simulateIllegalState = true;
         ResponseEntity<?> res = controller.reportDamage(validReq());
         assertTrue(res.getBody().toString().contains("Cannot report damage"));
+    }
+
+    @Test
+    void reportDamage_unauthorisedParty_returns403() {
+        simulateSecurityException = true;
+        ResponseEntity<?> res = controller.reportDamage(validReq());
+        assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
     }
 
     @Test

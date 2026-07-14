@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -21,6 +22,9 @@ class IntegrityServiceTest {
         boolean simulateAccessDenied  = false;
         ApiClient.IntegrityCheckResult stub = new ApiClient.IntegrityCheckResult(
             "INTACT", 5, null, null, 1000L);
+        List<ApiClient.IntegrityHistoryResult> historyStub = List.of(
+            new ApiClient.IntegrityHistoryResult(
+                "Alice Admin", 5, "INTACT", null, null, 2000L));
 
         @Override
         public IntegrityCheckResult runIntegrityCheck(String callerPK) throws IOException {
@@ -28,6 +32,14 @@ class IntegrityServiceTest {
             if (simulateAccessDenied) throw new IOException("Access denied: ADMIN role required");
             if (simulateFailure)      throw new IOException("Integrity check failed (500): Server error");
             return stub;
+        }
+
+        @Override
+        public List<IntegrityHistoryResult> getIntegrityHistory(String callerPK) throws IOException {
+            this.capturedCallerPK = callerPK;
+            if (simulateAccessDenied) throw new IOException("Access denied: ADMIN role required");
+            if (simulateFailure) throw new IOException("Load integrity history failed (500): Server error");
+            return historyStub;
         }
     }
 
@@ -82,5 +94,25 @@ class IntegrityServiceTest {
         IOException ex = assertThrows(IOException.class,
             () -> service.runIntegrityCheck("non-admin-pk"));
         assertTrue(ex.getMessage().contains("Access denied"));
+    }
+
+    @Test
+    void getHistory_realRows_returnsApiHistory() throws IOException {
+        List<ApiClient.IntegrityHistoryResult> history = service.getHistory("admin-pk");
+        assertEquals(1, history.size());
+        assertEquals("INTACT", history.get(0).result());
+        assertEquals("Alice Admin", history.get(0).performedByName());
+    }
+
+    @Test
+    void getHistory_callerPK_forwardsToApiClient() throws IOException {
+        service.getHistory("history-admin");
+        assertEquals("history-admin", mockApiClient.capturedCallerPK);
+    }
+
+    @Test
+    void getHistory_apiFailure_throwsIOException() {
+        mockApiClient.simulateFailure = true;
+        assertThrows(IOException.class, () -> service.getHistory("admin-pk"));
     }
 }

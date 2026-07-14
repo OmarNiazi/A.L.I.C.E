@@ -18,14 +18,58 @@ import java.util.List;
 /**
  * Thin HTTP client for the alice-api REST API.
  *
- * Change BASE_URL to "http://localhost:8080" to hit a locally running instance.
+ * Set {@code -Dalice.api.baseUrl=http://localhost:8080} or the
+ * {@code ALICE_API_BASE_URL} environment variable to use a local API.
  * All methods are stateless - session state (currentUser) is managed by AuthService.
  */
 public class ApiClient {
 
-    /** Base URL of the deployed alice-api. Swap for http://localhost:8080 in local dev. */
-    private static final String BASE_URL =
+    private static final String DEFAULT_BASE_URL =
         "https://alice-api-ecd6fmexb3csacf5.southeastasia-01.azurewebsites.net";
+
+    private final String baseUrl;
+
+    public ApiClient() {
+        this(configuredBaseUrl());
+    }
+
+    public ApiClient(String baseUrl) {
+        this.baseUrl = normalizeBaseUrl(baseUrl);
+    }
+
+    static String configuredBaseUrl() {
+        String systemProperty = System.getProperty("alice.api.baseUrl");
+        if (systemProperty != null && !systemProperty.isBlank()) {
+            return normalizeBaseUrl(systemProperty);
+        }
+        String environment = System.getenv("ALICE_API_BASE_URL");
+        return normalizeBaseUrl(environment == null || environment.isBlank()
+            ? DEFAULT_BASE_URL
+            : environment);
+    }
+
+    static String normalizeBaseUrl(String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("API base URL must not be blank");
+        }
+        String normalized = value.strip();
+        while (normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        URI uri;
+        try {
+            uri = URI.create(normalized);
+        } catch (IllegalArgumentException error) {
+            throw new IllegalArgumentException("Invalid API base URL: " + value, error);
+        }
+        if (uri.getHost() == null
+                || (!"http".equalsIgnoreCase(uri.getScheme())
+                    && !"https".equalsIgnoreCase(uri.getScheme()))) {
+            throw new IllegalArgumentException(
+                "API base URL must be an absolute HTTP(S) URL: " + value);
+        }
+        return normalized;
+    }
 
     // Lazy singleton - defers HttpClient construction until the first real network call.
     // Static init of HttpClient requires a loopback socket (WEPoll/NIO pipe) that is
@@ -111,7 +155,7 @@ public class ApiClient {
 
     private HttpResponse<String> post(String path, String jsonBody) throws IOException {
         HttpRequest request = HttpRequest.newBuilder()
-            .uri(URI.create(BASE_URL + path))
+            .uri(URI.create(baseUrl + path))
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
             // 60s allows for Azure SQL auto-pause resume (~30-60s on first connection)
@@ -127,7 +171,7 @@ public class ApiClient {
 
     private HttpResponse<String> get(String path) throws IOException {
         HttpRequest request = HttpRequest.newBuilder()
-            .uri(URI.create(BASE_URL + path))
+            .uri(URI.create(baseUrl + path))
             .GET()
             .timeout(Duration.ofSeconds(60))
             .build();
@@ -141,7 +185,7 @@ public class ApiClient {
 
     private HttpResponse<String> patch(String path, String jsonBody) throws IOException {
         HttpRequest request = HttpRequest.newBuilder()
-            .uri(URI.create(BASE_URL + path))
+            .uri(URI.create(baseUrl + path))
             .header("Content-Type", "application/json")
             .method("PATCH", HttpRequest.BodyPublishers.ofString(jsonBody))
             .timeout(Duration.ofSeconds(60))
@@ -182,6 +226,15 @@ public class ApiClient {
         long lastUpdated
     ) {}
 
+    public record CustodyContextResult(
+        String assetId,
+        String currentStatus,
+        String currentHolderPK,
+        String holderName,
+        String senderName,
+        String receiverName
+    ) {}
+
     public record AuditEntryResult(
         String assetId,
         long txId,
@@ -198,6 +251,15 @@ public class ApiClient {
     public record IntegrityCheckResult(
         String result,
         int blocksChecked,
+        Integer mismatchedBlockHeight,
+        String notes,
+        long performedAt
+    ) {}
+
+    public record IntegrityHistoryResult(
+        String performedByName,
+        int blocksChecked,
+        String result,
         Integer mismatchedBlockHeight,
         String notes,
         long performedAt
@@ -323,6 +385,16 @@ public class ApiClient {
         };
     }
 
+    public List<SenderShipmentRowResult> getSenderShipments(String callerPK) throws IOException {
+        HttpResponse<String> res = get("/api/sender/shipments?callerPK=" + encode(callerPK));
+        return switch (res.statusCode()) {
+            case 200 -> Arrays.asList(GSON.fromJson(res.body(), SenderShipmentRowResult[].class));
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            default  -> throw new IOException(
+                "Load sender shipments failed (" + res.statusCode() + "): " + res.body());
+        };
+    }
+
     public CourierDashboardResult getCourierDashboard(String callerPK) throws IOException {
         HttpResponse<String> res = get("/api/courier/dashboard?callerPK=" + encode(callerPK));
         return switch (res.statusCode()) {
@@ -366,6 +438,21 @@ public class ApiClient {
             return true;
         }
         throw new IOException("Initiate shipment failed (" + res.statusCode() + "): " + res.body());
+    }
+
+    /** UC-04 pre-transfer lookup for an eligible courier or administrator. */
+    public CustodyContextResult getCustodyContext(String assetId, String callerPK)
+            throws IOException {
+        HttpResponse<String> res = get("/api/shipments/custody/context/" + encode(assetId)
+            + "?callerPK=" + encode(callerPK));
+        return switch (res.statusCode()) {
+            case 200 -> GSON.fromJson(res.body(), CustodyContextResult.class);
+            case 404 -> null;
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            case 409 -> throw new IOException("Custody unavailable: " + res.body());
+            default  -> throw new IOException(
+                "Load custody context failed (" + res.statusCode() + "): " + res.body());
+        };
     }
 
     /**
@@ -422,7 +509,8 @@ public class ApiClient {
     // -- UC-09: Get Asset Status ------------------------------------------------
 
     public AssetStatusResult getAssetStatus(String assetId, String callerPK) throws IOException {
-        HttpResponse<String> res = get("/api/shipments/" + assetId + "/status?callerPK=" + callerPK);
+        HttpResponse<String> res = get("/api/shipments/" + encode(assetId)
+            + "/status?callerPK=" + encode(callerPK));
         return switch (res.statusCode()) {
             case 200  -> GSON.fromJson(res.body(), AssetStatusResult.class);
             case 404  -> null;
@@ -435,7 +523,8 @@ public class ApiClient {
     // -- UC-10: View Audit Trail ------------------------------------------------
 
     public List<AuditEntryResult> getAssetTrail(String assetId, String callerPK) throws IOException {
-        HttpResponse<String> res = get("/api/shipments/" + assetId + "/trail?callerPK=" + callerPK);
+        HttpResponse<String> res = get("/api/shipments/" + encode(assetId)
+            + "/trail?callerPK=" + encode(callerPK));
         return switch (res.statusCode()) {
             case 200  -> Arrays.asList(GSON.fromJson(res.body(), AuditEntryResult[].class));
             case 404  -> Collections.emptyList();
@@ -474,12 +563,23 @@ public class ApiClient {
     // -- UC-11: Run Integrity Check ---------------------------------------------
 
     public IntegrityCheckResult runIntegrityCheck(String callerPK) throws IOException {
-        HttpResponse<String> res = post("/api/integrity/check?callerPK=" + callerPK, "");
+        HttpResponse<String> res = post("/api/integrity/check?callerPK=" + encode(callerPK), "");
         return switch (res.statusCode()) {
             case 200  -> GSON.fromJson(res.body(), IntegrityCheckResult.class);
             case 403  -> throw new IOException("Access denied: " + res.body());
             default   -> throw new IOException(
                 "Integrity check failed (" + res.statusCode() + "): " + res.body());
+        };
+    }
+
+    public List<IntegrityHistoryResult> getIntegrityHistory(String callerPK) throws IOException {
+        HttpResponse<String> res = get("/api/integrity/history?callerPK=" + encode(callerPK));
+        return switch (res.statusCode()) {
+            case 200 -> Arrays.asList(GSON.fromJson(res.body(), IntegrityHistoryResult[].class));
+            case 400 -> throw new IllegalArgumentException(res.body().strip());
+            case 403 -> throw new IOException("Access denied: " + res.body());
+            default  -> throw new IOException(
+                "Load integrity history failed (" + res.statusCode() + "): " + res.body());
         };
     }
 

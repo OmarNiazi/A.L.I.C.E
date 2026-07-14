@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.*?>
+<?import javafx.scene.shape.*?>
+
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.alice.ui.AuditTrailController"
+      styleClass="appwin"
+      prefWidth="1100" prefHeight="720">
+
+    <!-- Titlebar -->
+    <HBox styleClass="titlebar">
+        <Label text="A" styleClass="title-icon"/>
+        <Label text="A.L.I.C.E. - Audit Trail (UC-10)" styleClass="title-text"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button text="_" styleClass="win-btn"/>
+        <Button text="[ ]" styleClass="win-btn"/>
+        <Button text="X" styleClass="win-btn,win-btn-close" onAction="#onSidebarLogout"/>
+    </HBox>
+
+    <!-- Menubar -->
+    <HBox styleClass="menubar">
+        <Label text="File" styleClass="menu-label"/>
+        <Label text="Edit" styleClass="menu-label"/>
+        <Label text="View" styleClass="menu-label"/>
+        <Label text="Tools" styleClass="menu-label"/>
+        <Label text="Help" styleClass="menu-label"/>
+    </HBox>
+
+    <!-- Toolbar -->
+    <HBox styleClass="toolbar">
+        <Button text="&lt; Back to Dashboard" styleClass="btn-small" onAction="#onBack"/>
+        <Button text="Refresh" styleClass="btn-small" onAction="#onRefresh"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Label text="UC-10 - Read-only ledger history" styleClass="brand-subtitle" style="-fx-font-family: 'Cascadia Mono'; -fx-text-fill: -alice-muted-2;"/>
+    </HBox>
+
+    <HBox VBox.vgrow="ALWAYS">
+        <!-- Sidebar -->
+        <VBox styleClass="sidebar" spacing="0" minWidth="200">
+            <VBox spacing="10" style="-fx-padding: 15;">
+                <Label text="SIGNED IN" styleClass="brand-subtitle" style="-fx-font-weight: bold;"/>
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Label fx:id="userInitialsLabel" text="--" styleClass="brand-icon" style="-fx-min-width: 32; -fx-max-width: 32; -fx-min-height: 32; -fx-max-height: 32; -fx-font-size: 14px;"/>
+                    <VBox>
+                        <Label fx:id="userNameLabel" text="-" styleClass="field-label" style="-fx-font-weight: bold;"/>
+                        <Label fx:id="userRoleLabel" text="-" styleClass="badge,badge-accent"/>
+                    </VBox>
+                </HBox>
+            </VBox>
+
+            <Separator styleClass="divider"/>
+
+            <ScrollPane fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent;" VBox.vgrow="ALWAYS">
+                <VBox spacing="2">
+                    <padding><Insets top="10" left="0" right="0" bottom="10"/></padding>
+
+                    <Label text="OVERVIEW" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                    <HBox styleClass="step-item" onMouseClicked="#onDashboard" style="-fx-cursor: hand;">
+                        <Label text="[DSH]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Dashboard" styleClass="step-label"/>
+                    </HBox>
+                    <HBox styleClass="step-item" onMouseClicked="#onDirectory" style="-fx-cursor: hand;">
+                        <Label text="[IDN]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Directory" styleClass="step-label"/>
+                    </HBox>
+
+                    <Label text="OPERATIONS" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                    <HBox fx:id="initiateShipmentItem" styleClass="step-item" onMouseClicked="#onInitiateShipment" style="-fx-cursor: hand;">
+                        <Label text="[PKG]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Initiate Shipment" styleClass="step-label"/>
+                    </HBox>
+                    <HBox fx:id="myShipmentsItem" styleClass="step-item" onMouseClicked="#onMyShipments" style="-fx-cursor: hand;">
+                        <Label text="[TXN]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="My Shipments" styleClass="step-label"/>
+                    </HBox>
+                    <HBox fx:id="acceptCustodyItem" styleClass="step-item" onMouseClicked="#onAcceptCustody" style="-fx-cursor: hand;">
+                        <Label text="[CST]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Accept Custody" styleClass="step-label"/>
+                    </HBox>
+                    <HBox fx:id="reportDamageItem" styleClass="step-item" onMouseClicked="#onReportDamage" style="-fx-cursor: hand;">
+                        <Label text="[DMG]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Report Damage" styleClass="step-label"/>
+                    </HBox>
+                    <HBox styleClass="step-item" onMouseClicked="#onTrackAsset" style="-fx-cursor: hand;">
+                        <Label text="[TRK]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Track Asset" styleClass="step-label"/>
+                    </HBox>
+
+                    <Label text="LEDGER" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                    <HBox styleClass="step-item,step-item-active" style="-fx-border-color: transparent transparent transparent -alice-accent; -fx-border-width: 0 0 0 3;">
+                        <Label text="[DIR]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Audit Trail" styleClass="step-label"/>
+                    </HBox>
+                    <HBox fx:id="integrityCheckItem" styleClass="step-item" onMouseClicked="#onIntegrityCheck" style="-fx-cursor: hand;">
+                        <Label text="[INT]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Integrity Check" styleClass="step-label"/>
+                    </HBox>
+
+                    <Label text="IDENTITY" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                    <HBox styleClass="step-item" onMouseClicked="#onAddressBook" style="-fx-cursor: hand;">
+                        <Label text="[LED]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Address Book" styleClass="step-label"/>
+                    </HBox>
+
+                    <Label text="ACCOUNT" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                    <HBox styleClass="step-item" onMouseClicked="#onProfile" style="-fx-cursor: hand;">
+                        <Label text="[KEY]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="My Profile" styleClass="step-label"/>
+                    </HBox>
+                </VBox>
+            </ScrollPane>
+
+            <Separator styleClass="divider"/>
+            <HBox styleClass="step-item" onMouseClicked="#onSidebarLogout" style="-fx-cursor: hand; -fx-padding: 10 15 10 15;">
+                <Label text="Back" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center; -fx-text-fill: -alice-bad;"/>
+                <Label text="Sign Out" styleClass="step-label"/>
+            </HBox>
+        </VBox>
+
+        <!-- Content Area -->
+        <VBox styleClass="content-area" HBox.hgrow="ALWAYS" spacing="15">
+            <padding><Insets top="10" right="20" bottom="20" left="20"/></padding>
+
+            <VBox spacing="5">
+                <Label text="Audit Trail" styleClass="brand-title" style="-fx-font-size: 24px;"/>
+                <Label text="View the full chain-of-custody ledger history recorded for an asset." styleClass="brand-subtitle"/>
+            </VBox>
+
+            <!-- Asset Lookup -->
+            <VBox styleClass="group" spacing="10">
+                <Label text="ASSET LOOKUP" styleClass="group-title">
+                    <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+                </Label>
+                <HBox spacing="10" alignment="BOTTOM_LEFT">
+                    <VBox spacing="5" HBox.hgrow="ALWAYS">
+                        <Label text="Asset ID" styleClass="field-label"/>
+                        <TextField fx:id="assetIdField" promptText="e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6" onAction="#onLoadTrail"/>
+                    </VBox>
+                    <Button fx:id="loadBtn" text="Load Trail" styleClass="btn-primary" onAction="#onLoadTrail" prefHeight="32"/>
+                </HBox>
+            </VBox>
+
+            <Label fx:id="errorLabel" text="" styleClass="error-label"/>
+            <Label fx:id="emptyStateLabel" text="Enter an asset ID above to load its audit trail." styleClass="brand-subtitle"/>
+
+            <VBox fx:id="resultBox" spacing="10" VBox.vgrow="ALWAYS">
+                <HBox styleClass="panel-sunken" alignment="CENTER_LEFT" spacing="15" style="-fx-padding: 8 12 8 12;">
+                    <Label text="Asset:" styleClass="field-label"/>
+                    <Label fx:id="summaryAssetIdLabel" text="-" styleClass="mono" style="-fx-font-weight: bold;"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="summaryCountLabel" text="0 entries" styleClass="brand-subtitle"/>
+                </HBox>
+
+                <VBox styleClass="group" spacing="8" VBox.vgrow="ALWAYS">
+                    <Label text="LEDGER ENTRIES" styleClass="group-title">
+                        <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+                    </Label>
+                    <TableView fx:id="trailTable" VBox.vgrow="ALWAYS" prefHeight="320">
+                        <columns>
+                            <TableColumn fx:id="colBlock" text="Block #" prefWidth="90"/>
+                            <TableColumn fx:id="colType" text="Type" prefWidth="140"/>
+                            <TableColumn fx:id="colActors" text="Actor(s)" prefWidth="260"/>
+                            <TableColumn fx:id="colTimestamp" text="Timestamp" prefWidth="170"/>
+                            <TableColumn fx:id="colTxHash" text="Tx Hash" prefWidth="180"/>
+                        </columns>
+                    </TableView>
+                </VBox>
+
+                <HBox spacing="10" alignment="CENTER_RIGHT">
+                    <Button text="Track this Asset" styleClass="btn-small" onAction="#onTrackAsset">
+                        <graphic><Label text="[TRK]" styleClass="mono"/></graphic>
+                    </Button>
+                </HBox>
+            </VBox>
+        </VBox>
+    </HBox>
+
+    <!-- Status bar -->
+    <HBox styleClass="statusbar">
+        <HBox styleClass="status-cell">
+            <Region styleClass="status-dot"/>
+            <Label fx:id="statusMessageLabel" text="Connected: alice-api / Azure SQL"/>
+        </HBox>
+        <Region HBox.hgrow="ALWAYS"/>
+        <HBox styleClass="status-cell">
+            <Label fx:id="statusUserLabel" text="-"/>
+        </HBox>
+        <HBox styleClass="status-cell-last">
+            <Label fx:id="dateTimeLabel" text="-"/>
+        </HBox>
+    </HBox>
+</VBox>

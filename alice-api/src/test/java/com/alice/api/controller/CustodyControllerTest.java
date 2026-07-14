@@ -1,6 +1,7 @@
 package com.alice.api.controller;
 
 import com.alice.api.db.CustodyDAO;
+import com.alice.api.dto.CustodyContextResponse;
 import com.alice.api.dto.CustodyRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -21,6 +22,8 @@ class CustodyControllerTest {
     private boolean simulateGenericException;
     private boolean simulateIllegalArgument;
     private boolean simulateIllegalState;
+    private boolean simulateSecurityException;
+    private boolean returnNullContext;
 
     @BeforeEach
     void setUp() {
@@ -28,14 +31,35 @@ class CustodyControllerTest {
         simulateGenericException = false;
         simulateIllegalArgument  = false;
         simulateIllegalState     = false;
+        simulateSecurityException = false;
+        returnNullContext = false;
 
         mockDao = new CustodyDAO(null) {
+            @Override
+            public CustodyContextResponse getCustodyContext(String assetId, String callerPK)
+                    throws SQLException {
+                if (simulateSqlException) throw new SQLException("Simulated connection failure");
+                if (simulateGenericException) throw new RuntimeException("Simulated runtime exception");
+                if (simulateSecurityException) {
+                    throw new SecurityException("COURIER or ADMIN role required");
+                }
+                if (simulateIllegalState) {
+                    throw new IllegalStateException("Cannot accept custody from status DELIVERED");
+                }
+                if (returnNullContext) return null;
+                return new CustodyContextResponse(
+                    assetId, "CREATED", "holderPK", "Sender Name",
+                    "Sender Name", "Receiver Name"
+                );
+            }
+
             @Override
             public String acceptCustody(String assetId, String fromPK, String toPK,
                                         long timestamp, String signature, String payload) throws SQLException {
                 if (simulateSqlException)    throw new SQLException("Simulated connection failure");
                 if (simulateGenericException) throw new RuntimeException("Simulated runtime exception");
                 if (simulateIllegalArgument)  throw new IllegalArgumentException("Asset not found: " + assetId);
+                if (simulateSecurityException) throw new SecurityException("COURIER or ADMIN role required");
                 if (simulateIllegalState)     throw new IllegalStateException("Cannot accept custody from status DELIVERED");
                 return "mocktxhash64charvalue000000000000000000000000000000000000000000";
             }
@@ -93,6 +117,16 @@ class CustodyControllerTest {
     }
 
     @Test
+    void acceptCustody_forbiddenRecipient_returns403() {
+        simulateSecurityException = true;
+
+        ResponseEntity<?> res = controller.acceptCustody(validReq());
+
+        assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
+        assertTrue(res.getBody().toString().contains("COURIER or ADMIN"));
+    }
+
+    @Test
     void acceptCustody_sqlExceptionFromDao_returns500() {
         simulateSqlException = true;
         ResponseEntity<?> res = controller.acceptCustody(validReq());
@@ -112,5 +146,56 @@ class CustodyControllerTest {
         simulateGenericException = true;
         ResponseEntity<?> res = controller.acceptCustody(validReq());
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
+    }
+
+    @Test
+    void getCustodyContext_validRequest_returns200AndContext() {
+        ResponseEntity<?> res = controller.getCustodyContext("asset-123", "courierPK");
+
+        assertEquals(HttpStatus.OK, res.getStatusCode());
+        CustodyContextResponse context = (CustodyContextResponse) res.getBody();
+        assertNotNull(context);
+        assertEquals("asset-123", context.assetId());
+        assertEquals("CREATED", context.currentStatus());
+        assertEquals("holderPK", context.currentHolderPK());
+    }
+
+    @Test
+    void getCustodyContext_missingAsset_returns404() {
+        returnNullContext = true;
+
+        ResponseEntity<?> res = controller.getCustodyContext("missing", "courierPK");
+
+        assertEquals(HttpStatus.NOT_FOUND, res.getStatusCode());
+    }
+
+    @Test
+    void getCustodyContext_forbiddenCaller_returns403() {
+        simulateSecurityException = true;
+
+        ResponseEntity<?> res = controller.getCustodyContext("asset-123", "senderPK");
+
+        assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
+        assertTrue(res.getBody().toString().contains("COURIER or ADMIN"));
+    }
+
+    @Test
+    void getCustodyContext_terminalState_returns409() {
+        simulateIllegalState = true;
+
+        ResponseEntity<?> res = controller.getCustodyContext("asset-123", "courierPK");
+
+        assertEquals(HttpStatus.CONFLICT, res.getStatusCode());
+        assertTrue(res.getBody().toString().contains("DELIVERED"));
+    }
+
+    @Test
+    void getCustodyContext_databaseFailure_returns500WithDetail() {
+        simulateSqlException = true;
+
+        ResponseEntity<?> res = controller.getCustodyContext("asset-123", "courierPK");
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
+        assertTrue(res.getBody().toString().contains("Simulated connection failure"));
     }
 }

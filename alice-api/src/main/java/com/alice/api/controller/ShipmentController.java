@@ -28,9 +28,12 @@ public class ShipmentController {
                 req.payload()
             );
             return ResponseEntity.ok().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body("Database error: " + e.getMessage());
         }
     }
 }
-

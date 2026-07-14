@@ -45,7 +45,7 @@ class AssetQueryServiceTest {
             this.capturedCallerPK = callerPK;
             if (simulateTrailFailure) throw new IOException("Get asset trail failed (500): Server error");
             return List.of(new AuditEntryResult(
-                1L, 1, 1, "GENESIS", 1000L,
+                assetId, 1L, 1, 1, "GENESIS", 1000L,
                 "senderPK", "Sender",
                 null, null,
                 "sig", "txhash", "blockhash", 1000L

@@ -1,6 +1,7 @@
 package com.alice.api.db;
 
 import com.alice.api.util.CryptoUtil;
+import com.alice.api.util.RequestValidation;
 import org.springframework.stereotype.Repository;
 import javax.sql.DataSource;
 import java.sql.*;
@@ -16,6 +17,13 @@ public class DeliveryDAO {
 
     public String confirmDelivery(String assetId, String receiverPK, String deliveryStatus,
                                   long timestamp, String signature, String payload) throws SQLException {
+        RequestValidation.requireAssetId(assetId);
+        RequestValidation.requirePublicKey("receiverPK", receiverPK);
+        RequestValidation.requireDeliveryStatus(deliveryStatus);
+        RequestValidation.requireSignedPayload(timestamp, signature, payload);
+        String canonicalPayload = "DELIVERY|" + assetId + "|" + receiverPK
+            + "|" + deliveryStatus + "|" + timestamp;
+        CryptoUtil.validateSignedPayload(canonicalPayload, payload, signature, receiverPK);
         String selectSql  = "SELECT current_status, intended_receiver_public_key, is_damaged " +
                             "FROM dbo.ShipmentAsset WITH (UPDLOCK, HOLDLOCK) WHERE asset_id = ?";
         String updateSql  = "UPDATE dbo.ShipmentAsset " +
@@ -35,7 +43,11 @@ public class DeliveryDAO {
         try (Connection conn = dataSource.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                // 1. State guard — UPDLOCK + HOLDLOCK holds until commit
+                // 1. A suspended/unknown account cannot mutate the ledger, even
+                // when its public key remains the intended recipient.
+                requireActiveActor(conn, receiverPK);
+
+                // 2. State guard — UPDLOCK + HOLDLOCK holds until commit
                 // Accept IN_TRANSIT (normal) or DAMAGED (courier pre-flagged damage; still deliverable)
                 try (PreparedStatement stmt = conn.prepareStatement(selectSql)) {
                     stmt.setString(1, assetId);
@@ -48,17 +60,13 @@ public class DeliveryDAO {
                         if (!status.equals("IN_TRANSIT") && !status.equals("DAMAGED")) {
                             throw new IllegalStateException("Cannot confirm delivery from status " + status);
                         }
-                        if (!intended.equals(receiverPK)) {
-                            throw new IllegalStateException("Caller is not the intended receiver");
-                        }
-                        // Pre-damaged asset must always be recorded as DELIVERED_DAMAGED
-                        if (status.equals("DAMAGED")) {
-                            deliveryStatus = "DELIVERED_DAMAGED";
-                        }
+                        validateReceiver(intended, receiverPK);
+                        validateDeliveryStatus(
+                            status, rs.getBoolean("is_damaged"), deliveryStatus);
                     }
                 }
 
-                // 2. Update ShipmentAsset — finalise status, set damage flag, update holder
+                // 3. Update ShipmentAsset — finalise status, set damage flag, update holder
                 try (PreparedStatement stmt = conn.prepareStatement(updateSql)) {
                     stmt.setString(1, deliveryStatus);
                     stmt.setInt(2, deliveryStatus.equals("DELIVERED_DAMAGED") ? 1 : 0);
@@ -67,7 +75,7 @@ public class DeliveryDAO {
                     stmt.executeUpdate();
                 }
 
-                // 3. Next block height
+                // 4. Next block height
                 int height = 0;
                 try (Statement stmt = conn.createStatement();
                      ResultSet rs = stmt.executeQuery(
@@ -75,7 +83,7 @@ public class DeliveryDAO {
                     if (rs.next()) height = rs.getInt(1) + 1;
                 }
 
-                // 4. Previous block hash
+                // 5. Previous block hash
                 String prevHash = "0".repeat(64);
                 try (Statement stmt = conn.createStatement();
                      ResultSet rs = stmt.executeQuery(
@@ -83,13 +91,13 @@ public class DeliveryDAO {
                     if (rs.next()) prevHash = rs.getString(1);
                 }
 
-                // 5. Compute hashes — tx_hash uses client-supplied payload
+                // 6. Compute hashes — tx_hash uses client-supplied payload
                 String txHash       = CryptoUtil.sha256(payload + (signature != null ? signature : ""));
                 String merkleRoot   = CryptoUtil.sha256(txHash);
                 long blockTimestamp = System.currentTimeMillis();
                 String blockHash    = CryptoUtil.sha256(height + prevHash + merkleRoot + blockTimestamp);
 
-                // 6. Insert Block
+                // 7. Insert Block
                 try (PreparedStatement stmt = conn.prepareStatement(blockSql)) {
                     stmt.setInt(1, height);
                     stmt.setString(2, blockHash);
@@ -100,7 +108,7 @@ public class DeliveryDAO {
                     stmt.executeUpdate();
                 }
 
-                // 7. Insert LedgerTransaction — retrieve generated tx_id for DeliveryReceipt FK
+                // 8. Insert LedgerTransaction — retrieve generated tx_id for DeliveryReceipt FK
                 long txId;
                 try (PreparedStatement stmt = conn.prepareStatement(txSql, Statement.RETURN_GENERATED_KEYS)) {
                     stmt.setString(1, txHash);
@@ -120,7 +128,7 @@ public class DeliveryDAO {
                     }
                 }
 
-                // 8. Insert DeliveryReceipt (FK: tx_id -> LedgerTransaction, asset_id -> ShipmentAsset)
+                // 9. Insert DeliveryReceipt (FK: tx_id -> LedgerTransaction, asset_id -> ShipmentAsset)
                 try (PreparedStatement stmt = conn.prepareStatement(receiptSql)) {
                     stmt.setLong(1, txId);
                     stmt.setString(2, assetId);
@@ -134,7 +142,7 @@ public class DeliveryDAO {
                 conn.commit();
                 return txHash;
 
-            } catch (IllegalArgumentException | IllegalStateException e) {
+            } catch (IllegalArgumentException | IllegalStateException | SecurityException e) {
                 conn.rollback();
                 throw e;
             } catch (SQLException e) {
@@ -143,6 +151,51 @@ public class DeliveryDAO {
             } finally {
                 conn.setAutoCommit(true);
             }
+        }
+    }
+
+    /**
+     * The requested status is part of the client-signed payload, so the API must
+     * reject an inconsistent value instead of silently rewriting it after signing.
+     */
+    static void validateDeliveryStatus(String currentStatus, boolean damaged,
+                                       String requestedStatus) {
+        if (!"IN_TRANSIT".equals(currentStatus) && !"DAMAGED".equals(currentStatus)) {
+            throw new IllegalStateException(
+                "Cannot confirm delivery from status " + currentStatus);
+        }
+        String requiredStatus = damaged || "DAMAGED".equals(currentStatus)
+            ? "DELIVERED_DAMAGED"
+            : "DELIVERED";
+        if (!requiredStatus.equals(requestedStatus)) {
+            throw new IllegalStateException(
+                "Delivery status must be " + requiredStatus + " for the current asset state");
+        }
+    }
+
+    static void validateReceiver(String intendedReceiverPK, String callerPK) {
+        if (intendedReceiverPK == null || !intendedReceiverPK.equals(callerPK)) {
+            throw new SecurityException("Caller is not the intended receiver");
+        }
+    }
+
+    private void requireActiveActor(Connection conn, String publicKey) throws SQLException {
+        String accountStatus = null;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT account_status FROM dbo.Users WITH (UPDLOCK, HOLDLOCK) "
+                    + "WHERE public_key = ?")) {
+            ps.setString(1, publicKey);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) accountStatus = rs.getString("account_status");
+            }
+        }
+        validateActiveActor(accountStatus);
+    }
+
+    static void validateActiveActor(String accountStatus) {
+        if (accountStatus == null) throw new SecurityException("Receiver account not recognised");
+        if (!"ACTIVE".equals(accountStatus)) {
+            throw new SecurityException("ACTIVE account required");
         }
     }
 }

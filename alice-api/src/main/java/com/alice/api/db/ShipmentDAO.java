@@ -4,6 +4,7 @@ import org.springframework.stereotype.Repository;
 import javax.sql.DataSource;
 import java.sql.*;
 import com.alice.api.util.CryptoUtil;
+import com.alice.api.util.RequestValidation;
 
 @Repository
 public class ShipmentDAO {
@@ -14,6 +15,14 @@ public class ShipmentDAO {
     }
 
     public void insertShipment(String assetId, String senderPK, String receiverPK, String metadataJson, long timestamp, String signature, String payload) throws SQLException {
+        RequestValidation.requireAssetId(assetId);
+        RequestValidation.requirePublicKey("senderPK", senderPK);
+        RequestValidation.requirePublicKey("receiverPK", receiverPK);
+        RequestValidation.requireText("metadataJson", metadataJson, 1_000_000);
+        RequestValidation.requireSignedPayload(timestamp, signature, payload);
+        String canonicalPayload = "GENESIS|" + assetId + "|" + senderPK + "|" + receiverPK
+            + "|" + CryptoUtil.sha256(metadataJson) + "|" + timestamp;
+        CryptoUtil.validateSignedPayload(canonicalPayload, payload, signature, senderPK);
         String assetSql = "INSERT INTO dbo.ShipmentAsset (asset_id, sender_public_key, intended_receiver_public_key, metadata_json, current_holder_public_key, current_status, is_damaged, genesis_timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         String blockSql = "INSERT INTO dbo.Block (block_height, block_hash, previous_hash, merkle_root, block_timestamp, transaction_count) VALUES (?, ?, ?, ?, ?, ?)";
         String txSql = "INSERT INTO dbo.LedgerTransaction (tx_hash, block_height, sequence_in_block, asset_id, tx_type, sender_public_key, receiver_public_key, signature, tx_timestamp, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
@@ -21,6 +30,8 @@ public class ShipmentDAO {
         try (Connection conn = dataSource.getConnection()) {
             conn.setAutoCommit(false);
             try {
+                validateParticipants(conn, senderPK, receiverPK);
+
                 try (PreparedStatement stmt = conn.prepareStatement(assetSql)) {
                     stmt.setString(1, assetId);
                     stmt.setString(2, senderPK);
@@ -78,6 +89,9 @@ public class ShipmentDAO {
                 }
 
                 conn.commit();
+            } catch (IllegalArgumentException | SecurityException e) {
+                conn.rollback();
+                throw e;
             } catch (SQLException e) {
                 conn.rollback();
                 throw e;
@@ -86,4 +100,56 @@ public class ShipmentDAO {
             }
         }
     }
+
+    private void validateParticipants(Connection conn, String senderPK, String receiverPK)
+            throws SQLException {
+        Participant sender = loadParticipant(conn, senderPK);
+        Participant receiver = loadParticipant(conn, receiverPK);
+        validateParticipantRoles(
+            senderPK,
+            sender == null ? null : sender.role(),
+            sender == null ? null : sender.status(),
+            receiverPK,
+            receiver == null ? null : receiver.role(),
+            receiver == null ? null : receiver.status());
+    }
+
+    private Participant loadParticipant(Connection conn, String publicKey) throws SQLException {
+        if (publicKey == null || publicKey.isBlank()) return null;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT role, account_status FROM dbo.Users WHERE public_key = ?")) {
+            ps.setString(1, publicKey);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next()
+                    ? new Participant(rs.getString("role"), rs.getString("account_status"))
+                    : null;
+            }
+        }
+    }
+
+    static void validateParticipantRoles(
+            String senderPK, String senderRole, String senderStatus,
+            String receiverPK, String receiverRole, String receiverStatus) {
+        if (senderPK == null || senderPK.isBlank() || senderRole == null) {
+            throw new SecurityException("Sender account is not recognised");
+        }
+        if (!"ACTIVE".equals(senderStatus)) {
+            throw new SecurityException("An ACTIVE sender account is required");
+        }
+        if (!"SENDER".equals(senderRole) && !"ADMIN".equals(senderRole)) {
+            throw new SecurityException("SENDER or ADMIN role required");
+        }
+        if (receiverPK == null || receiverPK.isBlank() || receiverRole == null) {
+            throw new IllegalArgumentException("Receiver account is not recognised");
+        }
+        if (senderPK.equals(receiverPK)) {
+            throw new IllegalArgumentException("Sender and receiver must be different users");
+        }
+        if (!"ACTIVE".equals(receiverStatus)
+                || (!"RECEIVER".equals(receiverRole) && !"ADMIN".equals(receiverRole))) {
+            throw new IllegalArgumentException("An ACTIVE RECEIVER or ADMIN account is required");
+        }
+    }
+
+    private record Participant(String role, String status) {}
 }

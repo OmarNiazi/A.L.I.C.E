@@ -77,8 +77,21 @@ public class CryptoUtil {
             return false;
         }
     }
-}
 
+    public static boolean keysMatch(String privateKeyHex, String publicKeyHex) {
+        if (privateKeyHex == null || privateKeyHex.isBlank()
+                || publicKeyHex == null || publicKeyHex.isBlank()) {
+            return false;
+        }
+        try {
+            String challenge = "A.L.I.C.E.|KEY_PAIR_VALIDATION";
+            String signature = sign(challenge, hexToPrivateKey(privateKeyHex.trim()));
+            return verify(challenge, signature, publicKeyHex.trim());
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+}
 
 
 

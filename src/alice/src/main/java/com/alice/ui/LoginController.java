@@ -3,11 +3,15 @@ package com.alice.ui;
 import com.alice.model.User;
 import com.alice.service.AuthService;
 import javafx.application.Platform;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+
+import java.util.prefs.Preferences;
 
 public class LoginController {
 
@@ -16,14 +20,27 @@ public class LoginController {
     @FXML private Label         errorLabel;
     @FXML private CheckBox      rememberCheck;
     @FXML private Label         statusLabel;
+    @FXML private Button        signInButton;
 
     private final AuthService authService = new AuthService();
+    private final Preferences preferences = Preferences.userNodeForPackage(LoginController.class);
+
+    private static final String REMEMBERED_USERNAME = "rememberedUsername";
 
     @FXML
     private void initialize() {
         errorLabel.setManaged(false);
         errorLabel.setVisible(false);
-        Platform.runLater(() -> usernameField.requestFocus());
+        String rememberedUsername = preferences.get(REMEMBERED_USERNAME, "");
+        usernameField.setText(rememberedUsername);
+        rememberCheck.setSelected(!rememberedUsername.isBlank());
+        Platform.runLater(() -> {
+            if (rememberedUsername.isBlank()) {
+                usernameField.requestFocus();
+            } else {
+                passwordField.requestFocus();
+            }
+        });
     }
 
     @FXML
@@ -37,17 +54,35 @@ public class LoginController {
             return;
         }
 
-        try {
-            User user = authService.login(username, password);
+        setBusy(true);
+        Task<User> task = new Task<>() {
+            @Override
+            protected User call() throws Exception {
+                return authService.login(username, password);
+            }
+        };
+        task.setOnSucceeded(event -> {
+            setBusy(false);
+            User user = task.getValue();
             if (user == null) {
                 showError("Invalid username or password.");
                 return;
             }
-            System.out.println("Login success: User=" + user.getUsername() + ", Role=" + user.getRole());
-            navigateToDashboard(user);
-        } catch (Exception e) {
-            showError("Connection error: " + e.getMessage());
-        }
+            rememberUsername(username);
+            try {
+                navigateToDashboard(user);
+            } catch (Exception e) {
+                showError("Could not open the dashboard: " + e.getMessage());
+            }
+        });
+        task.setOnFailed(event -> {
+            setBusy(false);
+            Throwable error = task.getException();
+            showError("Connection error: " + (error == null ? "unknown error" : error.getMessage()));
+        });
+        Thread thread = new Thread(task, "alice-login");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     @FXML
@@ -84,8 +119,25 @@ public class LoginController {
         errorLabel.setManaged(false);
         errorLabel.setVisible(false);
     }
-}
 
+    private void setBusy(boolean busy) {
+        signInButton.setDisable(busy);
+        usernameField.setDisable(busy);
+        passwordField.setDisable(busy);
+        rememberCheck.setDisable(busy);
+        statusLabel.setText(busy
+            ? "Connecting to alice-api / Azure SQL..."
+            : "Connected: alice-api / Azure SQL");
+    }
+
+    private void rememberUsername(String username) {
+        if (rememberCheck.isSelected()) {
+            preferences.put(REMEMBERED_USERNAME, username);
+        } else {
+            preferences.remove(REMEMBERED_USERNAME);
+        }
+    }
+}
 
 
 

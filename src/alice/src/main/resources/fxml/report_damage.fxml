@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.*?>
+<?import javafx.scene.shape.*?>
+
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.alice.ui.ReportDamageController"
+      styleClass="appwin"
+      prefWidth="1100" prefHeight="720">
+
+    <!-- Titlebar -->
+    <HBox styleClass="titlebar">
+        <Label text="A" styleClass="title-icon"/>
+        <Label text="A.L.I.C.E. - Report Damage (UC-06)" styleClass="title-text"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button text="_" styleClass="win-btn"/>
+        <Button text="[ ]" styleClass="win-btn"/>
+        <Button text="X" styleClass="win-btn,win-btn-close" onAction="#onSidebarLogout"/>
+    </HBox>
+
+    <!-- Menubar -->
+    <HBox styleClass="menubar">
+        <Label text="File" styleClass="menu-label"/>
+        <Label text="Edit" styleClass="menu-label"/>
+        <Label text="View" styleClass="menu-label"/>
+        <Label text="Tools" styleClass="menu-label"/>
+        <Label text="Help" styleClass="menu-label"/>
+    </HBox>
+
+    <!-- Toolbar -->
+    <HBox styleClass="toolbar" alignment="CENTER_LEFT" spacing="6">
+        <Button text="&lt; Back to Dashboard" styleClass="btn-small" onAction="#onBack"/>
+    </HBox>
+
+    <HBox VBox.vgrow="ALWAYS">
+        <!-- Sidebar -->
+        <VBox styleClass="sidebar" spacing="0" minWidth="200">
+            <VBox spacing="10" style="-fx-padding: 15;">
+                <Label text="SIGNED IN" styleClass="brand-subtitle" style="-fx-font-weight: bold;"/>
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Label fx:id="userInitialsLabel" text="AK" styleClass="brand-icon" style="-fx-min-width: 32; -fx-max-width: 32; -fx-min-height: 32; -fx-max-height: 32; -fx-font-size: 14px;"/>
+                    <VBox>
+                        <Label fx:id="userNameLabel" text="Ahmad Kazmi" styleClass="field-label" style="-fx-font-weight: bold;"/>
+                        <Label fx:id="userRoleLabel" text="COURIER" styleClass="badge,badge-accent"/>
+                    </VBox>
+                </HBox>
+            </VBox>
+
+            <Separator styleClass="divider"/>
+
+            <ScrollPane fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent;" VBox.vgrow="ALWAYS">
+                <VBox spacing="2">
+                    <padding><Insets top="10" left="0" right="0" bottom="10"/></padding>
+
+                    <Label text="OVERVIEW" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                    <HBox styleClass="step-item" onMouseClicked="#onDashboard" style="-fx-cursor: hand;">
+                        <Label text="[DSH]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Dashboard" styleClass="step-label"/>
+                    </HBox>
+                    <HBox styleClass="step-item" onMouseClicked="#onDirectory" style="-fx-cursor: hand;">
+                        <Label text="[IDN]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Directory" styleClass="step-label"/>
+                    </HBox>
+
+                    <Label text="OPERATIONS" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                    <HBox fx:id="initiateShipmentItem" styleClass="step-item" onMouseClicked="#onNewShipment" style="-fx-cursor: hand;">
+                        <Label text="[PKG]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Initiate Shipment" styleClass="step-label"/>
+                    </HBox>
+                    <HBox fx:id="acceptCustodyItem" styleClass="step-item" onMouseClicked="#onAcceptCustody" style="-fx-cursor: hand;">
+                        <Label text="[CST]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Accept Custody" styleClass="step-label"/>
+                    </HBox>
+                    <HBox fx:id="myShipmentsItem" styleClass="step-item" onMouseClicked="#onMyShipments" style="-fx-cursor: hand;">
+                        <Label text="[TXN]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="My Shipments" styleClass="step-label"/>
+                    </HBox>
+                    <HBox fx:id="reportDamageItem" styleClass="step-item,step-item-active" style="-fx-border-color: transparent transparent transparent -alice-accent; -fx-border-width: 0 0 0 3;">
+                        <Label text="[DMG]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Report Damage" styleClass="step-label"/>
+                    </HBox>
+                    <HBox styleClass="step-item" onMouseClicked="#onTrackAsset" style="-fx-cursor: hand;">
+                        <Label text="[TRK]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Track Asset" styleClass="step-label"/>
+                    </HBox>
+
+                    <Label text="LEDGER" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                    <HBox styleClass="step-item" onMouseClicked="#onAuditTrail" style="-fx-cursor: hand;">
+                        <Label text="[DIR]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Audit Trail" styleClass="step-label"/>
+                    </HBox>
+                    <HBox fx:id="integrityCheckItem" styleClass="step-item" onMouseClicked="#onIntegrityCheck" style="-fx-cursor: hand;">
+                        <Label text="[INT]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Integrity Check" styleClass="step-label"/>
+                    </HBox>
+
+                    <VBox fx:id="adminSection">
+                        <Label text="ADMINISTRATION" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                        <HBox styleClass="step-item" onMouseClicked="#onManageUsers" style="-fx-cursor: hand;">
+                            <Label text="[USR]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                            <Label text="Manage Users" styleClass="step-label"/>
+                        </HBox>
+                    </VBox>
+
+                    <Label text="IDENTITY" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                    <HBox styleClass="step-item" onMouseClicked="#onAddressBook" style="-fx-cursor: hand;">
+                        <Label text="[LED]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="Address Book" styleClass="step-label"/>
+                    </HBox>
+
+                    <Label text="ACCOUNT" styleClass="brand-subtitle" style="-fx-padding: 10 15 5 15; -fx-font-weight: bold;"/>
+                    <HBox styleClass="step-item" onMouseClicked="#onProfile" style="-fx-cursor: hand;">
+                        <Label text="[KEY]" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center;"/>
+                        <Label text="My Profile" styleClass="step-label"/>
+                    </HBox>
+                </VBox>
+            </ScrollPane>
+
+            <Separator styleClass="divider"/>
+            <HBox styleClass="step-item" onMouseClicked="#onSidebarLogout" style="-fx-cursor: hand; -fx-padding: 10 15 10 15;">
+                <Label text="Back" styleClass="mono" style="-fx-font-size: 14px; -fx-min-width: 25; -fx-alignment: center; -fx-text-fill: -alice-bad;"/>
+                <Label text="Sign Out" styleClass="step-label"/>
+            </HBox>
+        </VBox>
+
+        <!-- Content Area -->
+        <VBox styleClass="content-area" HBox.hgrow="ALWAYS" spacing="15">
+            <padding><Insets top="10" right="20" bottom="20" left="20"/></padding>
+
+            <VBox spacing="5">
+                <Label text="Report Damage" styleClass="brand-title" style="-fx-font-size: 24px;"/>
+                <Label text="Flag an asset as damaged. Signs a DAMAGE_FLAG transaction and appends it to the ledger." styleClass="brand-subtitle"/>
+            </VBox>
+
+            <Label fx:id="errorLabel" text="" styleClass="error-label"/>
+
+            <!-- Damage Report -->
+            <VBox styleClass="group" spacing="12">
+                <Label text="DAMAGE REPORT" styleClass="group-title">
+                    <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+                </Label>
+                <VBox spacing="5">
+                    <Label text="Asset ID" styleClass="field-label"/>
+                    <TextField fx:id="assetIdField" promptText="e.g. 4c1f7a2e-88b0-4e3d-9a5c-2f0d6b8e1a37"/>
+                </VBox>
+                <VBox spacing="5">
+                    <Label text="Description" styleClass="field-label"/>
+                    <TextArea fx:id="descriptionArea" promptText="Describe the damage observed (crushed corner, water damage, seal broken...)" prefHeight="90"/>
+                </VBox>
+
+                <VBox styleClass="panel-sunken" spacing="4" style="-fx-padding: 10;">
+                    <Label text="This creates a signed DAMAGE_FLAG transaction on the ledger. Once submitted it is permanent and cannot be edited or removed." styleClass="panel-text" wrapText="true" style="-fx-text-fill: -alice-warn; -fx-font-weight: bold;"/>
+                </VBox>
+            </VBox>
+
+            <!-- Transaction Preview -->
+            <VBox styleClass="group" spacing="5">
+                <Label text="TRANSACTION PREVIEW" styleClass="group-title">
+                    <VBox.margin><Insets top="-22" bottom="2"/></VBox.margin>
+                </Label>
+                <GridPane hgap="10" vgap="2">
+                    <Label text="type" styleClass="mono" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                    <Label text="DAMAGE_FLAG (UC-06)" styleClass="mono" style="-fx-text-fill: -alice-accent; -fx-font-weight: bold;" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+
+                    <Label text="asset_id" styleClass="mono" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                    <Label fx:id="previewAssetIdLabel" text="- required -" styleClass="mono" style="-fx-text-fill: -alice-bad;" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+
+                    <Label text="reporter_pk" styleClass="mono" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+                    <Label fx:id="previewReporterPkLabel" text="04a3f1c9..." styleClass="mono" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+
+                    <Label text="timestamp" styleClass="mono" GridPane.columnIndex="0" GridPane.rowIndex="3"/>
+                    <Label fx:id="previewTimestampLabel" text="(generated at sign time)" styleClass="mono" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+
+                    <Label text="signature" styleClass="mono" GridPane.columnIndex="0" GridPane.rowIndex="4"/>
+                    <Label fx:id="previewSignatureLabel" text="(ECDSA secp256r1 on payload)" styleClass="mono" GridPane.columnIndex="1" GridPane.rowIndex="4"/>
+                </GridPane>
+            </VBox>
+
+            <VBox fx:id="successBox" styleClass="panel-sunken" spacing="4" style="-fx-padding: 10;">
+                <Label text="Damage report submitted successfully." styleClass="success-label"/>
+                <Label fx:id="successTxLabel" text="" styleClass="mono" wrapText="true"/>
+            </VBox>
+
+            <HBox spacing="10" alignment="CENTER_RIGHT">
+                <Button fx:id="submitButton" text="Sign &amp; Report Damage" styleClass="btn-primary" prefHeight="40" prefWidth="250" style="-fx-font-size: 14px;" onAction="#onSubmit"/>
+            </HBox>
+        </VBox>
+    </HBox>
+
+    <!-- Status bar -->
+    <HBox styleClass="statusbar">
+        <HBox styleClass="status-cell">
+            <Region styleClass="status-dot"/>
+            <Label text="Connected: alice-api / Azure SQL"/>
+        </HBox>
+        <HBox styleClass="status-cell">
+            <Label fx:id="statusMessageLabel" text="Ready"/>
+        </HBox>
+        <Region HBox.hgrow="ALWAYS"/>
+        <HBox styleClass="status-cell">
+            <Label fx:id="statusUserLabel" text="-"/>
+        </HBox>
+        <HBox styleClass="status-cell-last">
+            <Label fx:id="dateTimeLabel" text="-"/>
+        </HBox>
+    </HBox>
+</VBox>

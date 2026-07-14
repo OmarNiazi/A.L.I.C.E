@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.*?>
@@ -22,7 +22,7 @@
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="_" styleClass="win-btn"/>
         <Button text="[ ]" styleClass="win-btn"/>
-        <Button text="X" styleClass="win-btn win-btn-close" onAction="#onBackToLogin"/>
+        <Button text="X" styleClass="win-btn,win-btn-close" onAction="#onBackToLogin"/>
     </HBox>
 
     <!-- Menubar -->
@@ -195,9 +195,9 @@
                             </HBox>
                         </VBox>
 
-                        <Button text="Save &amp; Encrypt Private Key" styleClass="btn-primary" prefHeight="40" maxWidth="Infinity" onAction="#onSaveFile"/>
+                        <Button text="Save Private Key Backup" styleClass="btn-primary" prefHeight="40" maxWidth="Infinity" onAction="#onSaveFile"/>
                         
-                        <CheckBox fx:id="savedCheckBox" text="I have securely saved my private key and understand the risks." wrapText="true"/>
+                        <CheckBox fx:id="savedCheckBox" text="Private key backup saved successfully." wrapText="true" disable="true"/>
                     </VBox>
 
                     <Label fx:id="step3ErrorLabel" styleClass="error-label" wrapText="true" visible="false" managed="false"/>
@@ -206,7 +206,7 @@
 
             <!-- Navigation Buttons -->
             <HBox spacing="15" alignment="CENTER_RIGHT">
-                <Button text="Cancel Registration" onAction="#onBackToLogin"/>
+                <Button fx:id="cancelRegistrationBtn" text="Cancel Registration" onAction="#onBackToLogin"/>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Button fx:id="backBtn" text="&lt; Back" onAction="#onBack" disable="true" prefWidth="100"/>
                 <Button fx:id="nextBtn" text="Next &gt;" styleClass="btn-primary" onAction="#onNext" prefWidth="180"/>
@@ -229,5 +229,3 @@
         </HBox>
     </HBox>
 </VBox>
-
-

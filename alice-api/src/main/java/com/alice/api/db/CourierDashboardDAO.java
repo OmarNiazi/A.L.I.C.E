@@ -19,7 +19,7 @@ public class CourierDashboardDAO {
 
     public CourierDashboardResponse getDashboard(String callerPK) throws SQLException {
         try (Connection conn = dataSource.getConnection()) {
-            checkCallerExists(conn, callerPK);
+            checkCallerAccess(conn, callerPK);
 
             int heldCount = queryInt(conn,
                 "SELECT COUNT(*) FROM dbo.ShipmentAsset " +
@@ -53,7 +53,7 @@ public class CourierDashboardDAO {
     private List<CourierDashboardResponse.PackageRow> getRecentPackages(Connection conn, String callerPK)
             throws SQLException {
         String sql = """
-            SELECT TOP (10)
+            SELECT TOP (20)
                    CONVERT(varchar(36), sa.asset_id)           AS asset_id,
                    COALESCE(sender.friendly_name, sender.username,
                             LEFT(sa.sender_public_key, 12))     AS sender_name,
@@ -72,7 +72,9 @@ public class CourierDashboardDAO {
             LEFT JOIN dbo.Users sender ON sender.public_key = sa.sender_public_key
             LEFT JOIN dbo.Users recv   ON recv.public_key   = sa.intended_receiver_public_key
             WHERE sa.current_holder_public_key = ?
-            ORDER BY sa.last_updated DESC
+               OR sa.current_status = 'CREATED'
+            ORDER BY CASE WHEN sa.current_status = 'CREATED' THEN 0 ELSE 1 END,
+                     sa.last_updated DESC
             """;
 
         List<CourierDashboardResponse.PackageRow> rows = new ArrayList<>();
@@ -119,13 +121,30 @@ public class CourierDashboardDAO {
         }
     }
 
-    private void checkCallerExists(Connection conn, String callerPK) throws SQLException {
+    private void checkCallerAccess(Connection conn, String callerPK) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT 1 FROM dbo.Users WHERE public_key = ?")) {
+                "SELECT role, account_status FROM dbo.Users WHERE public_key = ?")) {
             ps.setString(1, callerPK);
             try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) throw new SecurityException("Caller not recognised");
+                if (!rs.next()) {
+                    validateDashboardCaller(null, null);
+                    return;
+                }
+                validateDashboardCaller(
+                    rs.getString("role"), rs.getString("account_status"));
             }
+        }
+    }
+
+    static void validateDashboardCaller(String role, String accountStatus) {
+        if (role == null) {
+            throw new SecurityException("Caller not recognised");
+        }
+        if (!"ACTIVE".equals(accountStatus)) {
+            throw new SecurityException("ACTIVE account required");
+        }
+        if (!"COURIER".equals(role) && !"ADMIN".equals(role)) {
+            throw new SecurityException("COURIER or ADMIN role required");
         }
     }
 }

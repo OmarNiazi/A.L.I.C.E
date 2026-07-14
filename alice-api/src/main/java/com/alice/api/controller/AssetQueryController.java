@@ -26,6 +26,8 @@ public class AssetQueryController {
             AssetStatusResponse status = dao.getAssetStatus(assetId, callerPK);
             if (status == null) return ResponseEntity.notFound().build();
             return ResponseEntity.ok(status);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
         } catch (Exception e) {
@@ -40,6 +42,8 @@ public class AssetQueryController {
             List<AuditEntryResponse> trail = dao.getAssetTrail(assetId, callerPK);
             if (trail.isEmpty()) return ResponseEntity.notFound().build();
             return ResponseEntity.ok(trail);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
         } catch (Exception e) {

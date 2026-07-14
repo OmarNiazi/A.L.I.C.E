@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
@@ -139,24 +139,23 @@
             <Insets top="75" right="30"/>
         </StackPane.margin>
         <VBox styleClass="menu-content">
-            <Button text="UC-01  Generate Wallet" onAction="#navUC01" styleClass="menu-item, menu-item-active"/>
+            <Button text="UC-01  Generate Wallet" onAction="#navUC01" styleClass="menu-item,menu-item-active"/>
             <Button text="UC-02  Authenticate" onAction="#navUC02" styleClass="menu-item"/>
-            <Button text="UC-03  Initiate Shipment" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
-            <Button text="UC-04  Accept Custody" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
-            <Button text="UC-05  Confirm Delivery" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
-            <Button text="UC-06  Report Damage" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
+            <Button text="UC-03  Initiate Shipment" onAction="#navComingSoon" styleClass="menu-item,menu-item-locked"/>
+            <Button text="UC-04  Accept Custody" onAction="#navComingSoon" styleClass="menu-item,menu-item-locked"/>
+            <Button text="UC-05  Confirm Delivery" onAction="#navComingSoon" styleClass="menu-item,menu-item-locked"/>
+            <Button text="UC-06  Report Damage" onAction="#navComingSoon" styleClass="menu-item,menu-item-locked"/>
             <Separator styleClass="menu-separator"/>
-            <Button text="UC-07  Node Sync" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
-            <Button text="UC-08  Register User" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
-            <Button text="UC-09  Get Asset Status" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
-            <Button text="UC-10  View Audit Trail" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
-            <Button text="UC-11  Integrity Check" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
-            <Button text="UC-12  Manage Users" onAction="#navComingSoon" styleClass="menu-item, menu-item-locked"/>
+            <Button text="UC-07  Node Sync" onAction="#navComingSoon" styleClass="menu-item,menu-item-locked"/>
+            <Button text="UC-08  Register User" onAction="#navComingSoon" styleClass="menu-item,menu-item-locked"/>
+            <Button text="UC-09  Get Asset Status" onAction="#navComingSoon" styleClass="menu-item,menu-item-locked"/>
+            <Button text="UC-10  View Audit Trail" onAction="#navComingSoon" styleClass="menu-item,menu-item-locked"/>
+            <Button text="UC-11  Integrity Check" onAction="#navComingSoon" styleClass="menu-item,menu-item-locked"/>
+            <Button text="UC-12  Manage Users" onAction="#navComingSoon" styleClass="menu-item,menu-item-locked"/>
         </VBox>
     </VBox>
     
 </StackPane>
-
 
 
 

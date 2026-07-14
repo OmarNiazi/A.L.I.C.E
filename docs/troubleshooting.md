@@ -196,7 +196,8 @@ Likely causes:
 - App Service stopped, restarting, or cold-starting.
 - Azure SQL auto-paused and the first DB-backed request is waiting for wake-up.
 - Network/DNS/firewall issue on the desktop machine.
-- `ApiClient.BASE_URL` points to an old App Service URL.
+- The resolved `ApiClient` base URL points to the wrong host (JVM property,
+  environment override, or production default).
 
 Diagnosis:
 - Open Azure Log stream before retrying from ConsoleApp.
@@ -270,7 +271,16 @@ Diagnosis:
 
 Public keys are stored full-length: `Users.public_key VARCHAR(200)` holds the 182-char secp256r1 X.509 DER hex with margin. `AuthService.register()` no longer truncates. ECDSA verification (`CryptoUtil.verify`) works against any registered user's stored public key.
 
+UC-03 through UC-06 reject a request before DB mutation when its submitted payload
+does not exactly match the canonical request fields or its ECDSA signature does not
+verify against the acting public key. A `400` indicates a malformed/field-mismatched
+request; a `403` can indicate actor authorization or signature failure.
+
 Legacy admins seeded as `'04' + REPLICATE('a', 128)` (130 chars) are NOT decodable as DER and cannot have their signatures verified. They are placeholder login-only users for UC-09/UC-10 dashboard data. Any UC that requires signature verification must use a freshly-registered user (whose `Users.public_key` is real DER).
+
+To exercise operational ADMIN writes, self-register a SENDER/COURIER/RECEIVER and
+have an existing admin promote it through Manage Users. Promotion preserves its
+real key pair; `/api/auth/register` intentionally rejects direct ADMIN registration.
 
 Take care:
 - Keep private keys client-side only. The API should receive signatures, not private keys.
@@ -299,16 +309,26 @@ DEBUG  Completed 200 OK
 
 DispatcherServlet DEBUG logging is already enabled in `application.properties`.
 
-### The API URL changed / App Service was recreated
+### The API URL changed / use a local API
 
-`ApiClient.java` has the URL hardcoded:
+Do not edit `ApiClient` just to switch environments. URL resolution precedence is:
 
-```java
-private static final String BASE_URL =
-    "https://alice-api-ecd6fmexb3csacf5.southeastasia-01.azurewebsites.net";
+1. JVM property `-Dalice.api.baseUrl=https://...`
+2. Environment variable `ALICE_API_BASE_URL`
+3. The production Azure default compiled into `ApiClient`
+
+For PowerShell:
+
+```powershell
+$env:ALICE_API_BASE_URL = "http://localhost:8080"
+.\mvnw javafx:run
 ```
 
-If the App Service is ever recreated (different name), update this constant and commit. The URL is stable as long as the App Service name `alice-api` and slot `Production` don't change.
+If an override appears to be ignored, check whether the higher-priority JVM
+property is also set, then restart the desktop process. The value must be an
+absolute HTTP(S) URL; a trailing slash is accepted and normalized. Change the
+compiled default only when the repository-wide production endpoint permanently
+changes.
 
 ---
 
@@ -320,7 +340,17 @@ You used the same username twice (case-sensitive). Try a different username, or 
 
 ### Registered a user but lost the private key file
 
-There is no recovery flow. The user can still log in (username + password), but cannot sign blockchain transactions. The pragmatic fix during development is to delete the user from `dbo.Users` and re-register:
+First try logging in with the same password on the machine used for registration.
+`AuthService` automatically decrypts that account's
+`~/.alice/keys/<sha256-public-key>.dat`, verifies it against the account public key,
+and caches it for the session. A matching legacy `~/.alice/keystore.dat` is copied
+into the account-specific store after verification. A manual `.key` or `.txt` backup
+can also be loaded from Profile.
+
+If both the encrypted local store and manual backup are gone, there is no server-side
+recovery flow. The user can still log in but cannot sign blockchain transactions.
+The pragmatic fix during development is to delete the user from `dbo.Users` and
+re-register:
 
 ```sql
 DELETE FROM dbo.AuthenticationSession WHERE public_key IN (SELECT public_key FROM dbo.Users WHERE username = 'X');

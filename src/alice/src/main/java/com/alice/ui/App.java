@@ -21,7 +21,12 @@ public class App extends Application {
         stage.show();
     }
 
-    public static void loadScene(String fxml) throws Exception {
+    /**
+     * Loads a screen into the primary stage and returns its controller.  Returning
+     * the controller lets callers hand context (for example, a selected asset ID)
+     * to the new screen without introducing global UI state.
+     */
+    public static <T> T loadScene(String fxml) throws Exception {
         java.net.URL res = App.class.getResource("/fxml/" + fxml);
         if (res == null) {
             throw new java.io.FileNotFoundException("Could not find FXML file: /fxml/" + fxml);
@@ -34,6 +39,7 @@ public class App extends Application {
             scene.getStylesheets().add(css.toExternalForm());
         }
         primaryStage.setScene(scene);
+        primaryStage.setTitle(titleFor(fxml));
         if ("login.fxml".equals(fxml)) {
             primaryStage.setMinWidth(460);
             primaryStage.setMinHeight(560);
@@ -43,6 +49,30 @@ public class App extends Application {
         }
         primaryStage.sizeToScene();
         primaryStage.centerOnScreen();
+        return loader.getController();
+    }
+
+    private static String titleFor(String fxml) {
+        return switch (fxml) {
+            case "login.fxml" -> "A.L.I.C.E. - Sign In";
+            case "register.fxml" -> "A.L.I.C.E. - Register";
+            case "wallet_generation.fxml" -> "A.L.I.C.E. - Wallet";
+            case "admin_dashboard.fxml" -> "A.L.I.C.E. - Administrator Console";
+            case "sender_dashboard.fxml" -> "A.L.I.C.E. - Sender Workspace";
+            case "courier_dashboard.fxml" -> "A.L.I.C.E. - Courier Workspace";
+            case "receiver_dashboard.fxml" -> "A.L.I.C.E. - Receiver Workspace";
+            case "initiate_shipment.fxml" -> "A.L.I.C.E. - Initiate Shipment";
+            case "accept_custody.fxml" -> "A.L.I.C.E. - Accept Custody";
+            case "confirm_delivery.fxml" -> "A.L.I.C.E. - Confirm Delivery";
+            case "report_damage.fxml" -> "A.L.I.C.E. - Report Damage";
+            case "integrity_check.fxml" -> "A.L.I.C.E. - Integrity Check";
+            case "track_asset.fxml" -> "A.L.I.C.E. - Track Asset";
+            case "audit_trail.fxml" -> "A.L.I.C.E. - Audit Trail";
+            case "my_shipments.fxml" -> "A.L.I.C.E. - My Shipments";
+            case "directory.fxml" -> "A.L.I.C.E. - Directory";
+            case "profile.fxml" -> "A.L.I.C.E. - Profile";
+            default -> "A.L.I.C.E.";
+        };
     }
 
     public static Stage getStage() { return primaryStage; }

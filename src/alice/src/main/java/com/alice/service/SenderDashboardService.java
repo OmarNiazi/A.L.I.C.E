@@ -3,6 +3,7 @@ package com.alice.service;
 import com.alice.api.ApiClient;
 
 import java.io.IOException;
+import java.util.List;
 
 public class SenderDashboardService {
 
@@ -14,5 +15,10 @@ public class SenderDashboardService {
 
     public ApiClient.SenderDashboardResult getDashboard(String callerPK) throws IOException {
         return apiClient.getSenderDashboard(callerPK);
+    }
+
+    public List<ApiClient.SenderShipmentRowResult> getShipments(String callerPK)
+            throws IOException {
+        return apiClient.getSenderShipments(callerPK);
     }
 }

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.*?>
@@ -14,7 +14,7 @@
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="_" styleClass="win-btn"/>
         <Button text="[]" styleClass="win-btn"/>
-        <Button text="X" styleClass="win-btn"/>
+        <Button text="X" styleClass="win-btn,win-btn-close" onAction="#onLogout"/>
     </HBox>
 
     <HBox styleClass="menubar" alignment="CENTER_LEFT">
@@ -95,7 +95,7 @@
             <HBox spacing="10">
                 <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
                     <Label text="INCOMING" styleClass="metric-title"/>
-                    <Label fx:id="incomingCountLabel" text="--" styleClass="metric-value metric-accent"/>
+                    <Label fx:id="incomingCountLabel" text="--" styleClass="metric-value,metric-accent"/>
                     <Label text="packages" styleClass="metric-subtitle"/>
                 </VBox>
                 <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
@@ -105,12 +105,12 @@
                 </VBox>
                 <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
                     <Label text="DELIVERED" styleClass="metric-title"/>
-                    <Label fx:id="deliveredCountLabel" text="--" styleClass="metric-value metric-good"/>
+                    <Label fx:id="deliveredCountLabel" text="--" styleClass="metric-value,metric-good"/>
                     <Label text="total" styleClass="metric-subtitle"/>
                 </VBox>
                 <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
                     <Label text="DAMAGED" styleClass="metric-title"/>
-                    <Label fx:id="damagedCountLabel" text="--" styleClass="metric-value metric-bad"/>
+                    <Label fx:id="damagedCountLabel" text="--" styleClass="metric-value,metric-bad"/>
                     <Label text="reported" styleClass="metric-subtitle"/>
                 </VBox>
             </HBox>
@@ -224,8 +224,6 @@
     </HBox>
 
 </VBox>
-
-
 
 
 

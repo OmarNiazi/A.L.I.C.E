@@ -3,7 +3,6 @@ package com.alice.ui;
 import com.alice.blockchain.CryptoUtil;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
-import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.input.Clipboard;
@@ -16,13 +15,9 @@ import javafx.util.Duration;
 import java.io.File;
 import java.io.PrintWriter;
 import java.security.KeyPair;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 
 public class WalletGenerationController {
 
-    @FXML private VBox mainContainer;
     @FXML private Pane menuDropdown;
     @FXML private Label statusLabel;
     @FXML private VBox keyGenerationArea;
@@ -178,7 +173,6 @@ public class WalletGenerationController {
         }
     }
 }
-
 
 
 

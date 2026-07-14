@@ -5,6 +5,7 @@ import com.alice.blockchain.CryptoUtil;
 import com.alice.blockchain.CustodyTransferTransaction;
 import com.alice.blockchain.Wallet;
 
+import java.io.IOException;
 import java.security.PrivateKey;
 
 public class CustodyService {
@@ -13,6 +14,11 @@ public class CustodyService {
 
     public CustodyService(ApiClient apiClient) {
         this.apiClient = apiClient;
+    }
+
+    public ApiClient.CustodyContextResult getCustodyContext(String assetId, String callerPK)
+            throws IOException {
+        return apiClient.getCustodyContext(assetId, callerPK);
     }
 
     public String acceptCustody(String assetId, String fromPK, String courierPK, String privateKeyHex)
@@ -28,8 +34,6 @@ public class CustodyService {
         return apiClient.acceptCustody(tx);
     }
 }
-
-
 
 
 

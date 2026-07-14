@@ -1,6 +1,7 @@
 package com.alice.service;
 
 import com.alice.api.ApiClient;
+import com.alice.blockchain.CryptoUtil;
 import com.alice.model.User;
 
 import java.io.IOException;
@@ -17,8 +18,18 @@ public class AuthService {
     private static User   currentUser;
     private static String currentPrivateKeyHex;
 
-    private final ApiClient apiClient = new ApiClient();
-    private final KeyStoreService keyStore = new KeyStoreService();
+    private final ApiClient apiClient;
+    private final KeyStoreService keyStore;
+    private String lastRegistrationWarning;
+
+    public AuthService() {
+        this(new ApiClient(), new KeyStoreService());
+    }
+
+    AuthService(ApiClient apiClient, KeyStoreService keyStore) {
+        this.apiClient = apiClient;
+        this.keyStore = keyStore;
+    }
 
     /**
      * Authenticates a user against the API.
@@ -28,6 +39,8 @@ public class AuthService {
      * @throws IOException on network error or unexpected API response
      */
     public User login(String username, String password) throws IOException {
+        currentUser = null;
+        currentPrivateKeyHex = null;
         ApiClient.LoginResult result = apiClient.login(username, password);
         if (result == null) return null;  // 401 - bad credentials
         currentUser = new User(
@@ -37,11 +50,12 @@ public class AuthService {
             User.Role.valueOf(result.role())
         );
 
-        // Attempt to auto-load stored private key
-        if (keyStore.hasStoredKey()) {
+        // Attempt to auto-load only this account's stored private key. The
+        // service also performs a validated, best-effort legacy migration.
+        if (keyStore.hasStoredKey(currentUser.getPublicKey())) {
             try {
-                String storedKey = keyStore.loadKey(password);
-                if (storedKey != null) {
+                String storedKey = keyStore.loadKey(currentUser.getPublicKey(), password);
+                if (privateKeyMatchesCurrentUser(storedKey)) {
                     currentPrivateKeyHex = storedKey;
                 }
             } catch (IOException e) {
@@ -65,6 +79,7 @@ public class AuthService {
      */
     public User register(String username, String password,
                          String friendlyName, String role) throws IOException {
+        lastRegistrationWarning = null;
         // IllegalArgumentException (username taken) propagates to the caller unchanged.
         ApiClient.RegisterResult result = apiClient.register(username, password, friendlyName, role);
         currentPrivateKeyHex = result.privateKey();
@@ -75,10 +90,20 @@ public class AuthService {
             User.Role.valueOf(result.role())
         );
 
-        // Store private key securely for future sessions
-        keyStore.storeKey(currentPrivateKeyHex, password);
+        // Remote registration has already succeeded at this point. A local storage
+        // failure must not discard the API's one-time private-key response.
+        try {
+            keyStore.storeKey(currentUser.getPublicKey(), currentPrivateKeyHex, password);
+        } catch (IOException error) {
+            lastRegistrationWarning = "The account was created, but the encrypted local "
+                + "private-key copy could not be saved. Save the manual backup before leaving.";
+        }
 
         return currentUser;
+    }
+
+    public String getLastRegistrationWarning() {
+        return lastRegistrationWarning;
     }
 
     /**
@@ -91,12 +116,25 @@ public class AuthService {
         currentPrivateKeyHex = privateKeyHex;
     }
 
+    public static boolean privateKeyMatchesCurrentUser(String privateKeyHex) {
+        if (currentUser == null || privateKeyHex == null || privateKeyHex.isBlank()) {
+            return false;
+        }
+        return CryptoUtil.keysMatch(privateKeyHex, currentUser.getPublicKey());
+    }
+
     /**
      * Stores the current session private key to disk encrypted with password.
      */
     public void savePrivateKeyToStore(String privateKeyHex, String password) throws IOException {
-        keyStore.storeKey(privateKeyHex, password);
-        currentPrivateKeyHex = privateKeyHex;
+        if (currentUser == null) {
+            throw new IllegalStateException("A user must be logged in before saving a private key");
+        }
+        if (!privateKeyMatchesCurrentUser(privateKeyHex)) {
+            throw new IllegalArgumentException("Private key does not match the logged-in account");
+        }
+        keyStore.storeKey(currentUser.getPublicKey(), privateKeyHex.trim(), password);
+        currentPrivateKeyHex = privateKeyHex.trim();
     }
 
     public static User   getCurrentUser()        { return currentUser; }

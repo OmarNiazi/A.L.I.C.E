@@ -2,6 +2,7 @@ package com.alice.api.db;
 
 import com.alice.api.dto.AssetStatusResponse;
 import com.alice.api.dto.AuditEntryResponse;
+import com.alice.api.util.RequestValidation;
 import org.springframework.stereotype.Repository;
 
 import javax.sql.DataSource;
@@ -19,6 +20,8 @@ public class AssetQueryDAO {
     }
 
     public AssetStatusResponse getAssetStatus(String assetId, String callerPK) throws SQLException {
+        RequestValidation.requireAssetId(assetId);
+        RequestValidation.requirePublicKey("callerPK", callerPK);
         try (Connection conn = dataSource.getConnection()) {
             checkAccess(conn, assetId, callerPK);
             try (CallableStatement cs = conn.prepareCall("{CALL dbo.sp_GetAssetStatus(?)}")) {
@@ -45,6 +48,8 @@ public class AssetQueryDAO {
     }
 
     public List<AuditEntryResponse> getAssetTrail(String assetId, String callerPK) throws SQLException {
+        RequestValidation.requireAssetId(assetId);
+        RequestValidation.requirePublicKey("callerPK", callerPK);
         List<AuditEntryResponse> entries = new ArrayList<>();
         try (Connection conn = dataSource.getConnection()) {
             checkAccess(conn, assetId, callerPK);
@@ -78,45 +83,59 @@ public class AssetQueryDAO {
 
     // Throws SecurityException if callerPK has no legitimate relationship to the asset.
     // ADMINs bypass the relationship check entirely.
-    private void checkAccess(Connection conn, String assetId, String callerPK) throws SQLException {
+    void checkAccess(Connection conn, String assetId, String callerPK) throws SQLException {
         // 1. Look up caller's role.
         String role = null;
+        String accountStatus = null;
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT role FROM dbo.Users WHERE public_key = ?")) {
+                "SELECT role, account_status FROM dbo.Users WHERE public_key = ?")) {
             ps.setString(1, callerPK);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) role = rs.getString("role");
+                if (rs.next()) {
+                    role = rs.getString("role");
+                    accountStatus = rs.getString("account_status");
+                }
             }
         }
 
-        // Unknown callerPK or not registered → deny.
-        if (role == null) {
-            throw new SecurityException("Caller not recognised");
-        }
+        validateActiveCaller(role, accountStatus);
 
         // ADMINs can see everything.
         if ("ADMIN".equals(role)) return;
 
-        // Non-ADMINs must appear as sender, intended receiver, or any LedgerTransaction
-        // sender for this asset (covers every courier and receiver who ever acted on it).
+        // Non-ADMINs must be an endpoint, the current holder, or an actor on any
+        // ledger transaction. Custody acceptance records a new courier as the tx
+        // receiver/toPK, so both ledger sides are required for downstream couriers.
         String relSql =
             "SELECT 1 FROM dbo.ShipmentAsset " +
-            "WHERE asset_id = ? AND (sender_public_key = ? OR intended_receiver_public_key = ?) " +
+            "WHERE asset_id = ? AND (sender_public_key = ? OR intended_receiver_public_key = ? " +
+            "OR current_holder_public_key = ?) " +
             "UNION " +
             "SELECT 1 FROM dbo.LedgerTransaction " +
-            "WHERE asset_id = ? AND sender_public_key = ?";
+            "WHERE asset_id = ? AND (sender_public_key = ? OR receiver_public_key = ?)";
 
         try (PreparedStatement ps = conn.prepareStatement(relSql)) {
             ps.setString(1, assetId);
             ps.setString(2, callerPK);
             ps.setString(3, callerPK);
-            ps.setString(4, assetId);
-            ps.setString(5, callerPK);
+            ps.setString(4, callerPK);
+            ps.setString(5, assetId);
+            ps.setString(6, callerPK);
+            ps.setString(7, callerPK);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) {
                     throw new SecurityException("Access denied: not a party to this shipment");
                 }
             }
+        }
+    }
+
+    static void validateActiveCaller(String role, String accountStatus) {
+        if (role == null || accountStatus == null) {
+            throw new SecurityException("Caller not recognised");
+        }
+        if (!"ACTIVE".equals(accountStatus)) {
+            throw new SecurityException("ACTIVE account required");
         }
     }
 }

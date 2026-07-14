@@ -19,11 +19,13 @@ class ShipmentControllerTest {
     private ShipmentController controller;
     private boolean simulateSqlException;
     private boolean simulateGenericException;
+    private boolean simulateSecurityException;
 
     @BeforeEach
     void setUp() {
         simulateSqlException = false;
         simulateGenericException = false;
+        simulateSecurityException = false;
 
         mockDao = new ShipmentDAO(null) {
             @Override
@@ -33,6 +35,9 @@ class ShipmentControllerTest {
                 }
                 if (simulateGenericException) {
                     throw new RuntimeException("Simulated unexpected runtime exception");
+                }
+                if (simulateSecurityException) {
+                    throw new SecurityException("SENDER or ADMIN role required");
                 }
                 if (assetId == null) throw new IllegalArgumentException("Asset ID null");
             }
@@ -73,12 +78,23 @@ class ShipmentControllerTest {
     }
 
     @Test
-    void initiateShipment_nullAssetId_throwsIllegalArgumentInDao_returns500() {
-        // ShipmentController implicitly catches all Exceptions mapping to 500
+    void initiateShipment_nullAssetId_throwsIllegalArgumentInDao_returns400() {
         ShipmentRequest req = new ShipmentRequest(null, "sender", "recv", "{}", 1000L, "sig", "GENESIS|null|sender|recv|hash|1000");
         ResponseEntity<?> res = controller.initiateShipment(req);
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("Asset ID null"));
     }
-}
 
+    @Test
+    void initiateShipment_unauthorizedSender_returns403() {
+        simulateSecurityException = true;
+        ShipmentRequest req = new ShipmentRequest(
+            "asset1", "sender", "recv", "{}", 1000L, "sig",
+            "GENESIS|asset1|sender|recv|hash|1000");
+
+        ResponseEntity<?> res = controller.initiateShipment(req);
+
+        assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
+        assertTrue(res.getBody().toString().contains("SENDER or ADMIN"));
+    }
+}

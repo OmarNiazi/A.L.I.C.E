@@ -2,6 +2,7 @@ package com.alice.ui;
 
 import com.alice.model.User;
 import com.alice.service.AuthService;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
@@ -34,6 +35,7 @@ public class RegisterController {
     // -- Navigation controls ---------------------------------------
     @FXML private Button backBtn;
     @FXML private Button nextBtn;
+    @FXML private Button cancelRegistrationBtn;
     @FXML private Label  stepStatusLabel;
     @FXML private Label  stepTitleLabel;
     @FXML private Label  stepSubtitleLabel;
@@ -52,6 +54,8 @@ public class RegisterController {
     @FXML private VBox step3Pane;
 
     private int currentStep = 1;
+    private boolean accountCreated;
+    private String registrationWarning;
     private final AuthService authService = new AuthService();
 
     @FXML
@@ -73,12 +77,30 @@ public class RegisterController {
 
     @FXML
     private void onBack() {
-        if (currentStep > 1) goToStep(currentStep - 1);
+        if (currentStep == 3) goToStep(2);
     }
 
     @FXML
     private void onBackToLogin() {
-        try { App.loadScene("login.fxml"); } catch (Exception ignored) {}
+        if (accountCreated && !savedCheckBox.isSelected()) {
+            Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+            confirmation.setTitle("Leave Registration?");
+            confirmation.setHeaderText("Your account was created, but the backup step is incomplete.");
+            confirmation.setContentText(registrationWarning == null
+                ? "You can still sign in because the encrypted local key was saved, but you "
+                    + "should also keep a separate private-key backup. Leave anyway?"
+                : "The encrypted local key could not be saved. Leaving now discards the only "
+                    + "in-memory copy of the one-time private key. Leave anyway?");
+            if (confirmation.showAndWait().filter(ButtonType.OK::equals).isEmpty()) {
+                return;
+            }
+        }
+        AuthService.logout();
+        try {
+            App.loadScene("login.fxml");
+        } catch (Exception e) {
+            showError("Could not return to sign in: " + e.getMessage());
+        }
     }
 
     // -- Step transitions ------------------------------------------
@@ -90,7 +112,7 @@ public class RegisterController {
         step2Pane.setVisible(step == 2); step2Pane.setManaged(step == 2);
         step3Pane.setVisible(step == 3); step3Pane.setManaged(step == 3);
 
-        backBtn.setDisable(step == 1);
+        backBtn.setDisable(step != 3);
         nextBtn.setText(step == 3 ? "Complete Registration" : "Next >");
         stepStatusLabel.setText("Step " + step + " of 3");
 
@@ -156,15 +178,41 @@ public class RegisterController {
         String role = selected != null ? selected.getText() : "SENDER";
 
         clearError();
-        try {
-            User user = authService.register(username, password, displayName, role);
+        setRegistrationBusy(true);
+        Task<User> task = new Task<>() {
+            @Override
+            protected User call() throws Exception {
+                return authService.register(username, password, displayName, role);
+            }
+        };
+        task.setOnSucceeded(event -> {
+            setRegistrationBusy(false);
+            User user = task.getValue();
+            accountCreated = true;
+            registrationWarning = authService.getLastRegistrationWarning();
             populateStep2(user);
             goToStep(2);
-        } catch (IllegalArgumentException e) {
-            showError(e.getMessage());
-        } catch (Exception e) {
-            showError("Registration failed: " + e.getMessage());
-        }
+            if (registrationWarning != null) {
+                Alert warning = new Alert(Alert.AlertType.WARNING);
+                warning.setTitle("Account Created - Backup Required");
+                warning.setHeaderText("Automatic encrypted key storage failed");
+                warning.setContentText(registrationWarning);
+                warning.showAndWait();
+            }
+        });
+        task.setOnFailed(event -> {
+            setRegistrationBusy(false);
+            Throwable error = task.getException();
+            if (error instanceof IllegalArgumentException) {
+                showError(error.getMessage());
+            } else {
+                showError("Registration failed: "
+                    + (error == null ? "unknown error" : error.getMessage()));
+            }
+        });
+        Thread thread = new Thread(task, "alice-registration");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     private void populateStep2(User user) {
@@ -255,9 +303,21 @@ public class RegisterController {
             showStep3Error("Please save your private key and confirm before continuing.");
             return;
         }
+        AuthService.logout();
         try { App.loadScene("login.fxml"); } catch (Exception e) {
             showStep3Error("Could not navigate to login.");
         }
+    }
+
+    private void setRegistrationBusy(boolean busy) {
+        nextBtn.setDisable(busy);
+        backBtn.setDisable(busy || currentStep != 3);
+        cancelRegistrationBtn.setDisable(busy);
+        usernameField.setDisable(busy);
+        displayNameField.setDisable(busy);
+        passwordField.setDisable(busy);
+        confirmPasswordField.setDisable(busy);
+        stepStatusLabel.setText(busy ? "Creating account..." : "Step " + currentStep + " of 3");
     }
 
     // -- Helpers ---------------------------------------------------
