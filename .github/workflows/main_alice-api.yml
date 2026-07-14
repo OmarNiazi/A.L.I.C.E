@@ -52,7 +52,7 @@ jobs:
           name: java-app
 
       - name: Login to Azure
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_307D171DF144424CAD564E425250E75B }}
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_986A39862433447CB356B5D53914DC59 }}
