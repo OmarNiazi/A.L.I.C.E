@@ -33,7 +33,7 @@ jobs:
         run: sh ./mvnw --batch-mode -f ../../alice-api/pom.xml clean verify
 
       - name: Upload artifact for deployment job
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: java-app
           path: '${{ github.workspace }}/alice-api/target/alice-api.jar'
