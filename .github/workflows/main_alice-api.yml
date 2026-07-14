@@ -66,3 +66,41 @@ jobs:
           slot-name: 'Production'
           package: '*.jar'
 
+      - name: Verify deployed API startup
+        id: health
+        shell: bash
+        run: |
+          api='https://alice-api-ecd6fmexb3csacf5.southeastasia-01.azurewebsites.net'
+          for attempt in {1..12}; do
+            status=$(curl --max-time 30 --silent --show-error --output /dev/null \
+              --write-out '%{http_code}' --header 'Content-Type: application/json' \
+              --data '{"username":"__deployment_probe__","password":"invalid"}' \
+              "$api/api/auth/login" || true)
+            if [[ "$status" == '401' ]]; then
+              echo "API startup verified."
+              exit 0
+            fi
+            echo "Startup probe $attempt returned HTTP $status; retrying..."
+            sleep 10
+          done
+          echo "API did not start successfully." >&2
+          exit 1
+
+      - name: Print Azure startup exception
+        if: failure() && steps.health.outcome == 'failure'
+        shell: bash
+        run: |
+          resource_group=$(az webapp list \
+            --query "[?name=='alice-api'].resourceGroup | [0]" --output tsv)
+          if [[ -z "$resource_group" ]]; then
+            echo "Could not locate the alice-api resource group."
+            exit 0
+          fi
+          az webapp log config --name alice-api --resource-group "$resource_group" \
+            --application-logging filesystem --level information
+          az webapp restart --name alice-api --resource-group "$resource_group"
+          sleep 10
+          timeout 100s az webapp log tail --name alice-api \
+            --resource-group "$resource_group" 2>&1 \
+            | grep --line-buffered -E 'APPLICATION FAILED|ERROR|Exception|Caused by|SQLServer' \
+            || true
