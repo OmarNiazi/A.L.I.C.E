@@ -4,6 +4,7 @@ import com.alice.api.db.AuthenticationSessionDAO;
 import com.alice.api.dto.UserResponse;
 import com.alice.api.security.SessionPrincipal;
 import com.alice.api.util.CryptoUtil;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
@@ -25,6 +26,7 @@ public class SessionService {
     private final SecureRandom secureRandom;
     private final Clock clock;
 
+    @Autowired
     public SessionService(AuthenticationSessionDAO sessionDAO) {
         this(sessionDAO, new SecureRandom(), Clock.systemUTC());
     }

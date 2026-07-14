@@ -7,6 +7,7 @@ import com.alice.api.util.CryptoUtil;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -34,6 +35,19 @@ import static org.mockito.Mockito.when;
 class SessionServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-07-15T00:00:00Z");
+
+    @Test
+    void springContextSelectsTheProductionConstructor() {
+        AuthenticationSessionDAO dao = mock(AuthenticationSessionDAO.class);
+        try (AnnotationConfigApplicationContext context =
+                 new AnnotationConfigApplicationContext()) {
+            context.registerBean(AuthenticationSessionDAO.class, () -> dao);
+            context.register(SessionService.class);
+            context.refresh();
+
+            assertNotNull(context.getBean(SessionService.class));
+        }
+    }
 
     @Test
     void issue_generatesThirtyTwoRandomBytesStoresOnlyHashAndSetsTwelveHourExpiry()
