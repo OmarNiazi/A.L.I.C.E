@@ -173,7 +173,7 @@ public class ReceiverDashboardController {
         if (user == null) { safeLoadLogin(); return; }
         setLoading("Refreshing dashboard...");
         runTask("dashboard",
-            () -> dashboardService.getDashboard(user.getPublicKey()),
+            dashboardService::getDashboard,
             this::applyDashboard
         );
     }

@@ -17,15 +17,13 @@ class AdminDashboardServiceTest {
     private CapturingApiClient mockApiClient;
 
     private static class CapturingApiClient extends ApiClient {
-        String capturedCallerPK;
         boolean simulateFailure = false;
         ApiClient.AdminDashboardResult stub = new ApiClient.AdminDashboardResult(
             12, 2, 8, 5, 3, 4, 1, "INTACT", 12, 1000L,
             1, "ALICE_Database", List.of(), List.of());
 
         @Override
-        public AdminDashboardResult getAdminDashboard(String callerPK) throws IOException {
-            capturedCallerPK = callerPK;
+        public AdminDashboardResult getAdminDashboard() throws IOException {
             if (simulateFailure) throw new IOException("Load admin dashboard failed (500): Server error");
             return stub;
         }
@@ -39,23 +37,17 @@ class AdminDashboardServiceTest {
 
     @Test
     void getDashboard_success_returnsSummary() throws IOException {
-        ApiClient.AdminDashboardResult result = service.getDashboard("admin-pk");
+        ApiClient.AdminDashboardResult result = service.getDashboard();
         assertEquals(12, result.blockHeight());
         assertEquals(8, result.activeAssets());
         assertEquals("INTACT", result.lastIntegrityResult());
     }
 
     @Test
-    void getDashboard_forwardsCallerPK() throws IOException {
-        service.getDashboard("admin-pk");
-        assertEquals("admin-pk", mockApiClient.capturedCallerPK);
-    }
-
-    @Test
     void getDashboard_apiFailure_throwsIOException() {
         mockApiClient.simulateFailure = true;
         IOException ex = assertThrows(IOException.class,
-            () -> service.getDashboard("admin-pk"));
+            service::getDashboard);
         assertTrue(ex.getMessage().contains("Load admin dashboard failed"));
     }
 }

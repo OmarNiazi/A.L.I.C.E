@@ -16,9 +16,8 @@ public class CustodyService {
         this.apiClient = apiClient;
     }
 
-    public ApiClient.CustodyContextResult getCustodyContext(String assetId, String callerPK)
-            throws IOException {
-        return apiClient.getCustodyContext(assetId, callerPK);
+    public ApiClient.CustodyContextResult getCustodyContext(String assetId) throws IOException {
+        return apiClient.getCustodyContext(assetId);
     }
 
     public String acceptCustody(String assetId, String fromPK, String courierPK, String privateKeyHex)
@@ -34,7 +33,6 @@ public class CustodyService {
         return apiClient.acceptCustody(tx);
     }
 }
-
 
 
 

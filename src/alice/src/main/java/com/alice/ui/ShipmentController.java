@@ -224,7 +224,7 @@ public class ShipmentController {
         Task<List<ApiClient.ManagedUserResult>> task = new Task<>() {
             @Override
             protected List<ApiClient.ManagedUserResult> call() throws Exception {
-                return userManagementService.listUsers(user.getPublicKey()).stream()
+                return userManagementService.listUsers().stream()
                     .filter(candidate -> "RECEIVER".equals(candidate.role())
                         || "ADMIN".equals(candidate.role()))
                     .filter(candidate -> "ACTIVE".equals(candidate.accountStatus()))

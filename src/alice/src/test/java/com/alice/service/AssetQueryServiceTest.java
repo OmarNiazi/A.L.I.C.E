@@ -19,15 +19,13 @@ class AssetQueryServiceTest {
 
     private static class CapturingApiClient extends ApiClient {
         String capturedAssetId;
-        String capturedCallerPK;
         boolean simulateStatusFailure = false;
         boolean simulateTrailFailure  = false;
         boolean returnNullStatus      = false;
 
         @Override
-        public AssetStatusResult getAssetStatus(String assetId, String callerPK) throws IOException {
+        public AssetStatusResult getAssetStatus(String assetId) throws IOException {
             this.capturedAssetId  = assetId;
-            this.capturedCallerPK = callerPK;
             if (simulateStatusFailure) throw new IOException("Get asset status failed (500): Server error");
             if (returnNullStatus)      return null;
             return new AssetStatusResult(
@@ -40,9 +38,8 @@ class AssetQueryServiceTest {
         }
 
         @Override
-        public List<AuditEntryResult> getAssetTrail(String assetId, String callerPK) throws IOException {
+        public List<AuditEntryResult> getAssetTrail(String assetId) throws IOException {
             this.capturedAssetId  = assetId;
-            this.capturedCallerPK = callerPK;
             if (simulateTrailFailure) throw new IOException("Get asset trail failed (500): Server error");
             return List.of(new AuditEntryResult(
                 assetId, 1L, 1, 1, "GENESIS", 1000L,
@@ -63,7 +60,7 @@ class AssetQueryServiceTest {
 
     @Test
     void getAssetStatus_validId_returnsStatus() throws IOException {
-        ApiClient.AssetStatusResult result = service.getAssetStatus(UUID.randomUUID().toString(), "callerPK");
+        ApiClient.AssetStatusResult result = service.getAssetStatus(UUID.randomUUID().toString());
         assertNotNull(result);
         assertEquals("IN_TRANSIT", result.currentStatus());
     }
@@ -71,27 +68,21 @@ class AssetQueryServiceTest {
     @Test
     void getAssetStatus_validId_assetIdForwardedToApiClient() throws IOException {
         String assetId = UUID.randomUUID().toString();
-        service.getAssetStatus(assetId, "callerPK");
+        service.getAssetStatus(assetId);
         assertEquals(assetId, mockApiClient.capturedAssetId);
-    }
-
-    @Test
-    void getAssetStatus_validId_callerPKForwardedToApiClient() throws IOException {
-        service.getAssetStatus(UUID.randomUUID().toString(), "myPublicKey");
-        assertEquals("myPublicKey", mockApiClient.capturedCallerPK);
     }
 
     @Test
     void getAssetStatus_notFound_returnsNull() throws IOException {
         mockApiClient.returnNullStatus = true;
-        assertNull(service.getAssetStatus(UUID.randomUUID().toString(), "callerPK"));
+        assertNull(service.getAssetStatus(UUID.randomUUID().toString()));
     }
 
     @Test
     void getAssetStatus_apiFailure_throwsIOException() {
         mockApiClient.simulateStatusFailure = true;
         assertThrows(IOException.class,
-            () -> service.getAssetStatus(UUID.randomUUID().toString(), "callerPK"));
+            () -> service.getAssetStatus(UUID.randomUUID().toString()));
     }
 
     // -- UC-10: View Audit Trail ----------------------------------------------
@@ -99,7 +90,7 @@ class AssetQueryServiceTest {
     @Test
     void getAssetTrail_validId_returnsList() throws IOException {
         List<ApiClient.AuditEntryResult> trail =
-            service.getAssetTrail(UUID.randomUUID().toString(), "callerPK");
+            service.getAssetTrail(UUID.randomUUID().toString());
         assertNotNull(trail);
         assertEquals(1, trail.size());
         assertEquals("GENESIS", trail.get(0).txType());
@@ -108,24 +99,17 @@ class AssetQueryServiceTest {
     @Test
     void getAssetTrail_validId_assetIdForwardedToApiClient() throws IOException {
         String assetId = UUID.randomUUID().toString();
-        service.getAssetTrail(assetId, "callerPK");
+        service.getAssetTrail(assetId);
         assertEquals(assetId, mockApiClient.capturedAssetId);
-    }
-
-    @Test
-    void getAssetTrail_validId_callerPKForwardedToApiClient() throws IOException {
-        service.getAssetTrail(UUID.randomUUID().toString(), "myPublicKey");
-        assertEquals("myPublicKey", mockApiClient.capturedCallerPK);
     }
 
     @Test
     void getAssetTrail_apiFailure_throwsIOException() {
         mockApiClient.simulateTrailFailure = true;
         assertThrows(IOException.class,
-            () -> service.getAssetTrail(UUID.randomUUID().toString(), "callerPK"));
+            () -> service.getAssetTrail(UUID.randomUUID().toString()));
     }
 }
-
 
 
 

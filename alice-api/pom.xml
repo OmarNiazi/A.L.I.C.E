@@ -28,6 +28,12 @@
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
+        <!-- Stateless bearer-token authentication for the desktop API. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+
         <!-- JDBC support + HikariCP + DataSource auto-configuration -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

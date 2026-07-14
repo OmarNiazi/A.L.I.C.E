@@ -1,7 +1,7 @@
 # ADR-003: SHA-256 for Password Hashing
 
 **Date:** 2026-05-04
-**Status:** Accepted
+**Status:** Superseded by [ADR-004](ADR-004-server-issued-bearer-sessions-and-bcrypt.md)
 **Owner:** Omar Niazi
 **Module/Area:** Authentication
 

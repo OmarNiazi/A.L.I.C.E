@@ -159,7 +159,7 @@ public class ConfirmDeliveryController {
         Task<ApiClient.AssetStatusResult> task = new Task<>() {
             @Override
             protected ApiClient.AssetStatusResult call() throws Exception {
-                return assetQueryService.getAssetStatus(assetId, user.getPublicKey());
+                return assetQueryService.getAssetStatus(assetId);
             }
         };
         activeTask = task;

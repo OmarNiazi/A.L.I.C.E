@@ -103,7 +103,15 @@ You'll see:
 >
 ```
 
-Try logging in as one of the seed users (see [docs/runbooks/azure-sql.md](runbooks/azure-sql.md#seed-users) for the list).
+Use **Register** to create a real SENDER, COURIER, or RECEIVER account, then sign in
+with that account. The Azure seed identities are suspended sample-ledger data and do
+not provide shared login credentials. If a fresh environment needs its first ADMIN,
+register a real-key account and have the database owner perform the one-time bootstrap
+role assignment; subsequent promotions should use Manage Users.
+
+Login and registration return a 12-hour bearer session. The desktop keeps its raw
+token only in process memory, attaches it to protected requests, and clears it on
+logout, local expiry, or a protected `401`.
 
 ### JavaFX UI
 
@@ -161,8 +169,8 @@ When you're ready to write code, [docs/how-to-add-a-uc.md](how-to-add-a-uc.md) w
 
 ## You should now be able to
 
-- ✅ Run `ConsoleApp` and log in as `omar` / `Admin123!`
-- ✅ Register a new user via the console flow
+- ✅ Register a new user via the console or JavaFX flow
+- ✅ Log in with that account and load its role dashboard
 - ✅ See `200+` tests pass on `.\mvnw test`
 - ✅ See ~14 integration tests pass on `.\mvnw test "-Dgroups=integration"`
 

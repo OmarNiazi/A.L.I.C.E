@@ -104,10 +104,9 @@ VALUES (@tx_id_custody, @asset_id, @alice_pk, @bob_pk, @t2, @sig_b);
 INSERT INTO dbo.DeliveryReceipt (tx_id, asset_id, receiver_public_key, delivery_status, final_signature, delivered_at)
 VALUES (@tx_id_delivery, @asset_id, @charlie_pk, 'DELIVERED', @sig_c, @t3);
 
--- Session log
+-- Historical session log. Active sessions require a server-issued bearer token.
 INSERT INTO dbo.AuthenticationSession (public_key, role, login_time, logout_time, is_active, ip_address) VALUES
-(@alice_pk, 'SENDER', '2026-04-01 09:55:00.000', '2026-04-01 10:30:00.000', 0, '197.0.0.1'),
-(@alice_pk, 'SENDER', '2026-04-02 09:00:00.000', NULL,                       1, '197.0.0.1');
+(@alice_pk, 'SENDER', '2026-04-01 09:55:00.000', '2026-04-01 10:30:00.000', 0, '197.0.0.1');
 
 -- Integrity check log
 INSERT INTO dbo.IntegrityCheckLog (performed_by_public_key, blocks_checked, result, notes)

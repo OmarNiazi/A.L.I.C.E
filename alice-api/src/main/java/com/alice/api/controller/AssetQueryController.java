@@ -3,8 +3,10 @@ package com.alice.api.controller;
 import com.alice.api.db.AssetQueryDAO;
 import com.alice.api.dto.AssetStatusResponse;
 import com.alice.api.dto.AuditEntryResponse;
+import com.alice.api.security.SessionPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,9 +23,10 @@ public class AssetQueryController {
 
     @GetMapping("/{assetId}/status")
     public ResponseEntity<?> getStatus(@PathVariable String assetId,
-                                       @RequestParam String callerPK) {
+                                       @AuthenticationPrincipal SessionPrincipal principal) {
         try {
-            AssetStatusResponse status = dao.getAssetStatus(assetId, callerPK);
+            AssetStatusResponse status =
+                dao.getAssetStatus(assetId, principal.publicKey());
             if (status == null) return ResponseEntity.notFound().build();
             return ResponseEntity.ok(status);
         } catch (IllegalArgumentException e) {
@@ -37,9 +40,10 @@ public class AssetQueryController {
 
     @GetMapping("/{assetId}/trail")
     public ResponseEntity<?> getTrail(@PathVariable String assetId,
-                                      @RequestParam String callerPK) {
+                                      @AuthenticationPrincipal SessionPrincipal principal) {
         try {
-            List<AuditEntryResponse> trail = dao.getAssetTrail(assetId, callerPK);
+            List<AuditEntryResponse> trail =
+                dao.getAssetTrail(assetId, principal.publicKey());
             if (trail.isEmpty()) return ResponseEntity.notFound().build();
             return ResponseEntity.ok(trail);
         } catch (IllegalArgumentException e) {

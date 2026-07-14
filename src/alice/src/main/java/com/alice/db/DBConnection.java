@@ -22,12 +22,14 @@ public class DBConnection {
             String user     = props.getProperty("db.user");
             String password = props.getProperty("db.password");
             String encrypt  = props.getProperty("db.encrypt", "false");
+            String trustServerCertificate =
+                props.getProperty("db.trustServerCertificate", "false");
             URL = "jdbc:sqlserver://" + host + ":" + port + ";" +
                   "databaseName=" + name + ";" +
                   "user=" + user + ";" +
                   "password=" + password + ";" +
                   "encrypt=" + encrypt + ";" +
-                  "trustServerCertificate=true;";
+                  "trustServerCertificate=" + trustServerCertificate + ";";
         } catch (IOException e) {
             throw new ExceptionInInitializerError("config.properties not found on classpath: " + e.getMessage());
         }
@@ -50,7 +52,6 @@ public class DBConnection {
         }
     }
 }
-
 
 
 

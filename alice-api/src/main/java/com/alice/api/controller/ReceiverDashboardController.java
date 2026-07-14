@@ -2,7 +2,9 @@ package com.alice.api.controller;
 
 import com.alice.api.db.ReceiverDashboardDAO;
 import com.alice.api.dto.ReceiverDashboardResponse;
+import com.alice.api.security.SessionPrincipal;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -16,9 +18,10 @@ public class ReceiverDashboardController {
     }
 
     @GetMapping
-    public ResponseEntity<?> getDashboard(@RequestParam String callerPK) {
+    public ResponseEntity<?> getDashboard(
+            @AuthenticationPrincipal SessionPrincipal principal) {
         try {
-            ReceiverDashboardResponse response = dao.getDashboard(callerPK);
+            ReceiverDashboardResponse response = dao.getDashboard(principal.publicKey());
             return ResponseEntity.ok(response);
         } catch (SecurityException e) {
             return ResponseEntity.status(403).body(e.getMessage());

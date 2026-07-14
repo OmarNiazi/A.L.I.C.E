@@ -24,8 +24,13 @@ jobs:
           java-version: '21'
           distribution: 'microsoft'
 
-      - name: Build with Maven
-        run: mvn clean install -f alice-api/pom.xml -DskipTests
+      - name: Test desktop client
+        working-directory: src/alice
+        run: sh ./mvnw --batch-mode test
+
+      - name: Test and build API with Maven Wrapper
+        working-directory: src/alice
+        run: sh ./mvnw --batch-mode -f ../../alice-api/pom.xml clean verify
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
@@ -39,13 +44,13 @@ jobs:
     permissions:
       id-token: write #This is required for requesting the JWT
       contents: read #This is required for actions/checkout
-  
+
     steps:
       - name: Download artifact from build job
         uses: actions/download-artifact@v4
         with:
           name: java-app
-      
+
       - name: Login to Azure
         uses: azure/login@v2
         with:
@@ -60,4 +65,4 @@ jobs:
           app-name: 'alice-api'
           slot-name: 'Production'
           package: '*.jar'
-          
+

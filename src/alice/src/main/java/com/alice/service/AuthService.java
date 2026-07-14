@@ -1,6 +1,7 @@
 package com.alice.service;
 
 import com.alice.api.ApiClient;
+import com.alice.api.BearerTokenStore;
 import com.alice.blockchain.CryptoUtil;
 import com.alice.model.User;
 
@@ -10,13 +11,19 @@ import java.io.IOException;
  * Handles login, registration, and session state for the desktop client.
  *
  * All DB access is delegated to the alice-api REST API via {@link ApiClient}.
- * Session state (currentUser, currentPrivateKeyHex) is held here as static fields
- * because this is a single-user desktop application.
+ * User and private-key session state is held here as static fields because this
+ * is a single-user desktop application. The API bearer token is kept separately
+ * in the process-memory-only {@link BearerTokenStore}.
  */
 public class AuthService {
 
-    private static User   currentUser;
-    private static String currentPrivateKeyHex;
+    private static volatile User currentUser;
+    private static volatile String currentPrivateKeyHex;
+    private static volatile ApiClient sessionApiClient;
+
+    static {
+        BearerTokenStore.addSessionExpiredListener(AuthService::expireSession);
+    }
 
     private final ApiClient apiClient;
     private final KeyStoreService keyStore;
@@ -39,16 +46,19 @@ public class AuthService {
      * @throws IOException on network error or unexpected API response
      */
     public User login(String username, String password) throws IOException {
-        currentUser = null;
-        currentPrivateKeyHex = null;
+        // Re-authentication must never reuse a previous account's bearer token.
+        logout();
         ApiClient.LoginResult result = apiClient.login(username, password);
         if (result == null) return null;  // 401 - bad credentials
-        currentUser = new User(
+        User authenticatedUser = new User(
             result.publicKey(),
             result.username(),
             result.friendlyName(),
             User.Role.valueOf(result.role())
         );
+        BearerTokenStore.store(result.accessToken(), result.expiresAt());
+        currentUser = authenticatedUser;
+        sessionApiClient = apiClient;
 
         // Attempt to auto-load only this account's stored private key. The
         // service also performs a validated, best-effort legacy migration.
@@ -67,8 +77,8 @@ public class AuthService {
     }
 
     /**
-     * Registers a new user via the API. Key-pair generation and password hashing
-     * happen server-side; the private key is returned once and stored here.
+     * Registers a new user via the API. Key-pair generation and adaptive password
+     * hashing happen server-side; the private key is returned once and stored here.
      *
      * Sets {@code currentUser} and {@code currentPrivateKeyHex} on success
      * (auto-login - no separate login call required after registration).
@@ -80,15 +90,21 @@ public class AuthService {
     public User register(String username, String password,
                          String friendlyName, String role) throws IOException {
         lastRegistrationWarning = null;
+        // Registration establishes a new authenticated account and therefore
+        // replaces any existing API session.
+        logout();
         // IllegalArgumentException (username taken) propagates to the caller unchanged.
         ApiClient.RegisterResult result = apiClient.register(username, password, friendlyName, role);
-        currentPrivateKeyHex = result.privateKey();
-        currentUser = new User(
+        User registeredUser = new User(
             result.publicKey(),
             result.username(),
             result.friendlyName(),
             User.Role.valueOf(result.role())
         );
+        BearerTokenStore.store(result.accessToken(), result.expiresAt());
+        currentPrivateKeyHex = result.privateKey();
+        currentUser = registeredUser;
+        sessionApiClient = apiClient;
 
         // Remote registration has already succeeded at this point. A local storage
         // failure must not discard the API's one-time private-key response.
@@ -139,5 +155,26 @@ public class AuthService {
 
     public static User   getCurrentUser()        { return currentUser; }
     public static String getCurrentPrivateKey()  { return currentPrivateKeyHex; }
-    public static void   logout()                { currentUser = null; currentPrivateKeyHex = null; }
+    public static void logout() {
+        ApiClient client = sessionApiClient;
+        try {
+            if (client != null && BearerTokenStore.hasToken()) {
+                // The request captures the token synchronously; local teardown
+                // does not wait for the remote best-effort revocation response.
+                client.logoutAsync();
+            }
+        } catch (RuntimeException ignored) {
+            // Remote logout is best effort. Local credentials must always clear.
+        } finally {
+            expireSession();
+        }
+    }
+
+    /** Clears local state after an API-authentication expiry without another API call. */
+    public static void expireSession() {
+        currentUser = null;
+        currentPrivateKeyHex = null;
+        sessionApiClient = null;
+        BearerTokenStore.clear();
+    }
 }

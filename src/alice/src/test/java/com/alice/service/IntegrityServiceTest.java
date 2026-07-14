@@ -17,7 +17,6 @@ class IntegrityServiceTest {
     private CapturingApiClient mockApiClient;
 
     private static class CapturingApiClient extends ApiClient {
-        String capturedCallerPK;
         boolean simulateFailure       = false;
         boolean simulateAccessDenied  = false;
         ApiClient.IntegrityCheckResult stub = new ApiClient.IntegrityCheckResult(
@@ -27,16 +26,14 @@ class IntegrityServiceTest {
                 "Alice Admin", 5, "INTACT", null, null, 2000L));
 
         @Override
-        public IntegrityCheckResult runIntegrityCheck(String callerPK) throws IOException {
-            this.capturedCallerPK = callerPK;
+        public IntegrityCheckResult runIntegrityCheck() throws IOException {
             if (simulateAccessDenied) throw new IOException("Access denied: ADMIN role required");
             if (simulateFailure)      throw new IOException("Integrity check failed (500): Server error");
             return stub;
         }
 
         @Override
-        public List<IntegrityHistoryResult> getIntegrityHistory(String callerPK) throws IOException {
-            this.capturedCallerPK = callerPK;
+        public List<IntegrityHistoryResult> getIntegrityHistory() throws IOException {
             if (simulateAccessDenied) throw new IOException("Access denied: ADMIN role required");
             if (simulateFailure) throw new IOException("Load integrity history failed (500): Server error");
             return historyStub;
@@ -51,7 +48,7 @@ class IntegrityServiceTest {
 
     @Test
     void runIntegrityCheck_intact_returnsResult() throws IOException {
-        ApiClient.IntegrityCheckResult r = service.runIntegrityCheck("admin-pk");
+        ApiClient.IntegrityCheckResult r = service.runIntegrityCheck();
         assertNotNull(r);
         assertEquals("INTACT", r.result());
         assertEquals(5, r.blocksChecked());
@@ -62,7 +59,7 @@ class IntegrityServiceTest {
     void runIntegrityCheck_tampered_returnsResultWithHeight() throws IOException {
         mockApiClient.stub = new ApiClient.IntegrityCheckResult(
             "TAMPERED", 3, 2, "tx_hash mismatch at height 2, sequence 1", 1000L);
-        ApiClient.IntegrityCheckResult r = service.runIntegrityCheck("admin-pk");
+        ApiClient.IntegrityCheckResult r = service.runIntegrityCheck();
         assertEquals("TAMPERED", r.result());
         assertEquals(2, r.mismatchedBlockHeight());
         assertTrue(r.notes().contains("tx_hash"));
@@ -72,47 +69,35 @@ class IntegrityServiceTest {
     void runIntegrityCheck_incomplete_returnsIncompleteResult() throws IOException {
         mockApiClient.stub = new ApiClient.IntegrityCheckResult(
             "INCOMPLETE", 4, 3, "payload_json missing at height 3, sequence 1", 1000L);
-        ApiClient.IntegrityCheckResult r = service.runIntegrityCheck("admin-pk");
+        ApiClient.IntegrityCheckResult r = service.runIntegrityCheck();
         assertEquals("INCOMPLETE", r.result());
-    }
-
-    @Test
-    void runIntegrityCheck_callerPKForwardedToApiClient() throws IOException {
-        service.runIntegrityCheck("myPublicKey");
-        assertEquals("myPublicKey", mockApiClient.capturedCallerPK);
     }
 
     @Test
     void runIntegrityCheck_apiFailure_throwsIOException() {
         mockApiClient.simulateFailure = true;
-        assertThrows(IOException.class, () -> service.runIntegrityCheck("admin-pk"));
+        assertThrows(IOException.class, service::runIntegrityCheck);
     }
 
     @Test
     void runIntegrityCheck_accessDenied_throwsIOException() {
         mockApiClient.simulateAccessDenied = true;
         IOException ex = assertThrows(IOException.class,
-            () -> service.runIntegrityCheck("non-admin-pk"));
+            service::runIntegrityCheck);
         assertTrue(ex.getMessage().contains("Access denied"));
     }
 
     @Test
     void getHistory_realRows_returnsApiHistory() throws IOException {
-        List<ApiClient.IntegrityHistoryResult> history = service.getHistory("admin-pk");
+        List<ApiClient.IntegrityHistoryResult> history = service.getHistory();
         assertEquals(1, history.size());
         assertEquals("INTACT", history.get(0).result());
         assertEquals("Alice Admin", history.get(0).performedByName());
     }
 
     @Test
-    void getHistory_callerPK_forwardsToApiClient() throws IOException {
-        service.getHistory("history-admin");
-        assertEquals("history-admin", mockApiClient.capturedCallerPK);
-    }
-
-    @Test
     void getHistory_apiFailure_throwsIOException() {
         mockApiClient.simulateFailure = true;
-        assertThrows(IOException.class, () -> service.getHistory("admin-pk"));
+        assertThrows(IOException.class, service::getHistory);
     }
 }

@@ -44,6 +44,12 @@ Right-click [`ConsoleApp.java`](../../src/alice/src/main/java/com/alice/ui/Conso
 | Run Integrity Check (UC-11) | ✅ Done — calls `IntegrityService.runIntegrityCheck()` |
 | Manage Users (UC-12) | ✅ Done — list users, update role, update status via `UserManagementService` |
 
+Login and registration establish the same 12-hour API bearer session as the JavaFX
+client. `ApiClient` attaches the process-memory token to every protected console
+operation; logout revokes it remotely on a best-effort basis and always clears local
+user, key, and token state. A protected `401` clears the session and requires login
+again. The console never supplies a public key as an HTTP authentication credential.
+
 ---
 
 ## Flow

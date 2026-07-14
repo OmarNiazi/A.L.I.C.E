@@ -1,7 +1,8 @@
 package com.alice.api.db;
 
 import com.alice.api.model.User;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.datasource.DataSourceUtils;
 import org.springframework.stereotype.Repository;
 
 import javax.sql.DataSource;
@@ -10,46 +11,77 @@ import java.sql.*;
 @Repository
 public class UserDAO {
 
-    @Autowired
-    private DataSource dataSource;
+    private final DataSource dataSource;
 
-    public User login(String username, String passwordHash) throws SQLException {
-        String sql = "{call dbo.sp_LoginUser(?, ?)}";
-        try (Connection conn = dataSource.getConnection();
-             CallableStatement cs = conn.prepareCall(sql)) {
-            cs.setString(1, username);
-            cs.setString(2, passwordHash);
-            try (ResultSet rs = cs.executeQuery()) {
-                if (rs.next()) return mapRow(rs);
+    public UserDAO(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
+
+    /** Loads the active account and stored password hash for API authentication. */
+    public LoginRecord findForLogin(String username) throws SQLException {
+        String sql = """
+            SELECT public_key, username, friendly_name, role, account_status, password_hash
+            FROM dbo.Users
+            WHERE username = ? AND account_status = 'ACTIVE'
+            """;
+        return withConnection(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, username);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        return new LoginRecord(mapRow(rs), rs.getString("password_hash"));
+                    }
+                }
             }
-        }
-        return null;
+            return null;
+        });
+    }
+
+    /** Atomically replaces the legacy hash only if no concurrent login changed it. */
+    public boolean upgradePasswordHash(String publicKey, String expectedLegacyHash,
+                                       String bcryptHash) throws SQLException {
+        String sql = """
+            UPDATE dbo.Users
+            SET password_hash = ?
+            WHERE public_key = ? AND password_hash = ?
+            """;
+        return withConnection(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, bcryptHash);
+                ps.setString(2, publicKey);
+                ps.setString(3, expectedLegacyHash);
+                return ps.executeUpdate() == 1;
+            }
+        });
     }
 
     public boolean usernameExists(String username) throws SQLException {
         String sql = "SELECT 1 FROM dbo.Users WHERE username = ?";
-        try (Connection conn = dataSource.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, username);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
+        return withConnection(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, username);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next();
+                }
             }
-        }
+        });
     }
 
     public void register(String publicKey, String username, String passwordHash,
                          String friendlyName, String role) throws SQLException {
         String sql = "INSERT INTO dbo.Users (public_key, username, password_hash, friendly_name, role) " +
                      "VALUES (?, ?, ?, ?, ?)";
-        try (Connection conn = dataSource.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, publicKey);
-            ps.setString(2, username);
-            ps.setString(3, passwordHash);
-            ps.setString(4, friendlyName);
-            ps.setString(5, role);
-            ps.executeUpdate();
-        }
+        withConnection(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, publicKey);
+                ps.setString(2, username);
+                ps.setString(3, passwordHash);
+                ps.setString(4, friendlyName);
+                ps.setString(5, role);
+                ps.executeUpdate();
+                return null;
+            }
+        });
     }
 
     private User mapRow(ResultSet rs) throws SQLException {
@@ -72,4 +104,26 @@ public class UserDAO {
         }
         return fallback;
     }
+
+    /** Uses Spring's transaction-bound connection when called inside @Transactional. */
+    private <T> T withConnection(SqlWork<T> work) throws SQLException {
+        Connection connection;
+        try {
+            connection = DataSourceUtils.getConnection(dataSource);
+        } catch (DataAccessException error) {
+            throw new SQLException(error.getMessage(), error);
+        }
+        try {
+            return work.execute(connection);
+        } finally {
+            DataSourceUtils.releaseConnection(connection, dataSource);
+        }
+    }
+
+    @FunctionalInterface
+    private interface SqlWork<T> {
+        T execute(Connection connection) throws SQLException;
+    }
+
+    public record LoginRecord(User user, String passwordHash) {}
 }

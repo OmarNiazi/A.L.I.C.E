@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static com.alice.api.controller.TestSessionPrincipals.principal;
 
 @Tag("unit")
 class AssetQueryControllerTest {
@@ -74,13 +75,13 @@ class AssetQueryControllerTest {
 
     @Test
     void getStatus_found_returns200() {
-        ResponseEntity<?> res = controller.getStatus(ASSET_ID, CALLER_PK);
+        ResponseEntity<?> res = controller.getStatus(ASSET_ID, principal(CALLER_PK));
         assertEquals(HttpStatus.OK, res.getStatusCode());
     }
 
     @Test
     void getStatus_found_bodyIsStatusObject() {
-        ResponseEntity<?> res = controller.getStatus(ASSET_ID, CALLER_PK);
+        ResponseEntity<?> res = controller.getStatus(ASSET_ID, principal(CALLER_PK));
         assertInstanceOf(AssetStatusResponse.class, res.getBody());
         AssetStatusResponse body = (AssetStatusResponse) res.getBody();
         assertEquals("IN_TRANSIT", body.currentStatus());
@@ -90,35 +91,35 @@ class AssetQueryControllerTest {
     @Test
     void getStatus_notFound_returns404() {
         returnNullStatus = true;
-        ResponseEntity<?> res = controller.getStatus(ASSET_ID, CALLER_PK);
+        ResponseEntity<?> res = controller.getStatus(ASSET_ID, principal(CALLER_PK));
         assertEquals(HttpStatus.NOT_FOUND, res.getStatusCode());
     }
 
     @Test
     void getStatus_unauthorizedCaller_returns403() {
         simulateSecurityException = true;
-        ResponseEntity<?> res = controller.getStatus(ASSET_ID, CALLER_PK);
+        ResponseEntity<?> res = controller.getStatus(ASSET_ID, principal(CALLER_PK));
         assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
     }
 
     @Test
     void getStatus_unauthorizedCaller_bodyContainsAccessDenied() {
         simulateSecurityException = true;
-        ResponseEntity<?> res = controller.getStatus(ASSET_ID, CALLER_PK);
+        ResponseEntity<?> res = controller.getStatus(ASSET_ID, principal(CALLER_PK));
         assertTrue(res.getBody().toString().contains("Access denied"));
     }
 
     @Test
     void getStatus_daoThrows_returns500() {
         simulateSqlException = true;
-        ResponseEntity<?> res = controller.getStatus(ASSET_ID, CALLER_PK);
+        ResponseEntity<?> res = controller.getStatus(ASSET_ID, principal(CALLER_PK));
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
     }
 
     @Test
     void getStatus_daoThrows_bodyContainsDatabaseError() {
         simulateSqlException = true;
-        ResponseEntity<?> res = controller.getStatus(ASSET_ID, CALLER_PK);
+        ResponseEntity<?> res = controller.getStatus(ASSET_ID, principal(CALLER_PK));
         assertTrue(res.getBody().toString().contains("Database error"));
         assertTrue(res.getBody().toString().contains("Simulated DB failure"));
     }
@@ -127,14 +128,14 @@ class AssetQueryControllerTest {
 
     @Test
     void getTrail_hasEntries_returns200() {
-        ResponseEntity<?> res = controller.getTrail(ASSET_ID, CALLER_PK);
+        ResponseEntity<?> res = controller.getTrail(ASSET_ID, principal(CALLER_PK));
         assertEquals(HttpStatus.OK, res.getStatusCode());
     }
 
     @SuppressWarnings("unchecked")
     @Test
     void getTrail_hasEntries_bodyIsList() {
-        ResponseEntity<?> res = controller.getTrail(ASSET_ID, CALLER_PK);
+        ResponseEntity<?> res = controller.getTrail(ASSET_ID, principal(CALLER_PK));
         assertInstanceOf(List.class, res.getBody());
         List<AuditEntryResponse> body = (List<AuditEntryResponse>) res.getBody();
         assertEquals(1, body.size());
@@ -144,35 +145,35 @@ class AssetQueryControllerTest {
     @Test
     void getTrail_empty_returns404() {
         returnEmptyTrail = true;
-        ResponseEntity<?> res = controller.getTrail(ASSET_ID, CALLER_PK);
+        ResponseEntity<?> res = controller.getTrail(ASSET_ID, principal(CALLER_PK));
         assertEquals(HttpStatus.NOT_FOUND, res.getStatusCode());
     }
 
     @Test
     void getTrail_unauthorizedCaller_returns403() {
         simulateSecurityException = true;
-        ResponseEntity<?> res = controller.getTrail(ASSET_ID, CALLER_PK);
+        ResponseEntity<?> res = controller.getTrail(ASSET_ID, principal(CALLER_PK));
         assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
     }
 
     @Test
     void getTrail_unauthorizedCaller_bodyContainsAccessDenied() {
         simulateSecurityException = true;
-        ResponseEntity<?> res = controller.getTrail(ASSET_ID, CALLER_PK);
+        ResponseEntity<?> res = controller.getTrail(ASSET_ID, principal(CALLER_PK));
         assertTrue(res.getBody().toString().contains("Access denied"));
     }
 
     @Test
     void getTrail_daoThrows_returns500() {
         simulateSqlException = true;
-        ResponseEntity<?> res = controller.getTrail(ASSET_ID, CALLER_PK);
+        ResponseEntity<?> res = controller.getTrail(ASSET_ID, principal(CALLER_PK));
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
     }
 
     @Test
     void getTrail_daoThrows_bodyContainsDatabaseError() {
         simulateSqlException = true;
-        ResponseEntity<?> res = controller.getTrail(ASSET_ID, CALLER_PK);
+        ResponseEntity<?> res = controller.getTrail(ASSET_ID, principal(CALLER_PK));
         assertTrue(res.getBody().toString().contains("Database error"));
         assertTrue(res.getBody().toString().contains("Simulated DB failure"));
     }

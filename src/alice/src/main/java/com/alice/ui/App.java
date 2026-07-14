@@ -1,6 +1,8 @@
 package com.alice.ui;
 
+import com.alice.api.BearerTokenStore;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -9,16 +11,34 @@ import javafx.stage.Stage;
 public class App extends Application {
 
     private static Stage primaryStage;
+    private final Runnable sessionExpiredHandler = this::showLoginAfterSessionExpiry;
 
     @Override
     public void start(Stage stage) throws Exception {
         primaryStage = stage;
+        BearerTokenStore.addSessionExpiredListener(sessionExpiredHandler);
         stage.setTitle("A.L.I.C.E. - Sign In");
         stage.setResizable(true);
         stage.setMinWidth(460);
         stage.setMinHeight(560);
         loadScene("login.fxml");
         stage.show();
+    }
+
+    @Override
+    public void stop() {
+        BearerTokenStore.removeSessionExpiredListener(sessionExpiredHandler);
+    }
+
+    private void showLoginAfterSessionExpiry() {
+        Platform.runLater(() -> {
+            if (primaryStage == null) return;
+            try {
+                loadScene("login.fxml");
+            } catch (Exception error) {
+                System.err.println("Could not return to the login screen: " + error.getMessage());
+            }
+        });
     }
 
     /**

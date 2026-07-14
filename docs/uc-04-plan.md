@@ -1,6 +1,8 @@
 # UC-04 — Accept Custody — Implementation Plan
 
-Forward plan for the next session/agent. UC-04 is the first mutating UC after UC-03; it sets the **DAO-per-UC pattern** that UC-05 (Confirm Delivery) and UC-06 (Report Damage) will copy. Get it right.
+> **Historical plan — superseded.** UC-04 has been implemented, and its original unauthenticated/payload-trust assumptions no longer describe the system. See [areas/api.md](areas/api.md), [areas/auth.md](areas/auth.md), and [project-design.md](project-design.md) for the current bearer-session, principal-binding, canonical-payload, and signature-verification contracts.
+
+This document is retained as implementation history. UC-04 was the first mutating UC after UC-03 and established the DAO-per-UC pattern later reused by UC-05 (Confirm Delivery) and UC-06 (Report Damage).
 
 Read first: [architecture-debt.md](architecture-debt.md), [how-to-add-a-uc.md](how-to-add-a-uc.md), [areas/api.md](areas/api.md).
 
@@ -39,8 +41,10 @@ Domain class already exists: `com.alice.blockchain.CustodyTransferTransaction(as
    - `current_holder_public_key != fromPK` → throw `IllegalStateException("Caller is not current holder")`
 3. **UPDATE** `ShipmentAsset SET current_holder_public_key = toPK, current_status = 'IN_TRANSIT', last_updated = SYSUTCDATETIME() WHERE asset_id = ?`
 4. **Compute next block height** — same `MAX(block_height) WITH (UPDLOCK, HOLDLOCK)` pattern as `ShipmentDAO`.
-5. **Compute hashes:**
-   - `tx_hash = sha256(payload + signature)` — **uses the client-supplied payload string** (do NOT recompute it server-side; that's the whole point of P0 #3).
+5. **Validate and compute hashes:**
+   - Rebuild the canonical `CUSTODY_TRANSFER|...` payload from the typed request fields and require an exact match with the submitted payload.
+   - Verify the signature against that canonical payload and require the signed actor (`fromPK`) to match the authenticated bearer principal.
+   - `tx_hash = sha256(canonicalPayload + signature)`.
    - `merkle_root = sha256(tx_hash)` (single-tx block).
    - `block_hash = sha256(height + prev_hash + merkle_root + block_timestamp)`.
 6. **INSERT** Block → LedgerTransaction (with `payload_json = payload`) → CustodyRecord (`from_public_key`, `to_public_key`, `transfer_timestamp`, `signature`).
@@ -73,15 +77,14 @@ Forbidden by UC-04:
 
 ### R2 — Hash recompute drift between API and domain
 **Symptom:** UC-11 reconstruction later returns TAMPERED on legitimate UC-04 rows.
-**Mitigation:** API uses **only** `req.payload` (client's `tx.formatPayload()` string) for `tx_hash`. Do not concatenate fields server-side. Same rule as UC-03.
+**Current mitigation:** The API rebuilds the payload with the canonical domain format, requires an exact match with the submitted payload, verifies the signature, and hashes that validated canonical value. UC-03 and the other signed mutation endpoints follow the same rule.
 
 ### R3 — Multi-table txn leaks on partial failure
 **Symptom:** Block + LedgerTransaction inserted, CustodyRecord fails → orphan ledger row.
 **Mitigation:** `setAutoCommit(false)`, single try/catch wrapping all four mutations, `conn.rollback()` on any SQLException, `setAutoCommit(true)` in finally. Copy `ShipmentDAO` shape exactly.
 
-### R4 — Signature verification deferred
-**Status:** P2 #11. UC-04 should NOT add `CryptoUtil.verify` yet — set the verification gate in one place across UC-04/05/06 once the pattern is stable. Otherwise risk: each UC verifies slightly differently.
-**Decision flag:** if you do add verification in UC-04, document the contract in [areas/api.md](areas/api.md) so UC-05/06 follow it.
+### R4 — Signature and identity verification
+**Resolved:** Signed mutation endpoints verify the signature over the canonical payload and require the signed actor to match the live authenticated bearer principal. The shared contract is documented in [areas/api.md](areas/api.md).
 
 ### R5 — Concurrent UC-04 calls on same asset
 **Symptom:** Two couriers race to accept custody → both pass state guard before either UPDATEs.
@@ -94,9 +97,9 @@ Forbidden by UC-04:
 ### R7 — Legacy `TransactionDAO` is a tempting copy-paste source
 **Background:** `src/alice/.../db/TransactionDAO.java` already has subtype-insert logic for CUSTODY_TRANSFER. **Do not use it.** It uses `DBConnection.get()` (desktop-side legacy) and writes `TODO_MERKLE_ROOT`. Persistence belongs in `alice-api/.../db/CustodyDAO.java`. P1 #5 will eventually delete the legacy file.
 
-### R8 — Existing seeded admins can't sign
-**Background:** alice/bob/charlie/omar use 130-char placeholder PKs that aren't decodable as DER. Their "signatures" cannot be verified.
-**Mitigation:** all UC-04 testing must use freshly-registered users (e.g. `sender1`, `reciever1`, plus a new `courier1`). State this in the smoke-test docs.
+### R8 — Seed identities are not interactive test accounts
+**Current status:** Azure seed identities are suspended sample data and have no usable production credentials or signing keys.
+**Mitigation:** End-to-end UC testing uses freshly registered users with real keypairs and bearer sessions.
 
 ---
 

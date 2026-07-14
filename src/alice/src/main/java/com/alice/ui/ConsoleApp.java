@@ -155,6 +155,7 @@ public class ConsoleApp {
 
     private static void adminMenu(User user) {
         while (true) {
+            if (returnToLoginIfSessionExpired()) return;
             System.out.println("\n=== ADMIN MENU - " + user.getFriendlyName() + " ===");
             System.out.println("1. Run Integrity Check");
             System.out.println("2. Get Asset Status");
@@ -179,6 +180,7 @@ public class ConsoleApp {
 
     private static void senderMenu(User user) {
         while (true) {
+            if (returnToLoginIfSessionExpired()) return;
             System.out.println("\n=== SENDER MENU - " + user.getFriendlyName() + " ===");
             System.out.println("1. Initiate Shipment");
             System.out.println("2. Get Asset Status");
@@ -199,6 +201,7 @@ public class ConsoleApp {
 
     private static void courierMenu(User user) {
         while (true) {
+            if (returnToLoginIfSessionExpired()) return;
             System.out.println("\n=== COURIER MENU - " + user.getFriendlyName() + " ===");
             System.out.println("1. Accept Custody");
             System.out.println("2. Report Damage");
@@ -221,6 +224,7 @@ public class ConsoleApp {
 
     private static void receiverMenu(User user) {
         while (true) {
+            if (returnToLoginIfSessionExpired()) return;
             System.out.println("\n=== RECEIVER MENU - " + user.getFriendlyName() + " ===");
             System.out.println("1. Confirm Delivery");
             System.out.println("2. Report Damage");
@@ -244,6 +248,12 @@ public class ConsoleApp {
     private static void doLogout() {
         AuthService.logout();
         System.out.println("Logged out.");
+    }
+
+    private static boolean returnToLoginIfSessionExpired() {
+        if (AuthService.getCurrentUser() != null) return false;
+        System.out.println("\nYour API session expired. Please log in again.");
+        return true;
     }
 
     // -- UC-03: Initiate Shipment ----------------------------------------------
@@ -359,7 +369,7 @@ public class ConsoleApp {
         String assetId = sc.nextLine().trim();
 
         try {
-            ApiClient.AssetStatusResult status = assetQueryService.getAssetStatus(assetId, user.getPublicKey());
+            ApiClient.AssetStatusResult status = assetQueryService.getAssetStatus(assetId);
             if (status == null) {
                 System.out.println("Asset not found.");
                 return;
@@ -386,7 +396,7 @@ public class ConsoleApp {
         String assetId = sc.nextLine().trim();
 
         try {
-            List<ApiClient.AuditEntryResult> trail = assetQueryService.getAssetTrail(assetId, user.getPublicKey());
+            List<ApiClient.AuditEntryResult> trail = assetQueryService.getAssetTrail(assetId);
             if (trail.isEmpty()) {
                 System.out.println("No transactions found for this asset.");
                 return;
@@ -417,7 +427,7 @@ public class ConsoleApp {
         System.out.println("\n--- Run Integrity Check (UC-11) ---");
         try {
             System.out.println("Processing...");
-            ApiClient.IntegrityCheckResult r = integrityService.runIntegrityCheck(user.getPublicKey());
+            ApiClient.IntegrityCheckResult r = integrityService.runIntegrityCheck();
             System.out.println("\nResult:         " + r.result());
             System.out.println("Blocks checked: " + r.blocksChecked());
             if (r.mismatchedBlockHeight() != null) {
@@ -436,6 +446,9 @@ public class ConsoleApp {
 
     private static void doManageUsers(User user) {
         while (true) {
+            // The outer ADMIN menu prints the session-expired message and returns
+            // to the main login menu after this nested menu unwinds.
+            if (AuthService.getCurrentUser() == null) return;
             System.out.println("\n--- Manage Users (UC-12) ---");
             System.out.println("1. List users");
             System.out.println("2. Update user role");
@@ -455,7 +468,7 @@ public class ConsoleApp {
     private static void doListUsers(User user) {
         try {
             List<ApiClient.ManagedUserResult> users =
-                userManagementService.listUsers(user.getPublicKey());
+                userManagementService.listUsers();
             if (users.isEmpty()) {
                 System.out.println("No users found.");
                 return;
@@ -498,7 +511,7 @@ public class ConsoleApp {
         }
 
         try {
-            userManagementService.updateUserRole(user.getPublicKey(), targetPK, role);
+            userManagementService.updateUserRole(targetPK, role);
             System.out.println("Role updated.");
         } catch (Exception e) {
             System.out.println("\nERROR: " + e.getMessage());
@@ -524,7 +537,7 @@ public class ConsoleApp {
         }
 
         try {
-            userManagementService.updateUserStatus(user.getPublicKey(), targetPK, status);
+            userManagementService.updateUserStatus(targetPK, status);
             System.out.println("Status updated.");
         } catch (Exception e) {
             System.out.println("\nERROR: " + e.getMessage());

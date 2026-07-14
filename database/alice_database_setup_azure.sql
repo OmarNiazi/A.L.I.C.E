@@ -124,7 +124,7 @@ GO
 CREATE TABLE dbo.Users (
     public_key      VARCHAR(200)    NOT NULL PRIMARY KEY,
     username        NVARCHAR(50)    NOT NULL UNIQUE,
-    password_hash   VARCHAR(64)     NOT NULL,
+    password_hash   VARCHAR(255)    NOT NULL,
     friendly_name   NVARCHAR(100)   NOT NULL,
     role            VARCHAR(20)     NOT NULL,
     account_status  VARCHAR(20)     NOT NULL DEFAULT 'ACTIVE',
@@ -161,15 +161,22 @@ CREATE TABLE dbo.AuthenticationSession (
     session_id  UNIQUEIDENTIFIER NOT NULL PRIMARY KEY DEFAULT NEWID(),
     public_key  VARCHAR(200)     NOT NULL,
     role        VARCHAR(20)      NOT NULL,
+    token_hash  CHAR(64)         NULL,
     login_time  DATETIME2(3)     NOT NULL DEFAULT SYSUTCDATETIME(),
+    expires_at  DATETIME2(3)     NULL,
     logout_time DATETIME2(3)     NULL,
     is_active   BIT              NOT NULL DEFAULT 1,
     ip_address  VARCHAR(45)      NULL,
-    CONSTRAINT fk_session_user FOREIGN KEY (public_key) REFERENCES dbo.Users(public_key)
+    CONSTRAINT fk_session_user FOREIGN KEY (public_key) REFERENCES dbo.Users(public_key),
+    CONSTRAINT chk_active_session_token CHECK (
+        is_active = 0 OR (token_hash IS NOT NULL AND expires_at IS NOT NULL)
+    )
 );
 GO
 
 CREATE INDEX ix_session_pk ON dbo.AuthenticationSession(public_key);
+CREATE UNIQUE INDEX uq_session_token_hash ON dbo.AuthenticationSession(token_hash)
+    WHERE token_hash IS NOT NULL;
 GO
 
 CREATE TABLE dbo.IntegrityCheckLog (
@@ -267,7 +274,7 @@ GO
 
 CREATE PROCEDURE dbo.sp_LoginUser
     @username      NVARCHAR(50),
-    @password_hash VARCHAR(64)
+    @password_hash VARCHAR(255)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -352,4 +359,3 @@ BEGIN
     ORDER BY block_height DESC;
 END;
 GO
-

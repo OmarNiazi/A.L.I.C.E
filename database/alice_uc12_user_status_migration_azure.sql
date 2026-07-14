@@ -55,7 +55,7 @@ GO
 
 ALTER PROCEDURE dbo.sp_LoginUser
     @username      NVARCHAR(50),
-    @password_hash VARCHAR(64)
+    @password_hash VARCHAR(255)
 AS
 BEGIN
     SET NOCOUNT ON;

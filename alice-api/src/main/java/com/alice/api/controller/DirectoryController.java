@@ -2,10 +2,11 @@ package com.alice.api.controller;
 
 import com.alice.api.db.UserManagementDAO;
 import com.alice.api.dto.ManagedUserResponse;
+import com.alice.api.security.SessionPrincipal;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.sql.SQLException;
@@ -26,9 +27,10 @@ public class DirectoryController {
     }
 
     @GetMapping
-    public ResponseEntity<?> getDirectory(@RequestParam String callerPK) {
+    public ResponseEntity<?> getDirectory(
+            @AuthenticationPrincipal SessionPrincipal principal) {
         try {
-            List<ManagedUserResponse> users = dao.listUsersDirectory(callerPK);
+            List<ManagedUserResponse> users = dao.listUsersDirectory(principal.publicKey());
             return ResponseEntity.ok(users);
         } catch (SecurityException e) {
             return ResponseEntity.status(403).body(e.getMessage());

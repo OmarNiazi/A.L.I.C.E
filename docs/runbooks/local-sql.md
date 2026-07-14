@@ -61,7 +61,10 @@ Then:
 -- 2. Execute (F5)
 ```
 
-This populates the seed users and sample shipment.
+This populates local-only demo users and a sample shipment. Their simple credentials
+are for an isolated, disposable SQL Express database only; never reuse or copy them
+into Azure/production. Production/Azure accounts must be created through registration
+and use the bearer-session/BCrypt flow.
 
 ---
 
@@ -76,7 +79,10 @@ db.name=ALICE_Database
 db.user=alice_app
 db.password=<the-local-password-you-set-above>
 db.encrypt=false
+db.trustServerCertificate=false
 ```
+
+With local encryption disabled, no certificate-trust bypass is required.
 
 > Note the **double backslash** in `localhost\\SQLEXPRESS` — Java properties files use `\` as escape. Single backslash silently fails.
 

@@ -13,11 +13,11 @@ public class IntegrityService {
         this.apiClient = apiClient;
     }
 
-    public ApiClient.IntegrityCheckResult runIntegrityCheck(String callerPK) throws IOException {
-        return apiClient.runIntegrityCheck(callerPK);
+    public ApiClient.IntegrityCheckResult runIntegrityCheck() throws IOException {
+        return apiClient.runIntegrityCheck();
     }
 
-    public List<ApiClient.IntegrityHistoryResult> getHistory(String callerPK) throws IOException {
-        return apiClient.getIntegrityHistory(callerPK);
+    public List<ApiClient.IntegrityHistoryResult> getHistory() throws IOException {
+        return apiClient.getIntegrityHistory();
     }
 }

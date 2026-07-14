@@ -86,7 +86,7 @@ Registered participants. Public key is the primary key.
 |---|---|---|
 | `public_key` | `VARCHAR(200) PK` | EC public key, hex-encoded X.509 DER (secp256r1, 182 chars). 18 chars margin. |
 | `username` | `NVARCHAR(50) UNIQUE` | Login handle |
-| `password_hash` | `VARCHAR(64)` | SHA-256 hex (lowercase). See ADR-003. |
+| `password_hash` | `VARCHAR(255)` | Standard BCrypt for new passwords; legacy 64-char SHA-256 values upgrade after successful login to standard BCrypt or versioned `{bcrypt-sha256}` compatibility for historical inputs beyond BCrypt's 72-byte limit. See ADR-004. |
 | `friendly_name` | `NVARCHAR(100)` | Display name |
 | `role` | `VARCHAR(20)` | One of `ADMIN`, `SENDER`, `COURIER`, `RECEIVER` (`chk_role`) |
 | `account_status` | `VARCHAR(20)` | One of `ACTIVE`, `SUSPENDED` (`chk_account_status`) |
@@ -117,19 +117,26 @@ Used by UC-11.
 ## Layer 3 — Operational
 
 ### `AuthenticationSession`
-Login session log.
+Revocable bearer sessions and login audit data. The raw access token is never stored.
 
 | Column | Type | Notes |
 |---|---|---|
 | `session_id` | `UNIQUEIDENTIFIER PK` | Auto-generated |
 | `public_key` | `VARCHAR(200) FK→Users` | Who is logged in |
-| `role` | `VARCHAR(20)` | Snapshotted at login |
+| `role` | `VARCHAR(20)` | Login-time snapshot for audit; authorization uses the live `Users.role` |
+| `token_hash` | `CHAR(64)` NULL | SHA-256 of the opaque bearer token; null only for inactive legacy/audit rows |
 | `login_time` | `DATETIME2(3)` | Auto |
+| `expires_at` | `DATETIME2(3)` NULL | Twelve-hour absolute expiry for active bearer sessions |
 | `logout_time` | `DATETIME2(3)` NULL | Set on logout |
-| `is_active` | `BIT` | `1` until logout |
+| `is_active` | `BIT` | `1` until logout/revocation; active rows require token hash and expiry |
 | `ip_address` | `VARCHAR(45)` | Optional |
 
-Currently the Java code does NOT write to this table — `AuthService` keeps session state in static fields only. This table exists for a future audit-trail feature.
+`SessionService` creates a row at login/registration, and
+`AuthenticationSessionDAO` resolves/revokes it. Authentication hashes the presented
+token and joins the current `Users` row, requiring an unexpired active session and an
+`ACTIVE` account. The filtered unique index `uq_session_token_hash` prevents duplicate
+non-null token hashes; `chk_active_session_token` prevents active rows without both a
+token hash and expiry.
 
 ### `IntegrityCheckLog`
 UC-11 results.
@@ -160,7 +167,7 @@ UC-11 results.
 
 | Proc | Used by | What it returns |
 |---|---|---|
-| `sp_LoginUser(@username, @password_hash)` | `UserDAO.login()` | One active `Users` row if credentials match, else empty |
+| `sp_LoginUser(@username, @password_hash)` | Legacy/direct DAO compatibility | One active `Users` row when an already-encoded hash matches. API login now fetches by username and verifies standard BCrypt, versioned adaptive BCrypt, or legacy SHA-256 in `AuthService`. |
 | `sp_GetUser(@public_key)` | UC-12, future | One `Users` row |
 | `sp_GetAllUsers` | UC-12 | All users with role and account status |
 | `sp_GetAssetStatus(@asset_id)` | UC-09 | One `vw_AssetCurrentStatus` row |
@@ -203,5 +210,5 @@ This is the order used in [`alice_seed_data_azure.sql`](../database/alice_seed_d
 | `DeliveryTransaction` | `LedgerTransaction` + `DeliveryReceipt` | `TransactionDAO` |
 | `DamageReportTransaction` | `LedgerTransaction` + `DamageAssessment` | `TransactionDAO` |
 | `IdentityAlias` | `IdentityAlias` | not yet implemented |
-| `AuthenticationSession` (domain) | `AuthenticationSession` | not yet implemented |
+| `SessionPrincipal` / `SessionService` | `AuthenticationSession` | `AuthenticationSessionDAO` |
 | `Blockchain` (in-memory list) | reconstructed from `Block` + `LedgerTransaction` | `BlockDAO.getByBlockHeight()` etc. |

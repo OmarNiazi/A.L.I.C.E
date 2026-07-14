@@ -133,7 +133,7 @@ public class AdminDashboardController {
             "dashboard",
             () -> {
                 long started = System.nanoTime();
-                ApiClient.AdminDashboardResult result = dashboardService.getDashboard(user.getPublicKey());
+                ApiClient.AdminDashboardResult result = dashboardService.getDashboard();
                 lastApiLatencyMs = (System.nanoTime() - started) / 1_000_000;
                 return result;
             },
@@ -277,8 +277,8 @@ public class AdminDashboardController {
         runTask(
             "asset",
             () -> new AssetBundle(
-                assetQueryService.getAssetStatus(assetId, user.getPublicKey()),
-                assetQueryService.getAssetTrail(assetId, user.getPublicKey())
+                assetQueryService.getAssetStatus(assetId),
+                assetQueryService.getAssetTrail(assetId)
             ),
             bundle -> {
                 List<ApiClient.AuditEntryResult> trail = safeList(bundle.trail());
@@ -338,7 +338,7 @@ public class AdminDashboardController {
         User user = AuthService.getCurrentUser();
         if (user == null) return;
         setLoading("Loading " + title.toLowerCase(Locale.ROOT) + "...");
-        runTask(title, () -> userManagementService.listUsers(user.getPublicKey()), onSuccess);
+        runTask(title, userManagementService::listUsers, onSuccess);
     }
 
     private void openManageUsersDialog(List<ApiClient.ManagedUserResult> users) {
@@ -384,9 +384,9 @@ public class AdminDashboardController {
             "update-user",
             () -> {
                 if (roleUpdate) {
-                    userManagementService.updateUserRole(user.getPublicKey(), row.publicKey(), value);
+                    userManagementService.updateUserRole(row.publicKey(), value);
                 } else {
-                    userManagementService.updateUserStatus(user.getPublicKey(), row.publicKey(), value);
+                    userManagementService.updateUserStatus(row.publicKey(), value);
                 }
                 return value;
             },

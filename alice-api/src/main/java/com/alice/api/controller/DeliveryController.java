@@ -2,8 +2,10 @@ package com.alice.api.controller;
 
 import com.alice.api.db.DeliveryDAO;
 import com.alice.api.dto.DeliveryRequest;
+import com.alice.api.security.SessionPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -17,8 +19,11 @@ public class DeliveryController {
     }
 
     @PostMapping("/delivery/confirm")
-    public ResponseEntity<?> confirmDelivery(@RequestBody DeliveryRequest req) {
+    public ResponseEntity<?> confirmDelivery(
+            @AuthenticationPrincipal SessionPrincipal principal,
+            @RequestBody DeliveryRequest req) {
         try {
+            principal.requireSigner(req.receiverPK(), "receiverPK");
             String txHash = deliveryDAO.confirmDelivery(
                 req.assetId(),
                 req.receiverPK(),

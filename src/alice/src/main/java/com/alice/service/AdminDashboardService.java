@@ -12,7 +12,7 @@ public class AdminDashboardService {
         this.apiClient = apiClient;
     }
 
-    public ApiClient.AdminDashboardResult getDashboard(String callerPK) throws IOException {
-        return apiClient.getAdminDashboard(callerPK);
+    public ApiClient.AdminDashboardResult getDashboard() throws IOException {
+        return apiClient.getAdminDashboard();
     }
 }

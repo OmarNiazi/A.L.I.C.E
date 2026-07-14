@@ -59,35 +59,68 @@ com.alice.api
 │   ├── AuthController.java         ← @RestController, /api/auth/*
 │   └── ShipmentController.java     ← @RestController, /api/shipments/*
 ├── service/
-│   └── AuthService.java            ← business logic (stateless)
+│   ├── AuthService.java            ← BCrypt login/register + legacy upgrade
+│   └── SessionService.java         ← issue/resolve/revoke opaque sessions
+├── security/
+│   ├── BearerAuthenticationFilter.java
+│   ├── SecurityConfig.java
+│   └── SessionPrincipal.java
 ├── db/
+│   ├── AuthenticationSessionDAO.java
 │   ├── UserDAO.java                ← DataSource injection, try-with-resources per call
 │   └── ShipmentDAO.java            ← UC-03 shipment/block/ledger persistence
 ├── model/
 │   └── User.java                   ← POJO + Role enum (ADMIN/SENDER/COURIER/RECEIVER)
 ├── dto/
 │   ├── LoginRequest.java
+│   ├── LoginResponse.java
 │   ├── RegisterRequest.java
 │   ├── ShipmentRequest.java
 │   ├── UserResponse.java
 │   └── RegisterResponse.java
 └── util/
-    └── CryptoUtil.java             ← sha256(), generateKeyPair() (secp256r1)
+    └── CryptoUtil.java             ← token hashing, key generation and signatures
 ```
 
 ---
 
 ## Endpoints
 
+### Authentication contract
+
+Only `POST /api/auth/login` and `POST /api/auth/register` are public. Every other
+route requires:
+
+```http
+Authorization: Bearer <opaque-access-token>
+```
+
+The token is a Base64URL encoding of 256 random bits. It has a 12-hour absolute
+expiry; only its SHA-256 hash is stored in `AuthenticationSession`. Spring Security
+does not create servlet sessions: the bearer filter resolves the database-backed
+session and live `ACTIVE` user on every request.
+
+Protected controllers obtain public key and role from `SessionPrincipal`. Client
+identity is never accepted through `callerPK`, `X-Caller-PK`, or a request-body actor
+field. Actor fields remain in signed ledger DTOs, but must equal the authenticated
+principal before persistence.
+
+Common protected-route responses are `401` for a missing, malformed, expired,
+revoked, or inactive bearer session and `403` for an authenticated principal that
+lacks the required role, party relationship, or signer identity.
+
 ### POST /api/auth/login
 
-Authenticates a user. SHA-256 hashes the password, calls `dbo.sp_LoginUser`.
+Authenticates an active user with BCrypt. A successful login against a legacy
+64-character SHA-256 password hash atomically upgrades that row to an adaptive
+BCrypt representation before issuing the session. Historical passwords longer than
+BCrypt's 72-byte input limit use the versioned `{bcrypt-sha256}` compatibility form.
 
 **Request:**
 ```json
 {
-  "username": "omar",
-  "password": "Admin123!"
+  "username": "example",
+  "password": "<user-supplied-password>"
 }
 ```
 
@@ -95,44 +128,58 @@ Authenticates a user. SHA-256 hashes the password, calls `dbo.sp_LoginUser`.
 
 | Status | Body | Meaning |
 |---|---|---|
-| 200 | `UserResponse` JSON | Credentials valid |
+| 200 | `LoginResponse` JSON | Credentials valid and bearer session issued |
 | 401 | `"Invalid username or password."` | Wrong credentials |
 | 500 | `"Database error: ..."` | JDBC failure |
 
 **200 body:**
 ```json
 {
-  "publicKey":    "04dddddddddddddddddddddddddd...",
-  "username":     "omar",
-  "friendlyName": "Omar",
-  "role":         "ADMIN"
+  "user": {
+    "publicKey":    "3059...",
+    "username":     "example",
+    "friendlyName": "Example User",
+    "role":         "SENDER",
+    "accountStatus": "ACTIVE"
+  },
+  "accessToken": "<opaque-base64url-token>",
+  "expiresAt": 1784123456
 }
 ```
+
+`expiresAt` is epoch seconds.
 
 ---
 
 ### POST /api/auth/register
 
-Registers a new user. Generates EC key pair, hashes password, inserts into DB.
+Registers a new user. Generates an EC key pair, standard-BCrypt-encodes the password,
+inserts the user, and issues the same bearer session used by login. Account creation
+and first-session insertion share one Spring transaction: a session failure rolls
+back the user row so the one-time private key is not stranded behind a partial
+registration. New passwords must be at least 6 characters and at most 72 UTF-8 bytes.
 
 **Request:**
 ```json
 {
   "username":     "alice2",
-  "password":     "Alice123!",
+  "password":     "<user-supplied-password>",
   "friendlyName": "Alice",
   "role":         "SENDER"
 }
 ```
 
-Valid `role` values: `SENDER`, `COURIER`, `RECEIVER`. `ADMIN` is not permitted via this endpoint — admins are DB-seeded.
+Valid `role` values: `SENDER`, `COURIER`, `RECEIVER`. `ADMIN` is not permitted via
+this endpoint. In a fresh environment, the database owner performs the controlled
+one-time first-admin bootstrap on a real registered account; later promotions go
+through authenticated Manage Users.
 
 **Responses:**
 
 | Status | Body | Meaning |
 |---|---|---|
 | 200 | `RegisterResponse` JSON | Registered successfully |
-| 400 | Validation message | Duplicate username, missing/short input, or invalid self-registration role |
+| 400 | Validation message | Duplicate username, missing/short/over-72-byte input, or invalid self-registration role |
 | 500 | `"Database error: ..."` | JDBC failure |
 
 **200 body:**
@@ -142,9 +189,12 @@ Valid `role` values: `SENDER`, `COURIER`, `RECEIVER`. `ADMIN` is not permitted v
     "publicKey":    "04...",
     "username":     "alice2",
     "friendlyName": "Alice",
-    "role":         "SENDER"
+    "role":         "SENDER",
+    "accountStatus": "ACTIVE"
   },
-  "privateKey": "3082..."
+  "privateKey": "3082...",
+  "accessToken": "<opaque-base64url-token>",
+  "expiresAt": 1784123456
 }
 ```
 
@@ -159,25 +209,32 @@ existing administrator promote that account; its real key pair remains unchanged
 
 ---
 
+### POST /api/auth/logout
+
+Revokes the bearer session identified by the `Authorization` header. Returns `204`
+on success. The desktop clears its process-memory token immediately even if this
+best-effort network request cannot complete; expiry remains a server-side fallback.
+
+---
+
 ### GET /api/admin/users
 
-UC-12 admin user list. `callerPK` must belong to an `ADMIN` user.
-
-**Query:** `callerPK=<admin public key>`
+UC-12 admin user list. The authenticated principal must be an active `ADMIN`.
 
 **Responses:**
 
 | Status | Body | Meaning |
 |---|---|---|
 | 200 | `ManagedUserResponse[]` JSON | User list |
-| 403 | `"ADMIN role required"` / `"Caller not recognised"` | Caller is not an admin |
+| 401 | Authentication message | Bearer session is invalid or unavailable |
+| 403 | `"ADMIN role required"` | Authenticated user is not an admin |
 | 500 | `"Database error: ..."` | JDBC failure |
 
 Each user row includes `publicKey`, `username`, `friendlyName`, `role`, `accountStatus`, and `createdAt`.
 
 ### PATCH /api/admin/users/role
 
-Changes a user's role. `callerPK` must belong to an `ADMIN` user.
+Changes a user's role. The authenticated principal must be an active `ADMIN`.
 
 **Request:**
 ```json
@@ -194,7 +251,9 @@ inactive admin, or attempted self-demotion | `404` target not found | `500` DB e
 
 ### PATCH /api/admin/users/status
 
-Suspends or reactivates a user account. Suspended accounts cannot log in because `sp_LoginUser` filters to `account_status = 'ACTIVE'`.
+Suspends or reactivates a user account. Suspended accounts cannot log in because API
+authentication loads only an `ACTIVE` user; existing sessions also stop resolving
+because session lookup joins the live user row.
 
 **Request:**
 ```json
@@ -216,16 +275,16 @@ active administrator cannot lock itself out of user management.
 
 ### GET /api/admin/dashboard
 
-Returns the live data needed by the JavaFX Administrator Console dashboard. `callerPK` must belong to an `ADMIN` user.
-
-**Query:** `callerPK=<admin public key>`
+Returns the live data needed by the JavaFX Administrator Console dashboard. The
+authenticated principal must be an active `ADMIN`.
 
 **Responses:**
 
 | Status | Body | Meaning |
 |---|---|---|
 | 200 | `AdminDashboardResponse` JSON | Dashboard summary loaded |
-| 403 | `"ADMIN role required"` / `"Caller not recognised"` | Caller is not an admin |
+| 401 | Authentication message | Bearer session is invalid or unavailable |
+| 403 | `"ADMIN role required"` | Authenticated user is not an admin |
 | 500 | `"Database error: ..."` | JDBC failure |
 
 The response includes block height, blocks added today, asset/user counts, the latest integrity-check summary, pending damage count, database name, the seven most recent ledger transactions, and the seven latest block-tip entries. The desktop `AdminDashboardController` uses this endpoint for its metric cards, recent ledger table, chain-tip strip, and system-health panel.
@@ -244,9 +303,10 @@ to be the sender, holder, intended receiver, or recorded actor as appropriate.
 ### GET /api/integrity/history
 
 Returns the most recent persisted integrity checks for the administrator history
-table. `callerPK` must belong to an `ADMIN` user. Results are newest first.
+table. The authenticated principal must be an active `ADMIN`. Results are newest
+first.
 
-**Query:** `callerPK=<admin public key>&limit=<1..100>`
+**Query:** `limit=<1..100>`
 
 `limit` is optional and defaults to `25`.
 
@@ -256,7 +316,8 @@ table. `callerPK` must belong to an `ADMIN` user. Results are newest first.
 |---|---|---|
 | 200 | `IntegrityHistoryResponse[]` JSON | History loaded |
 | 400 | `"limit must be between 1 and 100"` | Invalid limit |
-| 403 | `"ADMIN role required"` / `"Caller not recognised"` | Caller is not an admin |
+| 401 | Authentication message | Bearer session is invalid or unavailable |
+| 403 | `"ADMIN role required"` | Authenticated user is not an admin |
 | 500 | `"Database error: ..."` | JDBC failure |
 
 Each row contains `checkId`, `performedAt`, `performedByPK`,
@@ -264,31 +325,30 @@ Each row contains `checkId`, `performedAt`, `performedByPK`,
 `notes`. `performedAt` is epoch milliseconds. Valid result values are `INTACT`,
 `TAMPERED`, and `INCOMPLETE`; `mismatchedBlockHeight` and `notes` may be null.
 
-The desktop consumes the display subset through
-`IntegrityService.getHistory(callerPK)` and `ApiClient.IntegrityHistoryResult`.
+The desktop consumes the display subset through `IntegrityService.getHistory()` and
+`ApiClient.IntegrityHistoryResult`; `ApiClient` supplies the bearer token.
 
 ---
 
 ### GET /api/sender/shipments
 
-Returns the complete shipment list owned by `callerPK`, newest genesis timestamp
+Returns the complete shipment list owned by the authenticated principal, newest genesis timestamp
 first. Unlike the sender dashboard preview, this endpoint is not capped at ten
 rows. The caller must be an active `SENDER` or `ADMIN`, and the query itself is
-scoped by `ShipmentAsset.sender_public_key = callerPK`.
-
-**Query:** `callerPK=<sender public key>`
+scoped by `ShipmentAsset.sender_public_key = principal.publicKey`.
 
 **Responses:**
 
 | Status | Body | Meaning |
 |---|---|---|
 | 200 | `SenderShipmentResponse[]` JSON | Full sender shipment list loaded |
-| 403 | Access-requirement message | Caller is unknown, inactive, or not a SENDER/ADMIN |
+| 401 | Authentication message | Bearer session is invalid or unavailable |
+| 403 | Access-requirement message | Authenticated user is not a SENDER/ADMIN |
 | 500 | `"Database error: ..."` | JDBC failure |
 
 Each row contains `assetId`, `receiverName`, `currentHolderName`,
 `currentStatus`, `genesisTimestamp`, and `blockHeight`. The desktop
-`SenderDashboardService.getShipments(callerPK)` uses this route for the My
+`SenderDashboardService.getShipments()` uses this route for the My
 Shipments screen; dashboard metrics still come from `/api/sender/dashboard`.
 
 ---
@@ -299,9 +359,7 @@ Performs the narrow pre-transfer lookup used by Accept Custody. It is deliberate
 separate from the party-restricted UC-09 status route because a courier is not yet
 a shipment party while an asset is `CREATED`.
 
-**Query:** `callerPK=<courier or admin public key>`
-
-The caller must have an `ACTIVE` account with role `COURIER` or `ADMIN`. Only
+The authenticated principal must have role `COURIER` or `ADMIN`. Only
 assets in `CREATED` or `IN_TRANSIT` are eligible for this lookup.
 
 **Responses:**
@@ -309,7 +367,8 @@ assets in `CREATED` or `IN_TRANSIT` are eligible for this lookup.
 | Status | Body | Meaning |
 |---|---|---|
 | 200 | `CustodyContextResponse` JSON | Eligible context loaded |
-| 403 | Access-requirement message | Caller is unknown, inactive, or has the wrong role |
+| 401 | Authentication message | Bearer session is invalid or unavailable |
+| 403 | Access-requirement message | Authenticated user has the wrong role |
 | 404 | Empty body | Asset does not exist |
 | 409 | `"Cannot accept custody from status ..."` | Asset is already in a terminal/ineligible state |
 | 500 | `"Database error: ..."` | JDBC failure |
@@ -348,8 +407,9 @@ Creates a shipment asset and the first ledger entry for that asset. The desktop 
 The `payload` field is the exact string the desktop signed
 (`InitiateTransaction.formatPayload()`). Before any DB mutation, the API rebuilds
 the canonical payload from the request fields, requires an exact match, and verifies
-the ECDSA signature against `senderPK`. The verified payload is then used for
-`tx_hash` and persisted in `LedgerTransaction.payload_json`.
+the ECDSA signature against `senderPK`. The controller first requires `senderPK` to
+equal the authenticated principal. The verified payload is then used for `tx_hash`
+and persisted in `LedgerTransaction.payload_json`.
 
 **Responses:**
 
@@ -357,7 +417,8 @@ the ECDSA signature against `senderPK`. The verified payload is then used for
 |---|---|---|
 | 200 | empty | Shipment persisted |
 | 400 | Request/participant validation message | Malformed UUID/width/payload, invalid receiver, or same sender/receiver wallet |
-| 403 | Sender/signature validation message | Sender is unknown/inactive/wrong-role or the signature is invalid |
+| 401 | Authentication message | Bearer session is invalid or unavailable |
+| 403 | Sender/signature validation message | Principal/signer mismatch, wrong role, or invalid signature |
 | 500 | `"Database error: ..."` | DB insert failed, schema drift, FK order issue, or connection failure |
 
 The API validates participants before inserting: the sender must be an active
@@ -403,6 +464,8 @@ transaction hash on `200`, `400` for malformed/boundary input or a signed-payloa
 mismatch, `403` for an inactive/wrong actor or failed ECDSA signature, `409` for an
 invalid state transition, and `500` for DB failures. Custody acceptance applies the
 same canonical-payload and signature verification using the accepting `toPK`.
+Before DAO validation, each controller requires the signed actor field to match the
+principal: `senderPK`, `toPK`, `receiverPK`, or `reporterPK` as appropriate.
 
 ---
 
@@ -419,6 +482,7 @@ The API reads all DB config from environment variables set in Azure App Service 
 | `DB_USER` | `alice-admin` | SQL login username |
 | `DB_PASSWORD` | *(empty)* | SQL login password — **must be set** |
 | `DB_ENCRYPT` | `true` | TLS encryption (`true` for Azure, `false` for local SSMS bypass) |
+| `DB_TRUST_SERVER_CERTIFICATE` | `false` | Keep `false` in production so the JDBC driver validates the SQL Server certificate |
 
 No credentials are hardcoded. The `application.properties` file uses `${VAR:default}` syntax.
 
@@ -426,21 +490,37 @@ No credentials are hardcoded. The `application.properties` file uses `${VAR:defa
 
 ## Key Design Decisions
 
-**Stateless API** — `AuthService` in alice-api has no `currentUser` static field.
-Session state is the client's responsibility (desktop app stores the logged-in
-`User` locally after a successful login call). Current read/admin endpoints still
-accept a caller-supplied `callerPK`; role/status checks are authorization, not strong
-authentication. A server-issued session/JWT or nonce-signed request remains required
-before treating the API as hardened against public-key impersonation.
+**Stateless HTTP filter, database-backed sessions** — Spring Security does not create
+server-memory or servlet sessions. Instead, a filter authenticates every protected
+request from an opaque bearer token whose SHA-256 hash is stored in
+`AuthenticationSession`. Resolution joins the live `ACTIVE` user, so suspension and
+role changes apply immediately. Controllers receive a `SessionPrincipal`; public
+keys supplied by clients are never trusted as request identity.
+
+**Opaque credential lifecycle** — Login and registration issue a 256-bit Base64URL
+token with a 12-hour absolute expiry. The database stores only its hash. Logout
+revokes the row; the desktop stores the raw token only in process memory and clears
+it on logout, local expiry, or any protected `401`.
 
 **Thread-safe DataSource** — `UserDAO` is a singleton `@Repository` with an `@Autowired DataSource`. Each method opens and closes its own `Connection` via try-with-resources. No shared connection objects.
 
-**HikariCP cold-start tolerance** — `spring.datasource.hikari.initialization-fail-timeout=-1` prevents startup failure when Azure SQL is auto-paused. The first actual request may take 30-60 seconds if the DB needs to wake up; subsequent requests are normal speed.
+**Fail-closed bearer schema startup** — Hikari itself is configured for lazy
+initialization, but `SessionSchemaInitializer` deliberately acquires a connection and
+applies the idempotent bearer-session extension during startup. If the database is
+unreachable or incompatible, deployment startup fails instead of accepting requests
+with an unusable authentication schema.
 
-**Same crypto as desktop** — `CryptoUtil.sha256()` uses `MessageDigest("SHA-256")`
-with UTF-8 bytes, identical to the desktop module. Password hashes are compatible.
-Key pairs use `secp256r1`; shipment mutation DAOs rebuild each domain payload and
-verify `SHA256withECDSA` before changing state or inserting ledger rows.
+**Password migration** — New passwords use standard BCrypt and are capped at 72
+UTF-8 bytes. A successful login against a legacy 64-character SHA-256 hash verifies
+it with a constant-time comparison and upgrades the row immediately. Long historical
+passwords use a versioned `{bcrypt-sha256}` adaptive representation; the wider
+`Users.password_hash VARCHAR(255)` supports all transition formats. ADR-003 is
+superseded by ADR-004.
+
+**Same ledger crypto as desktop** — Key pairs use `secp256r1`; shipment mutation
+DAOs rebuild each domain payload and verify `SHA256withECDSA` before changing state
+or inserting ledger rows. SHA-256 remains correct for token hashes, transaction
+hashes, Merkle roots, and block links; it is no longer the format for new passwords.
 
 **Full public key storage** — `publicKeyToHex()` returns a 182-char secp256r1 X.509
 DER hex. `Users.public_key VARCHAR(200)` stores it untruncated (18-char margin).
@@ -486,7 +566,8 @@ Authentication uses a user-assigned managed identity; credentials are stored as 
 The desktop app (`src/alice/`) is being migrated away from direct Azure SQL access.
 
 Implemented through the API:
-- UC-02 login/register via `AuthService` -> `ApiClient` -> `/api/auth/*`
+- UC-02 login/register/logout and protected bearer requests via `AuthService` ->
+  `ApiClient` -> `/api/auth/*`
 - UC-03 initiate shipment via `ShipmentService` -> `ApiClient` -> `/api/shipments/initiate`
 - UC-04, UC-05, UC-06 shipment mutations via signed desktop transactions -> `/api/shipments/*`
 - UC-04 pre-transfer lookup via `CustodyService` -> `/api/shipments/custody/context/{assetId}`
@@ -505,5 +586,5 @@ Still direct/legacy:
 ## See Also
 
 - [docs/runbooks/azure-app-service.md](../runbooks/azure-app-service.md) — restarting, log streaming, env var management
-- [docs/areas/database.md](database.md) — Azure SQL connection details and seed users
+- [docs/areas/database.md](database.md) — Azure SQL connection and schema details
 - [docs/areas/auth.md](auth.md) — full auth flow documentation

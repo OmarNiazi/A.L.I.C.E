@@ -2,7 +2,9 @@ package com.alice.api.controller;
 
 import com.alice.api.db.ShipmentDAO;
 import com.alice.api.dto.ShipmentRequest;
+import com.alice.api.security.SessionPrincipal;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -16,8 +18,11 @@ public class ShipmentController {
     }
 
     @PostMapping("/initiate")
-    public ResponseEntity<?> initiateShipment(@RequestBody ShipmentRequest req) {
+    public ResponseEntity<?> initiateShipment(
+            @AuthenticationPrincipal SessionPrincipal principal,
+            @RequestBody ShipmentRequest req) {
         try {
+            principal.requireSigner(req.senderPK(), "senderPK");
             shipmentDAO.insertShipment(
                 req.assetId(),
                 req.senderPK(),

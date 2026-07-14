@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.security.KeyPair;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -165,7 +166,9 @@ class AuthServiceKeyStoreTest {
                 account.publicKey(),
                 account.username(),
                 account.friendlyName(),
-                account.role());
+                account.role(),
+                "token-" + account.username(),
+                Long.MAX_VALUE);
         }
 
         @Override
@@ -180,7 +183,14 @@ class AuthServiceKeyStoreTest {
                 account.username(),
                 account.friendlyName(),
                 account.role(),
-                account.privateKey());
+                account.privateKey(),
+                "token-" + account.username(),
+                Long.MAX_VALUE);
+        }
+
+        @Override
+        public CompletableFuture<Void> logoutAsync() {
+            return CompletableFuture.completedFuture(null);
         }
     }
 }

@@ -1,6 +1,10 @@
 # Sender Workspace — Implementation Plan
 
-Implementation roadmap for the "Sender Workspace" dashboard as defined in the provided mockup.
+Historical implementation roadmap for the "Sender Workspace" dashboard as defined
+in the provided mockup. The dashboard, dedicated full shipment-list endpoint, and
+JavaFX screen are now implemented; current contracts live in [api.md](api.md) and
+[gui.md](gui.md). The phase/gap language below records the original plan rather than
+open work.
 
 ## 1. Requirement Analysis
 The Sender Workspace is a user-centric dashboard focused on tracking shipments initiated by the current user.
@@ -12,7 +16,7 @@ The Sender Workspace is a user-centric dashboard focused on tracking shipments i
 - **Quick Actions:** A 2x2 grid of shortcut buttons for UC-03, UC-09, UC-10, and UC-01.
 - **My Wallet:** Panel displaying the user's Public Key, Algorithm (secp256r1), signed transaction count, and backup status.
 
-## 2. Logic Layer Gap Analysis (Backend)
+## 2. Original Logic Layer Gap Analysis (Superseded)
 
 | Dashboard Feature | Logic Status | Action Required |
 | :--- | :--- | :--- |
@@ -21,7 +25,7 @@ The Sender Workspace is a user-centric dashboard focused on tracking shipments i
 | **Wallet Stats** | **Partial** | User PK is in the session; "Signed Txs" count needs a query: `SELECT COUNT(*) FROM LedgerTransaction WHERE sender_public_key = @pk`. |
 | **Greeting Logic** | **Missing** | Needs a "Time of Day" greeting utility in the Java Controller. |
 
-## 3. Implementation Steps
+## 3. Original Implementation Steps (Completed)
 
 ### Phase 1: Database (SQL)
 - Implement `sp_GetSenderDashboard` which returns three result sets:
@@ -46,5 +50,7 @@ The Sender Workspace is a user-centric dashboard focused on tracking shipments i
 - Update `docs/project-design.md` implementation status.
 
 ## 5. Risk Assessment
-- **Role Isolation:** Ensure the `X-Caller-PK` header is strictly used so users cannot view other senders' dashboards.
+- **Role Isolation:** Protected requests use the process-memory bearer token. The API
+  derives the sender public key from `SessionPrincipal` and scopes rows to that key;
+  it must never trust a public-key query parameter or custom identity header.
 - **Null Safety:** Handle cases where a new sender has 0 shipments gracefully.

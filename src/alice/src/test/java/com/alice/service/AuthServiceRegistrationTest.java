@@ -1,6 +1,7 @@
 package com.alice.service;
 
 import com.alice.api.ApiClient;
+import com.alice.api.BearerTokenStore;
 import com.alice.blockchain.CryptoUtil;
 import com.alice.model.User;
 import org.junit.jupiter.api.AfterEach;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.security.KeyPair;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -34,7 +36,13 @@ class AuthServiceRegistrationTest {
             public RegisterResult register(String username, String password,
                                            String friendlyName, String role) {
                 return new RegisterResult(
-                    publicKey, username, friendlyName, role, privateKey);
+                    publicKey, username, friendlyName, role, privateKey,
+                    "registration-token", 4_102_444_800L);
+            }
+
+            @Override
+            public CompletableFuture<Void> logoutAsync() {
+                return CompletableFuture.completedFuture(null);
             }
         };
         KeyStoreService failingStore = new KeyStoreService(tempDir.resolve("keystore.dat")) {
@@ -50,6 +58,7 @@ class AuthServiceRegistrationTest {
 
         assertEquals("receiver", user.getUsername());
         assertEquals(privateKey, AuthService.getCurrentPrivateKey());
+        assertEquals(4_102_444_800L, BearerTokenStore.expiresAtEpochSeconds());
         assertNotNull(service.getLastRegistrationWarning());
     }
 }

@@ -21,12 +21,15 @@ GO
 -- Users (registered participants)
 -- ============================================================
 
--- Passwords: alice=Alice123!, bob=Bob123!, charlie=Charlie123!, omar=Admin123!
-INSERT INTO dbo.Users (public_key, username, password_hash, friendly_name, role) VALUES
-('04' + REPLICATE('a', 128), 'alice',   LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', 'Alice123!'),   2)), 'Alice',   'SENDER'),
-('04' + REPLICATE('b', 128), 'bob',     LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', 'Bob123!'),     2)), 'Bob',     'COURIER'),
-('04' + REPLICATE('c', 128), 'charlie', LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', 'Charlie123!'), 2)), 'Charlie', 'RECEIVER'),
-('04' + REPLICATE('d', 128), 'omar',    LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', 'Admin123!'),   2)), 'Omar',    'ADMIN');
+-- These deterministic identities exist only so the sample ledger's foreign keys
+-- resolve. They are intentionally SUSPENDED and must never be used as production
+-- credentials. Create real users through the registration API instead.
+INSERT INTO dbo.Users
+    (public_key, username, password_hash, friendly_name, role, account_status) VALUES
+('04' + REPLICATE('a', 128), 'sample_sender',   REPLICATE('0', 64), 'Sample Sender',   'SENDER',   'SUSPENDED'),
+('04' + REPLICATE('b', 128), 'sample_courier',  REPLICATE('0', 64), 'Sample Courier',  'COURIER',  'SUSPENDED'),
+('04' + REPLICATE('c', 128), 'sample_receiver', REPLICATE('0', 64), 'Sample Receiver', 'RECEIVER', 'SUSPENDED'),
+('04' + REPLICATE('d', 128), 'sample_admin',    REPLICATE('0', 64), 'Sample Admin',    'ADMIN',    'SUSPENDED');
 GO
 
 -- ============================================================
@@ -93,8 +96,7 @@ INSERT INTO dbo.DeliveryReceipt (tx_id, asset_id, receiver_public_key, delivery_
 VALUES (@tx_id_delivery, @asset_id, @charlie_pk, 'DELIVERED', @sig_c, @t3);
 
 INSERT INTO dbo.AuthenticationSession (public_key, role, login_time, logout_time, is_active, ip_address) VALUES
-(@alice_pk, 'SENDER', '2026-04-01 09:55:00.000', '2026-04-01 10:30:00.000', 0, '197.0.0.1'),
-(@alice_pk, 'SENDER', '2026-04-02 09:00:00.000', NULL,                       1, '197.0.0.1');
+(@alice_pk, 'SENDER', '2026-04-01 09:55:00.000', '2026-04-01 10:30:00.000', 0, '197.0.0.1');
 
 INSERT INTO dbo.IntegrityCheckLog (performed_by_public_key, blocks_checked, result, notes)
 VALUES (@alice_pk, 4, 'INTACT', 'Post-sync verification — all hashes match.');

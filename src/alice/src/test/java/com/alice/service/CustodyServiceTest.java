@@ -27,7 +27,6 @@ class CustodyServiceTest {
     private static class CapturingApiClient extends ApiClient {
         CustodyTransferTransaction capturedTx;
         String capturedContextAssetId;
-        String capturedContextCallerPK;
         CustodyContextResult contextResult = new CustodyContextResult(
             "asset-123", "CREATED", "holder-pk", "Sender Name",
             "Sender Name", "Receiver Name"
@@ -35,10 +34,8 @@ class CustodyServiceTest {
         boolean simulateFailure = false;
 
         @Override
-        public CustodyContextResult getCustodyContext(String assetId, String callerPK)
-                throws IOException {
+        public CustodyContextResult getCustodyContext(String assetId) throws IOException {
             capturedContextAssetId = assetId;
-            capturedContextCallerPK = callerPK;
             if (simulateFailure) {
                 throw new IOException("Custody lookup failed (500): Server error");
             }
@@ -164,7 +161,7 @@ class CustodyServiceTest {
     @Test
     void getCustodyContext_createdAsset_returnsContext() throws Exception {
         ApiClient.CustodyContextResult result =
-            custodyService.getCustodyContext(assetId, courierPK);
+            custodyService.getCustodyContext(assetId);
 
         assertSame(mockApiClient.contextResult, result);
         assertEquals("CREATED", result.currentStatus());
@@ -172,18 +169,17 @@ class CustodyServiceTest {
     }
 
     @Test
-    void getCustodyContext_forwardsAssetAndCaller() throws Exception {
-        custodyService.getCustodyContext(assetId, courierPK);
+    void getCustodyContext_forwardsAsset() throws Exception {
+        custodyService.getCustodyContext(assetId);
 
         assertEquals(assetId, mockApiClient.capturedContextAssetId);
-        assertEquals(courierPK, mockApiClient.capturedContextCallerPK);
     }
 
     @Test
     void getCustodyContext_missingAsset_returnsNull() throws Exception {
         mockApiClient.contextResult = null;
 
-        assertNull(custodyService.getCustodyContext(assetId, courierPK));
+        assertNull(custodyService.getCustodyContext(assetId));
     }
 
     @Test
@@ -191,10 +187,9 @@ class CustodyServiceTest {
         mockApiClient.simulateFailure = true;
 
         assertThrows(IOException.class,
-            () -> custodyService.getCustodyContext(assetId, courierPK));
+            () -> custodyService.getCustodyContext(assetId));
     }
 }
-
 
 
 

@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static com.alice.api.controller.TestSessionPrincipals.principal;
 
 @Tag("unit")
 class CustodyControllerTest {
@@ -24,6 +25,7 @@ class CustodyControllerTest {
     private boolean simulateIllegalState;
     private boolean simulateSecurityException;
     private boolean returnNullContext;
+    private boolean acceptCustodyInvoked;
 
     @BeforeEach
     void setUp() {
@@ -33,6 +35,7 @@ class CustodyControllerTest {
         simulateIllegalState     = false;
         simulateSecurityException = false;
         returnNullContext = false;
+        acceptCustodyInvoked = false;
 
         mockDao = new CustodyDAO(null) {
             @Override
@@ -56,6 +59,7 @@ class CustodyControllerTest {
             @Override
             public String acceptCustody(String assetId, String fromPK, String toPK,
                                         long timestamp, String signature, String payload) throws SQLException {
+                acceptCustodyInvoked = true;
                 if (simulateSqlException)    throw new SQLException("Simulated connection failure");
                 if (simulateGenericException) throw new RuntimeException("Simulated runtime exception");
                 if (simulateIllegalArgument)  throw new IllegalArgumentException("Asset not found: " + assetId);
@@ -78,41 +82,41 @@ class CustodyControllerTest {
 
     @Test
     void acceptCustody_validRequest_returns200() {
-        ResponseEntity<?> res = controller.acceptCustody(validReq());
+        ResponseEntity<?> res = controller.acceptCustody(principal("toPK"), validReq());
         assertEquals(HttpStatus.OK, res.getStatusCode());
     }
 
     @Test
     void acceptCustody_validRequest_bodyIsTxHash() {
-        ResponseEntity<?> res = controller.acceptCustody(validReq());
+        ResponseEntity<?> res = controller.acceptCustody(principal("toPK"), validReq());
         assertEquals("mocktxhash64charvalue000000000000000000000000000000000000000000", res.getBody());
     }
 
     @Test
     void acceptCustody_illegalArgumentFromDao_returns400() {
         simulateIllegalArgument = true;
-        ResponseEntity<?> res = controller.acceptCustody(validReq());
+        ResponseEntity<?> res = controller.acceptCustody(principal("toPK"), validReq());
         assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
     }
 
     @Test
     void acceptCustody_illegalArgumentFromDao_bodyContainsMessage() {
         simulateIllegalArgument = true;
-        ResponseEntity<?> res = controller.acceptCustody(validReq());
+        ResponseEntity<?> res = controller.acceptCustody(principal("toPK"), validReq());
         assertTrue(res.getBody().toString().contains("Asset not found"));
     }
 
     @Test
     void acceptCustody_illegalStateFromDao_returns409() {
         simulateIllegalState = true;
-        ResponseEntity<?> res = controller.acceptCustody(validReq());
+        ResponseEntity<?> res = controller.acceptCustody(principal("toPK"), validReq());
         assertEquals(HttpStatus.CONFLICT, res.getStatusCode());
     }
 
     @Test
     void acceptCustody_illegalStateFromDao_bodyContainsMessage() {
         simulateIllegalState = true;
-        ResponseEntity<?> res = controller.acceptCustody(validReq());
+        ResponseEntity<?> res = controller.acceptCustody(principal("toPK"), validReq());
         assertTrue(res.getBody().toString().contains("Cannot accept custody"));
     }
 
@@ -120,7 +124,7 @@ class CustodyControllerTest {
     void acceptCustody_forbiddenRecipient_returns403() {
         simulateSecurityException = true;
 
-        ResponseEntity<?> res = controller.acceptCustody(validReq());
+        ResponseEntity<?> res = controller.acceptCustody(principal("toPK"), validReq());
 
         assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("COURIER or ADMIN"));
@@ -129,14 +133,14 @@ class CustodyControllerTest {
     @Test
     void acceptCustody_sqlExceptionFromDao_returns500() {
         simulateSqlException = true;
-        ResponseEntity<?> res = controller.acceptCustody(validReq());
+        ResponseEntity<?> res = controller.acceptCustody(principal("toPK"), validReq());
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
     }
 
     @Test
     void acceptCustody_sqlExceptionFromDao_bodyContainsDatabaseError() {
         simulateSqlException = true;
-        ResponseEntity<?> res = controller.acceptCustody(validReq());
+        ResponseEntity<?> res = controller.acceptCustody(principal("toPK"), validReq());
         assertTrue(res.getBody().toString().contains("Database error"));
         assertTrue(res.getBody().toString().contains("Simulated connection failure"));
     }
@@ -144,13 +148,21 @@ class CustodyControllerTest {
     @Test
     void acceptCustody_runtimeExceptionFromDao_returns500() {
         simulateGenericException = true;
-        ResponseEntity<?> res = controller.acceptCustody(validReq());
+        ResponseEntity<?> res = controller.acceptCustody(principal("toPK"), validReq());
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
     }
 
     @Test
+    void acceptCustody_authenticatedUserMustMatchSignedRecipient() {
+        ResponseEntity<?> res = controller.acceptCustody(principal("attackerPK"), validReq());
+
+        assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
+        assertFalse(acceptCustodyInvoked);
+    }
+
+    @Test
     void getCustodyContext_validRequest_returns200AndContext() {
-        ResponseEntity<?> res = controller.getCustodyContext("asset-123", "courierPK");
+        ResponseEntity<?> res = controller.getCustodyContext("asset-123", principal("courierPK"));
 
         assertEquals(HttpStatus.OK, res.getStatusCode());
         CustodyContextResponse context = (CustodyContextResponse) res.getBody();
@@ -164,7 +176,7 @@ class CustodyControllerTest {
     void getCustodyContext_missingAsset_returns404() {
         returnNullContext = true;
 
-        ResponseEntity<?> res = controller.getCustodyContext("missing", "courierPK");
+        ResponseEntity<?> res = controller.getCustodyContext("missing", principal("courierPK"));
 
         assertEquals(HttpStatus.NOT_FOUND, res.getStatusCode());
     }
@@ -173,7 +185,7 @@ class CustodyControllerTest {
     void getCustodyContext_forbiddenCaller_returns403() {
         simulateSecurityException = true;
 
-        ResponseEntity<?> res = controller.getCustodyContext("asset-123", "senderPK");
+        ResponseEntity<?> res = controller.getCustodyContext("asset-123", principal("senderPK"));
 
         assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("COURIER or ADMIN"));
@@ -183,7 +195,7 @@ class CustodyControllerTest {
     void getCustodyContext_terminalState_returns409() {
         simulateIllegalState = true;
 
-        ResponseEntity<?> res = controller.getCustodyContext("asset-123", "courierPK");
+        ResponseEntity<?> res = controller.getCustodyContext("asset-123", principal("courierPK"));
 
         assertEquals(HttpStatus.CONFLICT, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("DELIVERED"));
@@ -193,7 +205,7 @@ class CustodyControllerTest {
     void getCustodyContext_databaseFailure_returns500WithDetail() {
         simulateSqlException = true;
 
-        ResponseEntity<?> res = controller.getCustodyContext("asset-123", "courierPK");
+        ResponseEntity<?> res = controller.getCustodyContext("asset-123", principal("courierPK"));
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("Simulated connection failure"));

@@ -4,8 +4,27 @@ target/
 .idea/
 *.iml
 src/alice/src/main/resources/config.properties
+**/config.properties
+
+# Local environment and credential material
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+keystore.dat
+credentials*.json
+service-account*.json
+application-local.properties
+application-secrets.properties
 
 # Credential backups & junk
 *.bak
 *.lnk
 
+# Locally generated desktop installers and app images
+/dist/

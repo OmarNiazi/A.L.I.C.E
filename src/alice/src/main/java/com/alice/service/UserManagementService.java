@@ -13,17 +13,16 @@ public class UserManagementService {
         this.apiClient = apiClient;
     }
 
-    public List<ApiClient.ManagedUserResult> listUsers(String callerPK) throws IOException {
-        return apiClient.listUsers(callerPK);
+    public List<ApiClient.ManagedUserResult> listUsers() throws IOException {
+        return apiClient.listUsers();
     }
 
-    public void updateUserRole(String callerPK, String targetPublicKey, String role)
-            throws IOException {
-        apiClient.updateUserRole(callerPK, targetPublicKey, role);
+    public void updateUserRole(String targetPublicKey, String role) throws IOException {
+        apiClient.updateUserRole(targetPublicKey, role);
     }
 
-    public void updateUserStatus(String callerPK, String targetPublicKey, String accountStatus)
+    public void updateUserStatus(String targetPublicKey, String accountStatus)
             throws IOException {
-        apiClient.updateUserStatus(callerPK, targetPublicKey, accountStatus);
+        apiClient.updateUserStatus(targetPublicKey, accountStatus);
     }
 }

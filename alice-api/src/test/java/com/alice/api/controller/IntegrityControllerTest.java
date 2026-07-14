@@ -13,6 +13,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static com.alice.api.controller.TestSessionPrincipals.principal;
 
 @Tag("unit")
 class IntegrityControllerTest {
@@ -72,14 +73,14 @@ class IntegrityControllerTest {
 
     @Test
     void runCheck_intact_returns200WithBody() {
-        ResponseEntity<?> res = controller.runCheck("admin-pk");
+        ResponseEntity<?> res = controller.runCheck(principal("admin-pk"));
         assertEquals(HttpStatus.OK, res.getStatusCode());
         assertSame(stubResponse, res.getBody());
     }
 
     @Test
     void runCheck_intact_callerPKForwardedToDao() {
-        controller.runCheck("admin-pk");
+        controller.runCheck(principal("admin-pk"));
         assertEquals("admin-pk", capturedCallerPK);
     }
 
@@ -87,7 +88,7 @@ class IntegrityControllerTest {
     void runCheck_tampered_returns200WithMismatchHeight() {
         stubResponse = new IntegrityCheckResponse(
             "TAMPERED", 3, 2, "tx_hash mismatch at height 2, sequence 1", 1000L);
-        ResponseEntity<?> res = controller.runCheck("admin-pk");
+        ResponseEntity<?> res = controller.runCheck(principal("admin-pk"));
         assertEquals(HttpStatus.OK, res.getStatusCode());
         IntegrityCheckResponse body = (IntegrityCheckResponse) res.getBody();
         assertEquals("TAMPERED", body.result());
@@ -99,7 +100,7 @@ class IntegrityControllerTest {
     void runCheck_incomplete_returns200WithIncompleteResult() {
         stubResponse = new IntegrityCheckResponse(
             "INCOMPLETE", 4, 3, "payload_json missing at height 3, sequence 1", 1000L);
-        ResponseEntity<?> res = controller.runCheck("admin-pk");
+        ResponseEntity<?> res = controller.runCheck(principal("admin-pk"));
         assertEquals(HttpStatus.OK, res.getStatusCode());
         IntegrityCheckResponse body = (IntegrityCheckResponse) res.getBody();
         assertEquals("INCOMPLETE", body.result());
@@ -108,7 +109,7 @@ class IntegrityControllerTest {
     @Test
     void runCheck_emptyChain_returns200WithZeroBlocksChecked() {
         stubResponse = new IntegrityCheckResponse("INTACT", 0, null, null, 1000L);
-        ResponseEntity<?> res = controller.runCheck("admin-pk");
+        ResponseEntity<?> res = controller.runCheck(principal("admin-pk"));
         assertEquals(HttpStatus.OK, res.getStatusCode());
         IntegrityCheckResponse body = (IntegrityCheckResponse) res.getBody();
         assertEquals(0, body.blocksChecked());
@@ -118,7 +119,7 @@ class IntegrityControllerTest {
     @Test
     void runCheck_nonAdmin_returns403WithMessage() {
         simulateForbidden = true;
-        ResponseEntity<?> res = controller.runCheck("non-admin-pk");
+        ResponseEntity<?> res = controller.runCheck(principal("non-admin-pk"));
         assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("ADMIN"));
     }
@@ -126,7 +127,7 @@ class IntegrityControllerTest {
     @Test
     void runCheck_unknownCaller_returns403() {
         simulateUnknownCaller = true;
-        ResponseEntity<?> res = controller.runCheck("unknown-pk");
+        ResponseEntity<?> res = controller.runCheck(principal("unknown-pk"));
         assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("not recognised"));
     }
@@ -134,14 +135,14 @@ class IntegrityControllerTest {
     @Test
     void runCheck_sqlException_returns500() {
         simulateSqlException = true;
-        ResponseEntity<?> res = controller.runCheck("admin-pk");
+        ResponseEntity<?> res = controller.runCheck(principal("admin-pk"));
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
     }
 
     @Test
     void runCheck_sqlException_bodyContainsErrorMessage() {
         simulateSqlException = true;
-        ResponseEntity<?> res = controller.runCheck("admin-pk");
+        ResponseEntity<?> res = controller.runCheck(principal("admin-pk"));
         assertTrue(res.getBody().toString().contains("Database error"));
         assertTrue(res.getBody().toString().contains("Simulated connection failure"));
     }
@@ -149,13 +150,13 @@ class IntegrityControllerTest {
     @Test
     void runCheck_runtimeException_returns500() {
         simulateGenericException = true;
-        ResponseEntity<?> res = controller.runCheck("admin-pk");
+        ResponseEntity<?> res = controller.runCheck(principal("admin-pk"));
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
     }
 
     @Test
     void getHistory_admin_returns200WithRealRows() {
-        ResponseEntity<?> res = controller.getHistory("admin-pk", 25);
+        ResponseEntity<?> res = controller.getHistory(principal("admin-pk"), 25);
         assertEquals(HttpStatus.OK, res.getStatusCode());
         assertSame(historyStub, res.getBody());
         assertEquals("INTACT", historyStub.get(0).result());
@@ -164,7 +165,7 @@ class IntegrityControllerTest {
 
     @Test
     void getHistory_arguments_forwardedToDao() {
-        controller.getHistory("history-admin", 40);
+        controller.getHistory(principal("history-admin"), 40);
         assertEquals("history-admin", capturedCallerPK);
         assertEquals(40, capturedLimit);
     }
@@ -172,14 +173,14 @@ class IntegrityControllerTest {
     @Test
     void getHistory_nonAdmin_returns403() {
         simulateForbidden = true;
-        ResponseEntity<?> res = controller.getHistory("sender-pk", 25);
+        ResponseEntity<?> res = controller.getHistory(principal("sender-pk"), 25);
         assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("ADMIN"));
     }
 
     @Test
     void getHistory_invalidLimit_returns400() {
-        ResponseEntity<?> res = controller.getHistory("admin-pk", 101);
+        ResponseEntity<?> res = controller.getHistory(principal("admin-pk"), 101);
         assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("between 1 and 100"));
     }
@@ -187,7 +188,7 @@ class IntegrityControllerTest {
     @Test
     void getHistory_databaseFailure_returns500WithDetails() {
         simulateSqlException = true;
-        ResponseEntity<?> res = controller.getHistory("admin-pk", 25);
+        ResponseEntity<?> res = controller.getHistory(principal("admin-pk"), 25);
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("Simulated connection failure"));
     }

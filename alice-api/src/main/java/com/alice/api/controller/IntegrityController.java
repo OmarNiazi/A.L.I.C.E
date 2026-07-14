@@ -3,8 +3,10 @@ package com.alice.api.controller;
 import com.alice.api.db.IntegrityDAO;
 import com.alice.api.dto.IntegrityCheckResponse;
 import com.alice.api.dto.IntegrityHistoryResponse;
+import com.alice.api.security.SessionPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -20,9 +22,10 @@ public class IntegrityController {
     }
 
     @PostMapping("/check")
-    public ResponseEntity<?> runCheck(@RequestParam String callerPK) {
+    public ResponseEntity<?> runCheck(
+            @AuthenticationPrincipal SessionPrincipal principal) {
         try {
-            IntegrityCheckResponse r = dao.runCheck(callerPK);
+            IntegrityCheckResponse r = dao.runCheck(principal.publicKey());
             return ResponseEntity.ok(r);
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
@@ -32,10 +35,12 @@ public class IntegrityController {
     }
 
     @GetMapping("/history")
-    public ResponseEntity<?> getHistory(@RequestParam String callerPK,
+    public ResponseEntity<?> getHistory(
+                                        @AuthenticationPrincipal SessionPrincipal principal,
                                         @RequestParam(defaultValue = "25") int limit) {
         try {
-            List<IntegrityHistoryResponse> history = dao.getHistory(callerPK, limit);
+            List<IntegrityHistoryResponse> history =
+                dao.getHistory(principal.publicKey(), limit);
             return ResponseEntity.ok(history);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());

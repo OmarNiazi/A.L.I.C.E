@@ -13,15 +13,14 @@ public class AssetQueryService {
         this.apiClient = apiClient;
     }
 
-    public ApiClient.AssetStatusResult getAssetStatus(String assetId, String callerPK) throws IOException {
-        return apiClient.getAssetStatus(assetId, callerPK);
+    public ApiClient.AssetStatusResult getAssetStatus(String assetId) throws IOException {
+        return apiClient.getAssetStatus(assetId);
     }
 
-    public List<ApiClient.AuditEntryResult> getAssetTrail(String assetId, String callerPK) throws IOException {
-        return apiClient.getAssetTrail(assetId, callerPK);
+    public List<ApiClient.AuditEntryResult> getAssetTrail(String assetId) throws IOException {
+        return apiClient.getAssetTrail(assetId);
     }
 }
-
 
 
 

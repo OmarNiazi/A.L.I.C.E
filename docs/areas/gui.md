@@ -370,6 +370,13 @@ progress indicators and status labels expose the running state; success/failure
 handlers update controls on the JavaFX thread. Controllers do not perform HTTP or
 JDBC calls directly on the UI thread.
 
+Login and registration also receive an opaque 12-hour API access token. The desktop
+keeps it only in the process-memory `BearerTokenStore`; every `ApiClient` instance
+adds `Authorization: Bearer ...` to protected requests. A local expiry or protected
+API `401` clears the token and sends the user back to login. Logout makes a
+best-effort revocation request, then immediately clears the token, UI user, and
+signing-key state. The “Remember username” checkbox persists only the username.
+
 Private keys remain client-side:
 
 - Registration receives the private key once, caches it for the registration flow,

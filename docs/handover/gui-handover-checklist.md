@@ -1,6 +1,8 @@
 # GUI Handover Checklist
 
-Dummy checklist for Umer's GUI handover. To be replaced with the real one when handover happens. Owner: Omar.
+Historical checklist for Umer's GUI handover. The GUI implementation and bearer-auth
+migration now supersede several unchecked planning items below; use the current area
+docs as the implementation source of truth. Owner: Omar.
 
 The plan: Umer takes over the JavaFX UI layer (`com.alice.ui` excluding `ConsoleApp`). Backend services + DAOs stay with Omar. The console runner remains as a reference/debug tool.
 
@@ -10,6 +12,7 @@ The plan: Umer takes over the JavaFX UI layer (`com.alice.ui` excluding `Console
 
 - [ ] All services that the GUI will call have a stable public API
   - [x] `AuthService.login()`, `register()`, `logout()`, `getCurrentUser()`, `getCurrentPrivateKey()`
+  - [x] Desktop bearer-token storage, protected-request headers, `401` expiry handling, and logout revocation
   - [ ] `ShipmentService.initiateShipment(...)` (UC-03)
   - [ ] `CustodyService.acceptCustody(...)` (UC-04)
   - [ ] `DeliveryService.confirmDelivery(...)` (UC-05)
@@ -37,7 +40,7 @@ The plan: Umer takes over the JavaFX UI layer (`com.alice.ui` excluding `Console
 
 - [ ] Clone the repo
 - [ ] Complete [docs/setup-guide.md](../setup-guide.md) end to end — DB connection works, tests pass
-- [ ] Run `ConsoleApp` and authenticate as `omar` / `Admin123!`
+- [ ] Register a disposable non-admin account, then authenticate with that account
 - [ ] Run the JavaFX app via `.\mvnw javafx:run` — login screen renders
 - [ ] Read [docs/project-design.md](../project-design.md) sequence diagrams for UCs you'll wire up
 - [ ] Read [docs/areas/auth.md](../areas/auth.md) (auth flow you'll preserve)
@@ -63,6 +66,8 @@ For each new screen Umer builds:
 - [ ] CSS additions in `styles.css` (extend existing classes; don't add file-specific stylesheets)
 - [ ] Wired into navigation via `App.loadScene("...fxml")`
 - [ ] All service calls go through their service class (no DAO calls from controllers)
+- [ ] Protected calls use `ApiClient` bearer helpers; never add `callerPK` or `X-Caller-PK`
+- [ ] A `SessionExpiredException`/protected `401` returns the user to login
 - [ ] Errors shown via `errorLabel` / `successLabel` pattern
 - [ ] Manual test: golden path + at least one error case
 
@@ -71,7 +76,7 @@ For each new screen Umer builds:
 - [ ] Screen renders correctly on `mvn javafx:run`
 - [ ] Backend service call works against Azure DB
 - [ ] Equivalent console-flow option in `ConsoleApp` is marked `[GUI: see <Screen>Controller]` (or removed if console no longer needed)
-- [ ] Manual test pass with one of the seed users in the appropriate role
+- [ ] Manual test pass with a freshly registered real-key user in the appropriate role
 - [ ] Brief screenshot or screen recording in WhatsApp
 
 ## Post-handover

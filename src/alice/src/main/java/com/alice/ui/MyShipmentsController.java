@@ -177,9 +177,9 @@ public class MyShipmentsController {
         Task<ShipmentPage> task = new Task<>() {
             @Override
             protected ShipmentPage call() throws Exception {
-                ApiClient.SenderDashboardResult dashboard = dashboardService.getDashboard(user.getPublicKey());
+                ApiClient.SenderDashboardResult dashboard = dashboardService.getDashboard();
                 List<ApiClient.SenderShipmentRowResult> shipments =
-                    dashboardService.getShipments(user.getPublicKey());
+                    dashboardService.getShipments();
                 return new ShipmentPage(dashboard, shipments);
             }
         };

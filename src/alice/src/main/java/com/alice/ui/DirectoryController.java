@@ -133,7 +133,7 @@ public class DirectoryController {
         Task<List<ApiClient.ManagedUserResult>> task = new Task<>() {
             @Override
             protected List<ApiClient.ManagedUserResult> call() throws Exception {
-                return userManagementService.listUsers(user.getPublicKey());
+                return userManagementService.listUsers();
             }
         };
 
@@ -467,11 +467,11 @@ public class DirectoryController {
             @Override protected Void call() throws Exception {
                 if (!selectedStatus.equals(target.accountStatus())) {
                     userManagementService.updateUserStatus(
-                        caller.getPublicKey(), target.publicKey(), selectedStatus);
+                        target.publicKey(), selectedStatus);
                 }
                 if (!selectedRole.equals(target.role())) {
                     userManagementService.updateUserRole(
-                        caller.getPublicKey(), target.publicKey(), selectedRole);
+                        target.publicKey(), selectedRole);
                 }
                 return null;
             }

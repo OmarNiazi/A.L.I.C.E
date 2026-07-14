@@ -12,6 +12,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static com.alice.api.controller.TestSessionPrincipals.principal;
 
 @Tag("unit")
 class CourierDashboardControllerTest {
@@ -51,7 +52,7 @@ class CourierDashboardControllerTest {
 
     @Test
     void getDashboard_pickupReady_includesCreatedPickupRow() {
-        ResponseEntity<?> res = controller.getDashboard("courier-pk");
+        ResponseEntity<?> res = controller.getDashboard(principal("courier-pk"));
         assertEquals(HttpStatus.OK, res.getStatusCode());
         CourierDashboardResponse body = (CourierDashboardResponse) res.getBody();
         assertEquals(1, body.pickupReadyCount());
@@ -61,21 +62,21 @@ class CourierDashboardControllerTest {
 
     @Test
     void getDashboard_courierPK_forwardsToDao() {
-        controller.getDashboard("specific-courier-pk");
+        controller.getDashboard(principal("specific-courier-pk"));
         assertEquals("specific-courier-pk", capturedCallerPK);
     }
 
     @Test
     void getDashboard_unknownCaller_returns403() {
         simulateForbidden = true;
-        ResponseEntity<?> res = controller.getDashboard("unknown-pk");
+        ResponseEntity<?> res = controller.getDashboard(principal("unknown-pk"));
         assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
     }
 
     @Test
     void getDashboard_databaseFailure_returns500WithDetails() {
         simulateSqlException = true;
-        ResponseEntity<?> res = controller.getDashboard("courier-pk");
+        ResponseEntity<?> res = controller.getDashboard(principal("courier-pk"));
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("Simulated connection failure"));
     }

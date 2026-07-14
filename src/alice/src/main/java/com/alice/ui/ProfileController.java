@@ -162,7 +162,7 @@ public class ProfileController {
     private StatValues fetchStats(User user) throws IOException {
         return switch (user.getRole()) {
             case SENDER -> {
-                ApiClient.SenderDashboardResult r = senderDashboardService.getDashboard(user.getPublicKey());
+                ApiClient.SenderDashboardResult r = senderDashboardService.getDashboard();
                 yield new StatValues(
                     String.valueOf(r.signedTxCount()),
                     String.valueOf(r.inTransitCount()),
@@ -171,7 +171,7 @@ public class ProfileController {
                 );
             }
             case COURIER -> {
-                ApiClient.CourierDashboardResult r = courierDashboardService.getDashboard(user.getPublicKey());
+                ApiClient.CourierDashboardResult r = courierDashboardService.getDashboard();
                 yield new StatValues(
                     "--",
                     String.valueOf(r.heldCount()),
@@ -180,7 +180,7 @@ public class ProfileController {
                 );
             }
             case RECEIVER -> {
-                ApiClient.ReceiverDashboardResult r = receiverDashboardService.getDashboard(user.getPublicKey());
+                ApiClient.ReceiverDashboardResult r = receiverDashboardService.getDashboard();
                 yield new StatValues(
                     "--",
                     String.valueOf(r.inTransitCount()),
@@ -189,7 +189,7 @@ public class ProfileController {
                 );
             }
             case ADMIN -> {
-                ApiClient.AdminDashboardResult r = adminDashboardService.getDashboard(user.getPublicKey());
+                ApiClient.AdminDashboardResult r = adminDashboardService.getDashboard();
                 yield new StatValues(
                     "--",
                     String.valueOf(r.activeAssets()),
@@ -212,7 +212,7 @@ public class ProfileController {
         Task<ApiClient.ManagedUserResult> task = new Task<>() {
             @Override
             protected ApiClient.ManagedUserResult call() throws Exception {
-                List<ApiClient.ManagedUserResult> users = userManagementService.listUsers(user.getPublicKey());
+                List<ApiClient.ManagedUserResult> users = userManagementService.listUsers();
                 return users.stream()
                     .filter(u -> u.publicKey().equals(user.getPublicKey()))
                     .findFirst()

@@ -15,6 +15,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static com.alice.api.controller.TestSessionPrincipals.principal;
 
 @Tag("unit")
 class UserManagementControllerTest {
@@ -78,21 +79,21 @@ class UserManagementControllerTest {
 
     @Test
     void listUsers_admin_returns200WithUsers() {
-        ResponseEntity<?> res = controller.listUsers("admin-pk");
+        ResponseEntity<?> res = controller.listUsers(principal("admin-pk"));
         assertEquals(HttpStatus.OK, res.getStatusCode());
         assertSame(stubUsers, res.getBody());
     }
 
     @Test
     void listUsers_admin_forwardsCallerPK() {
-        controller.listUsers("admin-pk");
+        controller.listUsers(principal("admin-pk"));
         assertEquals("admin-pk", capturedCallerPK);
     }
 
     @Test
     void listUsers_nonAdmin_returns403WithMessage() {
         simulateForbidden = true;
-        ResponseEntity<?> res = controller.listUsers("sender-pk");
+        ResponseEntity<?> res = controller.listUsers(principal("sender-pk"));
         assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("ADMIN"));
     }
@@ -100,7 +101,7 @@ class UserManagementControllerTest {
     @Test
     void listUsers_sqlException_returns500WithDetails() {
         simulateSqlException = true;
-        ResponseEntity<?> res = controller.listUsers("admin-pk");
+        ResponseEntity<?> res = controller.listUsers(principal("admin-pk"));
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("Database error"));
         assertTrue(res.getBody().toString().contains("Simulated connection failure"));
@@ -109,7 +110,7 @@ class UserManagementControllerTest {
     @Test
     void updateRole_valid_returns200AndForwardsFields() {
         ResponseEntity<?> res = controller.updateRole(
-            "admin-pk", new UpdateUserRoleRequest("target-pk", "COURIER"));
+            principal("admin-pk"), new UpdateUserRoleRequest("target-pk", "COURIER"));
         assertEquals(HttpStatus.OK, res.getStatusCode());
         assertEquals("admin-pk", capturedCallerPK);
         assertEquals("target-pk", capturedTargetPK);
@@ -119,7 +120,7 @@ class UserManagementControllerTest {
     @Test
     void updateRole_invalidRole_returns400() {
         ResponseEntity<?> res = controller.updateRole(
-            "admin-pk", new UpdateUserRoleRequest("target-pk", "DRIVER"));
+            principal("admin-pk"), new UpdateUserRoleRequest("target-pk", "DRIVER"));
         assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("Invalid role"));
     }
@@ -128,14 +129,14 @@ class UserManagementControllerTest {
     void updateRole_missingUser_returns404() {
         simulateMissingUser = true;
         ResponseEntity<?> res = controller.updateRole(
-            "admin-pk", new UpdateUserRoleRequest("missing-pk", "SENDER"));
+            principal("admin-pk"), new UpdateUserRoleRequest("missing-pk", "SENDER"));
         assertEquals(HttpStatus.NOT_FOUND, res.getStatusCode());
     }
 
     @Test
     void updateStatus_valid_returns200AndForwardsFields() {
         ResponseEntity<?> res = controller.updateStatus(
-            "admin-pk", new UpdateUserStatusRequest("target-pk", "SUSPENDED"));
+            principal("admin-pk"), new UpdateUserStatusRequest("target-pk", "SUSPENDED"));
         assertEquals(HttpStatus.OK, res.getStatusCode());
         assertEquals("admin-pk", capturedCallerPK);
         assertEquals("target-pk", capturedTargetPK);
@@ -145,7 +146,7 @@ class UserManagementControllerTest {
     @Test
     void updateStatus_invalidStatus_returns400() {
         ResponseEntity<?> res = controller.updateStatus(
-            "admin-pk", new UpdateUserStatusRequest("target-pk", "DISABLED"));
+            principal("admin-pk"), new UpdateUserStatusRequest("target-pk", "DISABLED"));
         assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("Invalid account status"));
     }
@@ -154,7 +155,7 @@ class UserManagementControllerTest {
     void updateStatus_nonAdmin_returns403() {
         simulateForbidden = true;
         ResponseEntity<?> res = controller.updateStatus(
-            "sender-pk", new UpdateUserStatusRequest("target-pk", "ACTIVE"));
+            principal("sender-pk"), new UpdateUserStatusRequest("target-pk", "ACTIVE"));
         assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
     }
 }

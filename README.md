@@ -12,7 +12,7 @@ A central SQL Server (hosted on Azure) is the single source of truth. All client
 |---|---|
 | Set up the project from scratch | [docs/setup-guide.md](docs/setup-guide.md) |
 | Understand the architecture | [docs/project-design.md](docs/project-design.md) |
-| Find what's done vs. left to build | [memory/project-state.md](memory/project-state.md) and [docs/project-design.md](docs/project-design.md#implementation-status) |
+| Find what's done vs. left to build | [docs/project-design.md](docs/project-design.md#implementation-status) |
 | Fix something that's broken | [docs/troubleshooting.md](docs/troubleshooting.md) |
 | Add a new use case (UC-03..UC-12) | [docs/how-to-add-a-uc.md](docs/how-to-add-a-uc.md) |
 | Look up the DB schema | [docs/data-model.md](docs/data-model.md) |
@@ -21,9 +21,25 @@ A central SQL Server (hosted on Azure) is the single source of truth. All client
 
 ---
 
+## Download and install
+
+Get the newest desktop build from the [latest release](https://github.com/OmarNiazi/A.L.I.C.E/releases/latest).
+
+| Platform | Downloads |
+|---|---|
+| Windows | MSI installer (EXE fallback) and portable ZIP |
+| macOS | DMG installer and portable app-image archive |
+| Linux | DEB installer and portable app-image archive |
+
+The packages include a Java 21 runtime, so Java does not need to be installed separately. The desktop app connects to the hosted API; users do not need database credentials, SQL firewall setup, or `config.properties`.
+
+These semester-project builds are unsigned. Windows SmartScreen, macOS Gatekeeper, or Linux package tools may warn about an unknown/untrusted publisher; only allow the file after confirming it came from the official release above.
+
+---
+
 ## Team
 
-Three-person project (see [memory/team.md](memory/team.md) for details):
+Three-person project:
 
 - Omar Niazi ([@OmarNiazi](https://github.com/OmarNiazi)) — lead architect, blockchain + DB
 - Umer Sadan ([@UmerSadan](https://github.com/UmerSadan)) — GUI / JavaFX
@@ -61,7 +77,7 @@ cd src/alice
 .\mvnw javafx:run
 ```
 
-First-time setup — including database credentials and tools — is in [docs/setup-guide.md](docs/setup-guide.md).
+Developer setup and optional local-database tools are in [docs/setup-guide.md](docs/setup-guide.md).
 
 ---
 
@@ -96,23 +112,17 @@ A.L.I.C.E/
 │   ├── alice_database_setup.sql        ← Local SQL Express schema (drops + recreates)
 │   └── alice_seed_data.sql             ← Local SQL Express seed data
 │
-├── docs/
-│   ├── project-design.md             ← canonical architecture (sequence diagrams, classes, GRASP)
-│   ├── setup-guide.md                ← clone → running app (full)
-│   ├── troubleshooting.md            ← what to do when X breaks
-│   ├── conventions.md                ← coding conventions
-│   ├── how-to-add-a-uc.md            ← recipe for implementing UC-03..UC-12
-│   ├── data-model.md                 ← readable DB schema reference
-│   ├── areas/                        ← topical domain deep-dives
-│   ├── decisions/                    ← ADR-001..N — architectural decisions
-│   ├── runbooks/                     ← Azure / local DB operational procedures
-│   └── handover/                     ← role-handover checklists
-│
-└── memory/                           ← project state + session log (read by /begin)
-    ├── index.md                      ← map of all knowledge artifacts
-    ├── project-state.md              ← current focus, last 5 sessions
-    ├── session-log.md                ← full session history
-    └── team.md                       ← members, roles, ownership
+└── docs/
+    ├── project-design.md             ← canonical architecture (sequence diagrams, classes, GRASP)
+    ├── setup-guide.md                ← clone → running app (full)
+    ├── troubleshooting.md            ← what to do when X breaks
+    ├── conventions.md                ← coding conventions
+    ├── how-to-add-a-uc.md            ← recipe for implementing UC-03..UC-12
+    ├── data-model.md                 ← readable DB schema reference
+    ├── areas/                        ← topical domain deep-dives
+    ├── decisions/                    ← ADR-001..N — architectural decisions
+    ├── runbooks/                     ← Azure / local DB operational procedures
+    └── handover/                     ← role-handover checklists
 ```
 
 ---
@@ -128,7 +138,8 @@ AI assistants (Claude, Cursor, Copilot, etc.) are used heavily on this project. 
 
 If you add a new AI tool to your workflow (Cursor, Cline, etc.), create a thin pointer file (e.g. `.cursor/rules/main.mdc`) that defers to `AGENTS.md` and only contains style preferences specific to that tool. Don't duplicate project facts — they belong in `AGENTS.md`.
 
-The `memory/` folder is part of this system. Slash commands like `/begin` (in `.claude/commands/`) read it at session start to load project state.
+Maintainers may also keep a local, git-excluded `memory/` folder for agent session
+state. It is not required to build, install, or run the application.
 
 ---
 

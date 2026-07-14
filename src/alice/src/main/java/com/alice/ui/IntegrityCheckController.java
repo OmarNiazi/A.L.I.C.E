@@ -114,8 +114,8 @@ public class IntegrityCheckController {
             @Override
             protected InitialData call() throws Exception {
                 return new InitialData(
-                    dashboardService.getDashboard(user.getPublicKey()),
-                    integrityService.getHistory(user.getPublicKey()));
+                    dashboardService.getDashboard(),
+                    integrityService.getHistory());
             }
         };
         task.setOnSucceeded(event -> {
@@ -193,7 +193,7 @@ public class IntegrityCheckController {
         Task<ApiClient.IntegrityCheckResult> task = new Task<>() {
             @Override
             protected ApiClient.IntegrityCheckResult call() throws Exception {
-                return integrityService.runIntegrityCheck(user.getPublicKey());
+                return integrityService.runIntegrityCheck();
             }
         };
         task.setOnSucceeded(event -> {
@@ -278,7 +278,7 @@ public class IntegrityCheckController {
         Task<List<ApiClient.IntegrityHistoryResult>> task = new Task<>() {
             @Override
             protected List<ApiClient.IntegrityHistoryResult> call() throws Exception {
-                return integrityService.getHistory(user.getPublicKey());
+                return integrityService.getHistory();
             }
         };
         task.setOnSucceeded(event -> applyHistory(task.getValue()));

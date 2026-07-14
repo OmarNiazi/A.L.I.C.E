@@ -170,7 +170,7 @@ public class CourierDashboardController {
         if (user == null) { safeLoadLogin(); return; }
         setLoading("Refreshing dashboard...");
         runTask("dashboard",
-            () -> dashboardService.getDashboard(user.getPublicKey()),
+            dashboardService::getDashboard,
             this::applyDashboard
         );
     }
@@ -318,8 +318,8 @@ public class CourierDashboardController {
         setLoading("Loading asset " + assetId + "...");
         runTask("asset",
             () -> new AssetBundle(
-                assetQueryService.getAssetStatus(assetId, user.getPublicKey()),
-                assetQueryService.getAssetTrail(assetId, user.getPublicKey())
+                assetQueryService.getAssetStatus(assetId),
+                assetQueryService.getAssetTrail(assetId)
             ),
             bundle -> {
                 if (bundle.status() == null) {

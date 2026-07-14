@@ -12,6 +12,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static com.alice.api.controller.TestSessionPrincipals.principal;
 
 @Tag("unit")
 class AdminDashboardControllerTest {
@@ -46,21 +47,21 @@ class AdminDashboardControllerTest {
 
     @Test
     void getDashboard_admin_returns200WithSummary() {
-        ResponseEntity<?> res = controller.getDashboard("admin-pk");
+        ResponseEntity<?> res = controller.getDashboard(principal("admin-pk"));
         assertEquals(HttpStatus.OK, res.getStatusCode());
         assertSame(stubResponse, res.getBody());
     }
 
     @Test
     void getDashboard_admin_forwardsCallerPK() {
-        controller.getDashboard("admin-pk");
+        controller.getDashboard(principal("admin-pk"));
         assertEquals("admin-pk", capturedCallerPK);
     }
 
     @Test
     void getDashboard_nonAdmin_returns403WithMessage() {
         simulateForbidden = true;
-        ResponseEntity<?> res = controller.getDashboard("sender-pk");
+        ResponseEntity<?> res = controller.getDashboard(principal("sender-pk"));
         assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("ADMIN"));
     }
@@ -68,7 +69,7 @@ class AdminDashboardControllerTest {
     @Test
     void getDashboard_sqlException_returns500WithDetails() {
         simulateSqlException = true;
-        ResponseEntity<?> res = controller.getDashboard("admin-pk");
+        ResponseEntity<?> res = controller.getDashboard(principal("admin-pk"));
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("Database error"));
         assertTrue(res.getBody().toString().contains("Simulated connection failure"));

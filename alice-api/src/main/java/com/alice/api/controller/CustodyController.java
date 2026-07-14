@@ -3,8 +3,10 @@ package com.alice.api.controller;
 import com.alice.api.db.CustodyDAO;
 import com.alice.api.dto.CustodyContextResponse;
 import com.alice.api.dto.CustodyRequest;
+import com.alice.api.security.SessionPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -19,9 +21,10 @@ public class CustodyController {
 
     @GetMapping("/custody/context/{assetId}")
     public ResponseEntity<?> getCustodyContext(@PathVariable String assetId,
-                                               @RequestParam String callerPK) {
+                                               @AuthenticationPrincipal SessionPrincipal principal) {
         try {
-            CustodyContextResponse context = custodyDAO.getCustodyContext(assetId, callerPK);
+            CustodyContextResponse context =
+                custodyDAO.getCustodyContext(assetId, principal.publicKey());
             if (context == null) return ResponseEntity.notFound().build();
             return ResponseEntity.ok(context);
         } catch (IllegalArgumentException e) {
@@ -36,8 +39,11 @@ public class CustodyController {
     }
 
     @PostMapping("/custody/accept")
-    public ResponseEntity<?> acceptCustody(@RequestBody CustodyRequest req) {
+    public ResponseEntity<?> acceptCustody(
+            @AuthenticationPrincipal SessionPrincipal principal,
+            @RequestBody CustodyRequest req) {
         try {
+            principal.requireSigner(req.toPK(), "toPK");
             String txHash = custodyDAO.acceptCustody(
                 req.assetId(),
                 req.fromPK(),

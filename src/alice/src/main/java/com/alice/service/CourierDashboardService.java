@@ -12,7 +12,7 @@ public class CourierDashboardService {
         this.apiClient = apiClient;
     }
 
-    public ApiClient.CourierDashboardResult getDashboard(String callerPK) throws IOException {
-        return apiClient.getCourierDashboard(callerPK);
+    public ApiClient.CourierDashboardResult getDashboard() throws IOException {
+        return apiClient.getCourierDashboard();
     }
 }

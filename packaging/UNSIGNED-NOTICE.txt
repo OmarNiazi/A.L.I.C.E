@@ -1,0 +1,16 @@
+A.L.I.C.E. DESKTOP - UNSIGNED CLASSROOM BUILD
+
+These installers and portable bundles are self-contained and include their own
+Java 21 runtime, but they are not code-signed or notarized.
+
+- Windows SmartScreen may show "Windows protected your PC" or an unknown
+  publisher warning. Use "More info" only if you obtained the file from the
+  official project release.
+- macOS Gatekeeper may block the app because it is not notarized. In System
+  Settings > Privacy & Security, explicitly allow it only after verifying the
+  release source.
+- Linux package tools may report that the DEB is unsigned or untrusted. Install
+  it only after verifying that it came from the official project release.
+
+Production distribution should add platform signing certificates and macOS
+notarization. No signing secrets are embedded in these artifacts.

@@ -97,6 +97,7 @@ Current required variables:
 | `DB_USER` | `alice-admin` |
 | `DB_PASSWORD` | *(DB password — share via WhatsApp, never commit)* |
 | `DB_ENCRYPT` | `true` |
+| `DB_TRUST_SERVER_CERTIFICATE` | `false` |
 
 `PORT` is automatically injected by App Service — do not set it manually.
 
@@ -106,12 +107,16 @@ After changing any env var, click **Apply** then **Confirm**. The app restarts a
 
 ## Cold-start behaviour
 
-The API itself is always-on (B1 Basic has no CPU quota). However, the first request after Azure SQL auto-pauses may time out with a `SQLServerException: database is not currently available`. The client should retry after ~30-60 seconds — the DB will have resumed.
+The API itself is always-on (B1 Basic has no CPU quota). Hikari is configured for
+lazy initialization, but `SessionSchemaInitializer` deliberately opens a startup DB
+connection and applies the idempotent bearer-session extension. If Azure SQL is
+paused, startup may wait for it to resume; if the connection or migration cannot
+succeed, the API fails closed and does not serve requests with an incompatible auth
+schema. Check the deployment/log stream before asking a client to retry.
 
-The HikariCP pool is configured with:
-- `initialization-fail-timeout=-1` — does NOT crash on startup if DB is paused
-- `connection-timeout=60000` — waits up to 60 seconds per connection attempt
-- `connection-test-query=SELECT 1`
+The production JDBC URL uses encryption with
+`DB_TRUST_SERVER_CERTIFICATE=false`, so the driver validates the Azure SQL server
+certificate.
 
 ---
 

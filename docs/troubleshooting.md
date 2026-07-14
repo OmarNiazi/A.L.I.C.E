@@ -170,8 +170,38 @@ Fix: Portal → `alice-api` → Settings → Environment variables → verify `D
 
 API reached the DB but the query failed. Causes:
 - Wrong `DB_USER` or `DB_PASSWORD` in App Service env vars
-- Azure SQL schema out of sync (e.g. `sp_LoginUser` dropped) — re-run `alice_database_setup_azure.sql`
+- Azure SQL schema out of sync with the deployed API (for example, missing bearer
+  columns or a too-narrow password column)
 - DB quota exhausted (100k vCore-seconds/month) — check Portal → `ALICE_Database` → Compute + storage
+
+If this appeared immediately after the bearer/BCrypt deployment, apply
+`database/alice_bearer_sessions_migration_azure.sql` and verify
+`Users.password_hash` is `VARCHAR(255)`. New registration passwords must also fit
+within 72 UTF-8 bytes.
+
+### Protected request returns `401 Unauthorized`
+
+`401` means authentication failed before the controller's business authorization:
+
+- no `Authorization: Bearer ...` header;
+- malformed token/header;
+- token expired (12-hour absolute lifetime), was revoked by logout, or has no active
+  `AuthenticationSession` row;
+- the linked user is now suspended; or
+- an old desktop client is calling the newly secured API.
+
+The desktop deliberately stores the token only in process memory. `ApiClient` clears
+it on local expiry or any protected `401` and raises `SessionExpiredException`; sign
+in again. If every new login immediately fails, compare API and database deployment
+versions and verify active session rows have non-null `token_hash` and `expires_at`.
+Never log or paste a raw access token into diagnostics.
+
+### Protected request returns `403 Forbidden`
+
+The bearer session is valid, but the live principal lacks permission. Check the
+current `Users.role`, `account_status`, shipment-party relationship, and—for UC-03
+through UC-06—that the signed actor field equals the principal public key. Do not fix
+this by adding a caller public key to a query parameter or custom header.
 
 ### Desktop / ConsoleApp → API → Database workflow fails
 
@@ -180,7 +210,8 @@ Current network path:
 ```text
 Desktop or ConsoleApp
   -> ApiClient
-  -> HTTPS request to alice-api
+  -> HTTPS request with Authorization: Bearer <token>
+  -> Spring Security bearer filter -> SessionPrincipal
   -> Spring controller
   -> API DAO
   -> Azure SQL over JDBC
@@ -271,16 +302,22 @@ Diagnosis:
 
 Public keys are stored full-length: `Users.public_key VARCHAR(200)` holds the 182-char secp256r1 X.509 DER hex with margin. `AuthService.register()` no longer truncates. ECDSA verification (`CryptoUtil.verify`) works against any registered user's stored public key.
 
-UC-03 through UC-06 reject a request before DB mutation when its submitted payload
+UC-03 through UC-06 reject a request before DB mutation when the signed actor does
+not equal the authenticated principal, its submitted payload
 does not exactly match the canonical request fields or its ECDSA signature does not
 verify against the acting public key. A `400` indicates a malformed/field-mismatched
-request; a `403` can indicate actor authorization or signature failure.
+request; a `401` indicates the bearer session; a `403` can indicate actor
+authorization, signer/principal mismatch, or signature failure.
 
-Legacy admins seeded as `'04' + REPLICATE('a', 128)` (130 chars) are NOT decodable as DER and cannot have their signatures verified. They are placeholder login-only users for UC-09/UC-10 dashboard data. Any UC that requires signature verification must use a freshly-registered user (whose `Users.public_key` is real DER).
+Azure seed identities use placeholder keys, are suspended, and are not login users.
+Any login or signature workflow must use a freshly registered account whose stored
+public key is real DER.
 
 To exercise operational ADMIN writes, self-register a SENDER/COURIER/RECEIVER and
-have an existing admin promote it through Manage Users. Promotion preserves its
-real key pair; `/api/auth/register` intentionally rejects direct ADMIN registration.
+have an existing admin promote it through Manage Users. In a fresh environment with
+no usable administrator, the database owner performs that one-time bootstrap role
+assignment. Promotion preserves the real key pair; `/api/auth/register`
+intentionally rejects direct ADMIN registration.
 
 Take care:
 - Keep private keys client-side only. The API should receive signatures, not private keys.
@@ -336,7 +373,15 @@ changes.
 
 ### Registered a user, then logged out, now can't log in
 
-You used the same username twice (case-sensitive). Try a different username, or wipe + reseed the DB.
+Confirm the username/password, then inspect `Users.account_status`: suspended users
+cannot authenticate. If this began after the bearer/BCrypt rollout, apply the bearer
+migration so `password_hash` is `VARCHAR(255)`. A legacy 64-character SHA-256 row is
+valid only until its next successful login, when the API upgrades it to an adaptive
+BCrypt representation. Historical passwords beyond 72 UTF-8 bytes use the versioned
+`{bcrypt-sha256}` compatibility form; ordinary new registrations reject such input.
+
+If registration—not login—reports that the username already exists, choose another
+username or deliberately remove the disposable account and its dependent rows.
 
 ### Registered a user but lost the private key file
 

@@ -108,7 +108,7 @@ public class CustodyController {
         Task<ApiClient.CustodyContextResult> task = new Task<>() {
             @Override
             protected ApiClient.CustodyContextResult call() throws Exception {
-                return custodyService.getCustodyContext(assetId, user.getPublicKey());
+                return custodyService.getCustodyContext(assetId);
             }
         };
         activeTask = task;

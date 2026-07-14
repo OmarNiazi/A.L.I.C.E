@@ -17,7 +17,6 @@ class UserManagementServiceTest {
     private CapturingApiClient mockApiClient;
 
     private static class CapturingApiClient extends ApiClient {
-        String capturedCallerPK;
         String capturedTargetPK;
         String capturedRole;
         String capturedStatus;
@@ -26,25 +25,22 @@ class UserManagementServiceTest {
             "pk-admin", "omar", "Omar", "ADMIN", "ACTIVE", 1000L));
 
         @Override
-        public List<ManagedUserResult> listUsers(String callerPK) throws IOException {
-            capturedCallerPK = callerPK;
+        public List<ManagedUserResult> listUsers() throws IOException {
             if (simulateFailure) throw new IOException("List users failed (500): Server error");
             return stubUsers;
         }
 
         @Override
-        public void updateUserRole(String callerPK, String targetPublicKey, String role)
+        public void updateUserRole(String targetPublicKey, String role)
                 throws IOException {
-            capturedCallerPK = callerPK;
             capturedTargetPK = targetPublicKey;
             capturedRole = role;
             if (simulateFailure) throw new IOException("Update user role failed (500): Server error");
         }
 
         @Override
-        public void updateUserStatus(String callerPK, String targetPublicKey, String accountStatus)
+        public void updateUserStatus(String targetPublicKey, String accountStatus)
                 throws IOException {
-            capturedCallerPK = callerPK;
             capturedTargetPK = targetPublicKey;
             capturedStatus = accountStatus;
             if (simulateFailure) throw new IOException("Update user status failed (500): Server error");
@@ -59,28 +55,21 @@ class UserManagementServiceTest {
 
     @Test
     void listUsers_success_returnsUsers() throws IOException {
-        List<ApiClient.ManagedUserResult> users = service.listUsers("admin-pk");
+        List<ApiClient.ManagedUserResult> users = service.listUsers();
         assertEquals(1, users.size());
         assertEquals("omar", users.get(0).username());
         assertEquals("ACTIVE", users.get(0).accountStatus());
     }
 
     @Test
-    void listUsers_success_forwardsCallerPK() throws IOException {
-        service.listUsers("admin-pk");
-        assertEquals("admin-pk", mockApiClient.capturedCallerPK);
-    }
-
-    @Test
     void listUsers_apiFailure_throwsIOException() {
         mockApiClient.simulateFailure = true;
-        assertThrows(IOException.class, () -> service.listUsers("admin-pk"));
+        assertThrows(IOException.class, service::listUsers);
     }
 
     @Test
     void updateUserRole_success_forwardsFields() throws IOException {
-        service.updateUserRole("admin-pk", "target-pk", "COURIER");
-        assertEquals("admin-pk", mockApiClient.capturedCallerPK);
+        service.updateUserRole("target-pk", "COURIER");
         assertEquals("target-pk", mockApiClient.capturedTargetPK);
         assertEquals("COURIER", mockApiClient.capturedRole);
     }
@@ -89,13 +78,12 @@ class UserManagementServiceTest {
     void updateUserRole_apiFailure_throwsIOException() {
         mockApiClient.simulateFailure = true;
         assertThrows(IOException.class,
-            () -> service.updateUserRole("admin-pk", "target-pk", "SENDER"));
+            () -> service.updateUserRole("target-pk", "SENDER"));
     }
 
     @Test
     void updateUserStatus_success_forwardsFields() throws IOException {
-        service.updateUserStatus("admin-pk", "target-pk", "SUSPENDED");
-        assertEquals("admin-pk", mockApiClient.capturedCallerPK);
+        service.updateUserStatus("target-pk", "SUSPENDED");
         assertEquals("target-pk", mockApiClient.capturedTargetPK);
         assertEquals("SUSPENDED", mockApiClient.capturedStatus);
     }
@@ -104,6 +92,6 @@ class UserManagementServiceTest {
     void updateUserStatus_apiFailure_throwsIOException() {
         mockApiClient.simulateFailure = true;
         assertThrows(IOException.class,
-            () -> service.updateUserStatus("admin-pk", "target-pk", "ACTIVE"));
+            () -> service.updateUserStatus("target-pk", "ACTIVE"));
     }
 }

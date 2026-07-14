@@ -1,154 +1,169 @@
 # Authentication — Architecture & Implementation
 
 ## Overview
-Two separate concerns — see [ADR-001](../decisions/ADR-001-two-layer-authentication.md) and [ADR-002](../decisions/ADR-002-hybrid-auth-password-plus-keypair.md) for full rationale.
 
-| Layer | What | Where |
+Authentication has three separate credentials. See
+[ADR-001](../decisions/ADR-001-two-layer-authentication.md),
+[ADR-002](../decisions/ADR-002-hybrid-auth-password-plus-keypair.md), and
+[ADR-004](../decisions/ADR-004-server-issued-bearer-sessions-and-bcrypt.md).
+
+| Layer | Credential | Purpose |
 |---|---|---|
-| DB connection | Azure SQL admin login `alice-admin` (or local `alice_app`) — credentials in `config.properties` | `DBConnection.java` |
-| User identity | Username + password | `AuthService` → `UserDAO` → `Users` table |
-| Blockchain identity | EC key pair (`secp256r1`) | `CryptoUtil`, private key saved to file (or printed in console) |
+| Database connection | Azure SQL service login, configured only on `alice-api` and in local integration-test configuration | JDBC connection to Azure SQL |
+| API user authentication | Username/password followed by an opaque bearer token | Establishes the caller for every protected HTTP request |
+| Blockchain identity | EC `secp256r1` key pair | Signs ledger transactions locally; the private key never goes to the API |
+
+Desktop production flows do not authenticate to Azure SQL directly. They call
+`alice-api`, which authenticates the user and performs JDBC work server-side.
+
+## Password Storage and Migration
+
+- New registrations use standard BCrypt, including a per-password salt. The API
+  accepts passwords from 6 characters through 72 UTF-8 bytes, BCrypt's input limit.
+- `Users.password_hash` is `VARCHAR(255)` so it can hold BCrypt encodings.
+- Existing 64-character SHA-256 hashes are legacy-only compatibility data under
+  superseded [ADR-003](../decisions/ADR-003-sha256-password-hashing.md).
+- On a successful legacy login, the API verifies the SHA-256 hash and immediately
+  replaces it with an adaptive BCrypt representation. Passwords within BCrypt's
+  input limit become standard BCrypt; longer historical passwords remain usable via
+  a versioned `{bcrypt-sha256}` representation that BCrypt-wraps their SHA-256 digest.
+- A failed login never upgrades the row.
+- Self-registration accepts `SENDER`, `COURIER`, or `RECEIVER`; an existing active
+  administrator may promote an account afterward.
+
+## Bearer Session Contract
+
+After successful login or registration, the API creates a database-backed session:
+
+- The access token contains 256 random bits and is Base64URL encoded without padding.
+- Only `SHA-256(accessToken)` is stored in `AuthenticationSession`; the raw token is
+  returned once and lives only in desktop process memory.
+- `expiresAt` is an epoch-second value exactly 12 hours after issuance.
+- Spring Security uses `SessionCreationPolicy.STATELESS`: no servlet `HttpSession` is
+  created. A filter authenticates each request against the database-backed bearer
+  session.
+- Only `POST /api/auth/login` and `POST /api/auth/register` are public. Every other
+  API route requires `Authorization: Bearer <accessToken>`.
+- The session lookup joins the current `Users` row and requires both an unexpired,
+  active session and an `ACTIVE` account. Current role/status therefore take effect
+  immediately rather than relying on the role snapshot stored for audit.
+- Missing, malformed, expired, revoked, or inactive sessions return `401`.
+  Authenticated users who lack permission for an operation return `403`.
+- `POST /api/auth/logout` revokes the current session and returns `204`.
+
+Controllers derive identity from `SessionPrincipal`; they do not accept `callerPK`
+or `X-Caller-PK`. Signed mutation DTOs still contain actor public-key fields because
+those fields are part of the canonical signed payload, but the declared signer must
+match the authenticated principal before any DAO mutation runs.
 
 ## Login Flow
+
+```text
+LoginController / ConsoleApp
+  -> desktop AuthService.login(username, password)
+  -> ApiClient POST /api/auth/login                         (public)
+  -> API AuthService finds ACTIVE user by username
+     -> BCrypt verify
+     -> or legacy SHA-256 verify + atomic adaptive BCrypt upgrade
+  -> SessionService issues 256-bit token, stores only its SHA-256 hash
+  <- 200 { user, accessToken, expiresAt } | 401 | 500
+  -> desktop stores User and bearer token in process memory
+  -> desktop optionally decrypts the matching local signing key with the password
+  -> role dashboard
 ```
-LoginController.onLogin()    OR    ConsoleApp.doLogin()
-  → AuthService.login(username, password)
-      → CryptoUtil.sha256(password)            // hash the password
-      → UserDAO.login(username, hash)          // calls sp_LoginUser (active accounts only)
-          → returns User or null
-      → AuthService.currentUser = user (if not null)
-  → Navigation:
-      JavaFX: App.loadScene("<role>_dashboard.fxml")
-      Console: roleMenu(user)
+
+The `200` response shape is:
+
+```json
+{
+  "user": {
+    "publicKey": "3059...",
+    "username": "example",
+    "friendlyName": "Example User",
+    "role": "SENDER",
+    "accountStatus": "ACTIVE"
+  },
+  "accessToken": "<opaque-base64url-token>",
+  "expiresAt": 1784123456
+}
 ```
 
 ## Registration Flow
-```
-RegisterController.onRegister()    OR    ConsoleApp.doRegister()
-  → AuthService.register(username, password, name, role)
-      → UserDAO.usernameExists(username)        // reject duplicates → IllegalArgumentException
-      → CryptoUtil.generateKeyPair()            // EC secp256r1
-      → CryptoUtil.publicKeyToHex()             // 182-char X.509 DER hex, no truncation
-      → CryptoUtil.sha256(password)
-      → UserDAO.register(pk, username, hash, name, role)
-      → AuthService.currentPrivateKeyHex = privateKey
-      → AuthService.currentUser = new User(...)   // auto-login: register() sets currentUser
-  → Private key delivery:
-      JavaFX:  RegisterController prompts FileChooser → saves .txt
-      Console: ConsoleApp prints the key, user copies it manually
-  → Auto-login routes to the user's role menu / dashboard
+
+```text
+RegisterController / ConsoleApp
+  -> desktop AuthService.register(username, password, name, role)
+  -> ApiClient POST /api/auth/register                      (public)
+  -> API validates input and rejects duplicate username
+  -> API generates EC secp256r1 key pair
+  -> API stores public key + standard BCrypt password encoding
+  -> SessionService issues a bearer session in the same Spring transaction
+  <- 200 { user, privateKey, accessToken, expiresAt } | 400 | 500
+  -> desktop caches User, token, and one-time private key
+  -> desktop saves encrypted local key and requires a manual backup
 ```
 
-## Session State
-`AuthService` holds the logged-in user as static fields (single-user desktop app):
+The API/database never stores the private key. Registration is an authenticated
+session immediately, although the current JavaFX wizard logs out after the mandatory
+backup step and returns to the login screen.
+
+## Desktop Session State
+
+The single-user desktop process keeps three independent values:
 
 ```java
-AuthService.getCurrentUser()       // → User (null if not logged in)
-AuthService.getCurrentPrivateKey() // → hex string (set by register(); cleared by logout())
-AuthService.logout()               // → clears both fields
+AuthService.getCurrentUser()       // UI identity, null when signed out
+AuthService.getCurrentPrivateKey() // local signing key, never an API credential
+BearerTokenStore                   // opaque API token + epoch-second expiry
 ```
 
-All controllers and `ConsoleApp` access the current user via `AuthService.getCurrentUser()`.
+All `ApiClient` instances share `BearerTokenStore`. Protected helpers attach the
+`Authorization` header automatically. The token is never written to preferences,
+configuration, logs, or the private-key store. A local expiry check or any protected
+API `401` clears the token and raises `SessionExpiredException`; controllers route the
+user back to login. Explicit logout attempts server revocation without delaying local
+cleanup, then clears the user, signing key, and token immediately.
 
-`register()` sets `currentUser` itself, so the auto-login flow does NOT need a second `login()` call after registration.
+The login “Remember username” option stores only the username in Java Preferences.
+It does not persist the password or bearer token.
 
-## Key Classes
-| Class | Package | Responsibility |
-|---|---|---|
-| `User` | `model` | Immutable POJO: publicKey, username, friendlyName, Role enum |
-| `CryptoUtil` | `blockchain` | sha256(), generateKeyPair(), publicKeyToHex(), privateKeyToHex(), sign(), verify() |
-| `UserDAO` | `db` | login() (calls `sp_LoginUser`, active accounts only), register(), usernameExists() |
-| `AuthService` | `service` | Orchestrates login/register, owns session state, sets `currentUser` on both login and register |
-| `LoginController` | `ui` | Handles login.fxml events |
-| `RegisterController` | `ui` | Handles register.fxml events, FileChooser save |
-| `ConsoleApp` | `ui` | Text-based runner — same auth flow without JavaFX |
+## Signing-Key Lifecycle
+
+- Registration receives the private key once and stores an AES-256-GCM encrypted,
+  per-account copy under `~/.alice/keys/`, plus a manual `.key` backup.
+- Login uses the password to decrypt the matching local key, verifies that it derives
+  the authenticated public key, and caches it for that desktop session.
+- Profile may load a `.key` or `.txt` backup, verify it, and cache it for the session.
+- Transaction screens sign locally. The API receives the canonical payload,
+  signature, and public actor fields, never the private key.
+- Losing both encrypted and manual copies does not prevent username/password login,
+  but it prevents that wallet from signing new ledger transactions. There is no
+  server-side private-key recovery flow.
 
 ## Role-Based Navigation
-After login, `LoginController.navigateToDashboard()` (JavaFX) or `ConsoleApp.roleMenu()` (console) routes by role:
 
-```java
-// JavaFX
-ADMIN    → admin_dashboard.fxml
-SENDER   → sender_dashboard.fxml
-COURIER  → courier_dashboard.fxml
-RECEIVER → receiver_dashboard.fxml
-
-// Console
-ADMIN    → adminMenu()
-SENDER   → senderMenu()
-COURIER  → courierMenu()
-RECEIVER → receiverMenu()
+```text
+ADMIN    -> admin_dashboard.fxml
+SENDER   -> sender_dashboard.fxml
+COURIER  -> courier_dashboard.fxml
+RECEIVER -> receiver_dashboard.fxml
 ```
 
-JavaFX dashboards currently use a placeholder `DashboardController`. Each will get its own controller as features land.
+Navigation visibility is only UX. The API independently authorizes every request
+using the live principal role, account status, shipment-party rules, and signed-actor
+matching where applicable.
 
-`ADMIN` is intentionally **not selectable** in the registration form — admins are seeded into the DB. This matches the project's "3 admins are the developers" model.
+## Key Classes
 
-## Password Convention
-- Algorithm: SHA-256
-- Storage: lowercase 64-char hex string
-- Column: `Users.password_hash VARCHAR(64)`
-- No salt currently — acceptable for semester scope (see [ADR-003](../decisions/ADR-003-sha256-password-hashing.md))
-
-## Key Pair Convention
-- Algorithm: EC `secp256r1` (P-256). Note: the original design referenced `secp256k1` (Bitcoin's curve); we use `secp256r1` because it's supported by JDK SunEC by default.
-- Public key: hex-encoded X.509 DER format, full-length 182 chars, stored as `Users.public_key VARCHAR(200) PRIMARY KEY` (18-char margin)
-- Private key: hex-encoded DER format. JavaFX flow saves it to a `.txt` file via `FileChooser`. Console flow prints it to stdout — user copies it manually.
-- Private keys are NEVER stored in the DB.
-- Used for: signing blockchain transactions (custody transfer, delivery confirmation, damage report).
-
-## Lost private key — no recovery
-Per [ADR-002](../decisions/ADR-002-hybrid-auth-password-plus-keypair.md), there is no recovery flow. The user can still log in (username + password works) but cannot sign transactions.
-
-For local dev, the practical fix is to delete the user row and re-register — see [troubleshooting.md](../troubleshooting.md#registered-a-user-but-lost-the-private-key-file).
-
-## Tests
-
-Integration tests in [`AuthServiceTest`](../../src/alice/src/test/java/com/alice/service/AuthServiceTest.java):
-
-- Login: valid creds, wrong password, nonexistent user, sets currentUser, doesn't set on failure
-- Register: valid → can log in, duplicate username → IllegalArgumentException, sets currentUser, sets privateKey
-- Logout: clears currentUser, clears privateKey
-
-Run with `.\mvnw test "-Dtest=AuthServiceTest" "-Dgroups=integration"`.
-
----
-
-## REST API Auth (alice-api)
-
-The `alice-api` module exposes the same login/register logic over HTTP for desktop clients that cannot whitelist Azure SQL. The API auth layer is **stateless** — no `currentUser` field exists on the server side.
-
-### API Login Flow
-```
-Desktop ApiClient.login(username, password)
-  → POST /api/auth/login  { "username": "...", "password": "..." }
-      → AuthService.login()
-          → CryptoUtil.sha256(password)
-          → UserDAO.login() → sp_LoginUser (active accounts only)
-      → 200 UserResponse | 401 | 500
-  → Desktop stores User locally (replaces AuthService.currentUser)
-```
-
-### API Register Flow
-```
-Desktop ApiClient.register(username, password, name, role)
-  → POST /api/auth/register  { "username": "...", "password": "...", "friendlyName": "...", "role": "..." }
-      → AuthService.register()
-          → UserDAO.usernameExists()
-          → CryptoUtil.generateKeyPair()       // secp256r1
-          → CryptoUtil.sha256(password)
-          → UserDAO.register() → INSERT INTO Users
-      → 200 RegisterResponse (includes privateKey) | 400 | 500
-  → Desktop saves privateKey, stores User locally
-```
-
-### Key differences from desktop AuthService
-
-| Aspect | Desktop AuthService | API AuthService |
+| Class | Module | Responsibility |
 |---|---|---|
-| Session state | `static currentUser` field | None — stateless |
-| Called by | JavaFX controllers / ConsoleApp | HTTP clients (future ApiClient.java) |
-| Transport | Direct method call | HTTP/JSON |
-| `ADMIN` registration | Blocked in UI | Blocked in API (role rejected) |
+| `BearerAuthenticationFilter` / `SecurityConfig` | API | Parse bearer header and require authentication on protected routes |
+| `SessionService` / `AuthenticationSessionDAO` | API | Issue, hash, resolve, expire, and revoke bearer sessions |
+| API `AuthService` / `UserDAO` | API | BCrypt login/register, input limits, and legacy SHA-256 adaptive upgrade |
+| `SessionPrincipal` | API | Authenticated session ID plus live public key, role, and account state |
+| `ApiClient` / `BearerTokenStore` | Desktop | Attach token, detect expiry/401, keep token in process memory only |
+| Desktop `AuthService` | Desktop | Own current UI user/signing key and coordinate login/register/logout |
+| `KeyStoreService` | Desktop | Encrypt/decrypt local private-key copies |
 
-Full endpoint reference: [docs/areas/api.md](api.md).
+Full HTTP details are in [api.md](api.md); the database columns are in
+[data-model.md](../data-model.md).

@@ -187,7 +187,7 @@ public class AuditTrailController {
         Task<List<ApiClient.AuditEntryResult>> task = new Task<>() {
             @Override
             protected List<ApiClient.AuditEntryResult> call() throws Exception {
-                return assetQueryService.getAssetTrail(assetId, user.getPublicKey());
+                return assetQueryService.getAssetTrail(assetId);
             }
         };
 

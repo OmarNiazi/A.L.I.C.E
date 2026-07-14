@@ -13,12 +13,11 @@ public class SenderDashboardService {
         this.apiClient = apiClient;
     }
 
-    public ApiClient.SenderDashboardResult getDashboard(String callerPK) throws IOException {
-        return apiClient.getSenderDashboard(callerPK);
+    public ApiClient.SenderDashboardResult getDashboard() throws IOException {
+        return apiClient.getSenderDashboard();
     }
 
-    public List<ApiClient.SenderShipmentRowResult> getShipments(String callerPK)
-            throws IOException {
-        return apiClient.getSenderShipments(callerPK);
+    public List<ApiClient.SenderShipmentRowResult> getShipments() throws IOException {
+        return apiClient.getSenderShipments();
     }
 }

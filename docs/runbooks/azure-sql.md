@@ -61,18 +61,18 @@ The free serverless tier pauses the database after 60 idle minutes. This is norm
 
 ---
 
-## Seed users
+## Seed data and accounts
 
-Loaded by [`alice_seed_data_azure.sql`](../../database/alice_seed_data_azure.sql). Passwords are SHA-256 hashed.
+[`alice_seed_data_azure.sql`](../../database/alice_seed_data_azure.sql) loads a sample
+ledger lifecycle and deterministic identities for its foreign keys. Those identities
+are deliberately `SUSPENDED`, use placeholder keys/hashes, and are not login or
+production credentials.
 
-| Username | Password | Role |
-|---|---|---|
-| `omar` | `Admin123!` | ADMIN |
-| `alice` | `Alice123!` | SENDER |
-| `bob` | `Bob123!` | COURIER |
-| `charlie` | `Charlie123!` | RECEIVER |
-
-These are present after running the seed script. Real registered users coexist alongside them.
+Create every usable account through `/api/auth/register`. Self-registration permits
+`SENDER`, `COURIER`, and `RECEIVER`; an existing active administrator can promote a
+real-key account to `ADMIN`. Do not publish or document shared production user
+passwords. The local SQL Express seed may retain simple credentials only for an
+isolated, disposable local database.
 
 ---
 
@@ -107,7 +107,7 @@ Azure SQL doesn't allow `DROP DATABASE` from a script. To fully reset, we drop a
    DROP TABLE IF EXISTS dbo.Users;
    ```
 3. Re-run [`database/alice_database_setup_azure.sql`](../../database/alice_database_setup_azure.sql) — recreates tables, views, procs.
-4. Re-run [`database/alice_seed_data_azure.sql`](../../database/alice_seed_data_azure.sql) — repopulates seed users + sample shipment.
+4. Re-run [`database/alice_seed_data_azure.sql`](../../database/alice_seed_data_azure.sql) — repopulates suspended sample identities + sample shipment.
 
 ### Reset just the data (keep schema)
 
@@ -137,13 +137,46 @@ For Java DAO compatibility, also update the relevant DAO + tests in the same com
 
 ---
 
+## 2026-07-15 migration — bearer sessions and BCrypt
+
+Apply [`database/alice_bearer_sessions_migration_azure.sql`](../../database/alice_bearer_sessions_migration_azure.sql)
+before deploying the bearer-auth API to an existing database. The migration is
+non-destructive and idempotent. It:
+
+1. widens `Users.password_hash` to `VARCHAR(255)`;
+2. adds nullable `AuthenticationSession.token_hash` and `expires_at` columns;
+3. revokes legacy active rows that never possessed a token;
+4. adds a filtered unique token-hash index; and
+5. adds a constraint requiring token hash and expiry on active sessions.
+
+New passwords use standard BCrypt and are capped at 72 UTF-8 bytes. Existing
+64-character SHA-256 rows are intentionally left in place and upgraded to an adaptive
+BCrypt representation only after a successful login. Historical passwords beyond
+the standard BCrypt input limit use the versioned `{bcrypt-sha256}` form. After
+deploying both schema and API, smoke-test login and confirm that a new active session
+has a token hash and an expiry about 12 hours after `login_time`; never query or log
+the raw token.
+
+```sql
+SELECT TOP (10)
+    session_id, public_key, login_time, expires_at, logout_time, is_active,
+    CASE WHEN token_hash IS NULL THEN 0 ELSE 1 END AS has_token_hash
+FROM dbo.AuthenticationSession
+ORDER BY login_time DESC;
+```
+
+Desktop clients from before this migration cannot call protected routes because they
+do not send `Authorization: Bearer ...`; deploy an updated desktop and API together.
+
+---
+
 ## 2026-05-06 migration — public_key VARCHAR(130) → VARCHAR(200)
 
 **Why:** secp256r1 X.509 DER hex is 182 chars. Old `VARCHAR(130)` forced API-side truncation, which broke ECDSA signature verification — blocking UC-04..UC-06. Widened to `VARCHAR(200)` (18-char margin) and dropped truncation in `alice-api/.../service/AuthService.register`.
 
 **Apply on Azure SQL** (via Portal Query editor or Azure Data Studio):
 
-Easiest path — full reset (kills the one sample shipment, reseeds 4 admins):
+Easiest path — full reset (kills the one sample shipment and recreates sample identities):
 
 1. Run the DROP block from "Resetting the schema" → "Full reset" above.
 2. Run [`database/alice_database_setup_azure.sql`](../../database/alice_database_setup_azure.sql) (already updated to VARCHAR(200)).
@@ -154,7 +187,10 @@ Easiest path — full reset (kills the one sample shipment, reseeds 4 admins):
 
 **Online ALTER alternative** (preserves existing data, but ~20 ALTER statements needed because of FK references on `IdentityAlias.owner_pk` and `AuthenticationSession.public_key`). Skip unless the sample shipment matters — it does not.
 
-**Existing seed admins** (alice/bob/charlie/omar) keep their `'04' + 'X'*128` placeholder keys. Those are 130 chars — still fit in VARCHAR(200) — but are NOT decodable as DER, so they cannot have signatures verified. They remain login-only test users. Any UC needing signature verification must use a freshly registered user.
+**Sample identities** keep their 130-character placeholder keys. They fit in
+`VARCHAR(200)` but are intentionally suspended and not decodable as DER. They exist
+only to support the sample ledger. Use a freshly registered account for every login
+or signature-bearing workflow.
 
 ---
 
@@ -196,7 +232,9 @@ If we exceed vCore-seconds, the DB pauses until the next month. Monitor at Porta
 - **No `DROP DATABASE`** — must drop tables individually.
 - **No `USE DatabaseName`** — every script runs against the connected DB.
 - **No `SET LANGUAGE`** — Azure SQL fixes it.
-- **`HASHBYTES('SHA2_256', ...)`** works the same as on-prem; matches Java's `MessageDigest.getInstance("SHA-256")` byte-for-byte (both UTF-8 input).
+- **BCrypt is performed by the API**, not SQL. SQL may still contain 64-character
+  legacy SHA-256 password hashes until each account logs in successfully and is
+  upgraded; new password rows must not be generated with `HASHBYTES`.
 
 ---
 

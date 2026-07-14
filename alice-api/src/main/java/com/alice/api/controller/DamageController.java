@@ -2,8 +2,10 @@ package com.alice.api.controller;
 
 import com.alice.api.db.DamageDAO;
 import com.alice.api.dto.DamageRequest;
+import com.alice.api.security.SessionPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -17,8 +19,11 @@ public class DamageController {
     }
 
     @PostMapping("/damage/report")
-    public ResponseEntity<?> reportDamage(@RequestBody DamageRequest req) {
+    public ResponseEntity<?> reportDamage(
+            @AuthenticationPrincipal SessionPrincipal principal,
+            @RequestBody DamageRequest req) {
         try {
+            principal.requireSigner(req.reporterPK(), "reporterPK");
             String txHash = damageDAO.reportDamage(
                 req.assetId(),
                 req.reporterPK(),

@@ -4,6 +4,35 @@ Snapshot of the architectural review run on 2026-05-06 before starting UC-04. Tr
 
 The full review and root-cause analysis lived in conversation; this file keeps the structured outcome. See git log around 2026-05-06 for the actual code changes.
 
+## 2026-07 Authentication Security Follow-up — Resolved
+
+### Caller public key was accepted as authentication ✅
+
+- **Was:** Protected routes trusted a client-selected public key in `callerPK` or
+  `X-Caller-PK`. Because public keys are directory data, this permitted impersonation.
+- **Done:** Login/registration now issue 256-bit opaque Base64URL bearer tokens.
+  Spring Security authenticates every other route through the SHA-256 token hash in
+  `AuthenticationSession` and a live `ACTIVE` user. Controllers receive
+  `SessionPrincipal`; no caller identity parameter/header remains.
+- **Invariant:** Signed mutation actor fields must equal the principal before DAO work.
+
+### Unsalted SHA-256 password storage ✅
+
+- **Was:** ADR-003 used fast, unsalted 64-character SHA-256 password hashes.
+- **Done:** New passwords use standard BCrypt, are capped at 72 UTF-8 bytes, and use
+  `Users.password_hash VARCHAR(255)`. Successful legacy SHA-256 logins upgrade
+  immediately to an adaptive BCrypt representation; a versioned `{bcrypt-sha256}`
+  form preserves historical passwords beyond BCrypt's input limit. ADR-003 remains
+  a superseded historical decision; ADR-004 is current.
+
+### `AuthenticationSession` was only a dormant audit table ✅
+
+- **Was:** Desktop static fields were the only session state and the API issued no
+  credential for subsequent requests.
+- **Done:** Active rows contain only a token hash plus a 12-hour absolute expiry;
+  logout revokes them. The desktop keeps the raw token only in process memory and
+  clears it on logout, expiry, or protected `401`.
+
 ---
 
 ## P0 — Resolved
@@ -18,7 +47,11 @@ These were architectural blockers that would have made UC-04..UC-12 hollow or im
 
 ### P0 #3 — UC-11 chain reconstruction had no payload source ✅
 - **Was:** API recomputed `payload = "GENESIS|..."` per UC. UC-11 hash recompute would have needed per-type payload formatters duplicated on the API side, drifting from `com.alice.blockchain` domain. `DamageReportTransaction` made it worse — `formatPayload` hashes `damage_description`, but the DAMAGE table stores plain text → no path to recompute `tx_hash` post-hoc.
-- **Done:** Client now sends raw `tx.formatPayload()` in `ShipmentRequest.payload`. API uses it directly for `tx_hash` and persists it in `LedgerTransaction.payload_json`. UC-11 reconstruction reads `payload_json + signature` and recomputes `tx_hash`, regardless of UC.
+- **Done:** Client sends `tx.formatPayload()` in the request, and the API persists the
+  validated value in `LedgerTransaction.payload_json`. Before hashing or mutation,
+  the API rebuilds the canonical payload from typed fields, requires an exact match,
+  verifies its signature, and binds the signed actor to `SessionPrincipal`. UC-11
+  reads `payload_json + signature` and recomputes `tx_hash`, regardless of UC.
 - **Commit:** [`b31e7ba`](https://github.com/OmarNiazi/A.L.I.C.E/commit/b31e7ba)
 
 ### P0 #4 — Block timestamp vs tx timestamp split (documented) ✅
@@ -65,11 +98,13 @@ These were architectural blockers that would have made UC-04..UC-12 hollow or im
 
 These are correctness debt or design-completeness items that should land alongside the relevant UC, not before.
 
-### P2 #11 — No API-side signature verification
-Add `CryptoUtil.verify(req.payload, req.signature, req.senderPK)` at the top of every UC-04..UC-06 API DAO. P0 #1 unblocked this — full PK is now stored decodable.
+### P2 #11 — No API-side signature verification ✅ Resolved
+Mutation controllers require signer = authenticated principal; DAOs rebuild the
+canonical payload and verify the ECDSA signature before mutation.
 
-### P2 #12 — No API role gating
-No endpoint checks caller role. Defer to UC-12 (Admin: Manage Users) — that UC needs role check + can introduce the pattern.
+### P2 #12 — No API role gating ✅ Resolved
+Protected routes use a live `SessionPrincipal`; controllers/DAOs enforce role,
+account status and shipment-party rules. `401` and `403` are distinct.
 
 ### P2 #13 — `usernameExists` then `register` race window
 Acceptable. Unique constraint on `username` will catch it; just translate `SQLException` → 400.

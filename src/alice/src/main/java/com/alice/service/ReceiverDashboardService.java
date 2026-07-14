@@ -12,7 +12,7 @@ public class ReceiverDashboardService {
         this.apiClient = apiClient;
     }
 
-    public ApiClient.ReceiverDashboardResult getDashboard(String callerPK) throws IOException {
-        return apiClient.getReceiverDashboard(callerPK);
+    public ApiClient.ReceiverDashboardResult getDashboard() throws IOException {
+        return apiClient.getReceiverDashboard();
     }
 }

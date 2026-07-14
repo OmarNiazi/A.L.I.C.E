@@ -61,7 +61,7 @@ ACTIVE status, shipment relationship, and state instead of trusting GUI visibili
 | UC | Name | Status |
 |---|---|---|
 | UC-01 | Generate Cryptographic Wallet | **Done via registration** — API generates the key pair; GUI displays it and requires encrypted local/manual backup handling |
-| UC-02 | Authenticate Session | **Done** — login screen + username/password auth (see deviation below) |
+| UC-02 | Authenticate Session | **Done** — BCrypt/legacy-upgrade login, 12-hour opaque bearer session, protected-route principal, revocable logout |
 | UC-03 | Initiate Shipment | **Done (GUI + console + REST API)** — active SENDER/ADMIN signs; API requires a distinct active RECEIVER/ADMIN, then persists shipment, block and ledger row |
 | UC-04 | Accept Custody | **Done (GUI + console + REST API)** — active COURIER/ADMIN context and recipient validation; distinct parties/current-holder/state guards; signed transfer persists Block/LedgerTransaction/CustodyRecord |
 | UC-05 | Confirm Delivery | **Done (GUI + console + REST API)** — intended receiver signs from IN_TRANSIT or DAMAGED; API validates the requested DELIVERED versus DELIVERED_DAMAGED status against persisted state |
@@ -84,7 +84,7 @@ runtime behavior live in [areas/gui.md](areas/gui.md).
 
 | Field | Source | Notes |
 |---|---|---|
-| Username, friendly name, role | Returned at login — in session state | No extra API call needed |
+| Username, friendly name, role | Nested `user` in login/register response | Kept in desktop UI state; API authorization always re-resolves the live user from the bearer session |
 | Public key | Session state | Display truncated + copy-to-clipboard button |
 | Private key | **Local encrypted store/manual backup — never the server** | Login attempts password-based auto-load; Profile accepts `.key`/`.txt`, verifies the wallet match and caches it for the session |
 
@@ -188,8 +188,8 @@ Responsibilities:
 |---|---|
 | UI / ConsoleApp | Collect input, display success/failure, never perform business persistence |
 | Desktop service | Build domain transaction, load/use private key, sign payload, call `ApiClient` |
-| `ApiClient` | Serialize DTO, call exact API route, preserve HTTP status and response body on failure |
-| API controller | Validate request boundary, return meaningful 4xx/5xx responses |
+| `ApiClient` | Serialize DTO, attach the process-memory bearer token, clear it on protected `401`, and preserve status/body on other failures |
+| API security/controller | Resolve `SessionPrincipal`, require signed actor = principal, validate request boundary, return meaningful 4xx/5xx responses |
 | API DAO | Rebuild/verify canonical signed payloads, enforce state/party rules, and persist rows in FK-safe transactions |
 | Domain classes | Define canonical payload/hash/signature formulas |
 
@@ -205,6 +205,11 @@ Checklist for every API-backed UC:
 8. Update `docs/areas/api.md`, `docs/areas/console-app.md`, and this UC status table.
 9. After deploy, verify Azure Log stream shows the expected request and status.
 
+All routes except login and registration require `Authorization: Bearer <token>`.
+Never add caller identity as a query parameter or custom header. Read/admin routes use
+the principal public key directly; mutation DTO actor fields remain only because they
+are signed and must match that principal.
+
 Public keys are stored full-length in `Users.public_key VARCHAR(200)` (182-char
 secp256r1 X.509 DER hex + 18-char margin). For UC-03 through UC-06, the API rebuilds
 the canonical payload from request fields, compares it with the submitted payload,
@@ -212,9 +217,10 @@ and verifies the `SHA256withECDSA` signature against the acting wallet before an
 mutation. Integrity checks therefore operate on field-bound, authenticated ledger
 transactions rather than arbitrary client hashes.
 
-Pre-existing seed admins (`alice/bob/charlie/omar`) use 130-char placeholder keys (`'04' + 'X'*128`) and are NOT decodable as DER. They are login-only test users. Any UC requiring signature verification must use a freshly registered user.
-For an operational admin with a real signing key, self-register an allowed role and
-have an existing admin promote that account through Manage Users.
+Azure seed identities are suspended placeholder rows used only by the sample ledger;
+they have no production credentials and cannot sign. Use freshly registered accounts
+for login and signature workflows. Bootstrap the first real administrator under
+database-owner control, then use Manage Users for later promotions.
 
 ## Design Deviations
 
@@ -222,7 +228,12 @@ These are intentional departures from the original sequence diagrams, recorded h
 
 ### UC-02: Authentication changed to username/password
 **Original design:** User logs in by providing their private key file; system derives public key and looks up the session.
-**Actual implementation:** User logs in with username + password (hashed with SHA-256, checked against `Users` table). Key pair is still generated at registration and the private key file is saved — but it is used for transaction signing, not for login.
+**Actual implementation:** User logs in with username + password. New passwords use
+standard BCrypt (new inputs are capped at 72 UTF-8 bytes); a successful legacy
+SHA-256 login upgrades the row to an adaptive BCrypt representation. Login/registration issue
+an opaque 256-bit Base64URL bearer token, store only its SHA-256 hash in
+`AuthenticationSession`, and expire it after 12 hours. The key pair is still generated
+at registration, but the private key is used locally for transaction signing, not login.
 **Reason:** Private-key-only login is unfamiliar UX and loses the session permanently if the file is lost. Username/password bridges the usability gap.
 
 ### Users table schema extended
@@ -239,13 +250,13 @@ All clients share one central SQL Server, so node-to-node sync (UC-07) and block
 
 | Convention | Value |
 |---|---|
-| Password hashing | SHA-256 via `java.security.MessageDigest`, lowercase 64-char hex |
+| Password hashing | Standard BCrypt for new values (maximum 72 UTF-8 bytes); successful legacy SHA-256 login upgrades to standard or versioned `{bcrypt-sha256}` adaptive storage; `VARCHAR(255)` |
 | Key pair algorithm | EC secp256r1 via `java.security.KeyPairGenerator` (NIST P-256) |
 | Public key storage | Hex-encoded X.509 DER, full-length 182 chars (`VARCHAR(200)`, 18-char margin) |
 | Private key delivery | One-time registration response; per-account AES-GCM files under `~/.alice/keys/` plus manual `.key` backup; never stored in DB/API |
 | API base URL | JVM `alice.api.baseUrl` > `ALICE_API_BASE_URL` > production Azure default |
 | Scene navigation | `App.loadScene("screen.fxml")` — static method, CSS auto-applied |
-| Session state | `AuthService.getCurrentUser()` — static field, cleared on logout |
+| Session state | API: hashed opaque token in `AuthenticationSession`, 12-hour expiry, live-user principal. Desktop: raw token/user only in process memory, cleared on `401`/logout |
 | DB connection | New desktop flows use `ApiClient` -> `alice-api`; `DBConnection.get()` remains for legacy DAO tests/direct fallback |
 | Run method | `.\mvnw javafx:run` only — direct IntelliJ run breaks JavaFX module path |
 
@@ -294,24 +305,23 @@ Notation:
 ### UC-02: Authenticate Session
 
 ```
-  User         SessionCtrl      DBSvc          CryptoSvc
-   │                │               │                │
-   ├─openApplication()─────────────►│               │
-   │◄─promptPrivateKeyInput()───────┤               │
-   │                │               │                │
-   ├─providePrivateKey(key)─────────►               │
-   │                ├─derivePublicKey(key)───────────►
-   │                │◄─derivedPublicKey──────────────┤
-   │                ├─validateKeyPair(key,pk)─────────►
-   │                │◄─isValid───────────────────────┤
-   │                │               │                │
-   ╔═[alt: isValid == true]══════════════════════════╗
-   ║  ├─«new» Wallet.create(key, derivedPK)          ║
-   ║  ├─«new» AuthenticationSession.create(w, ts)    ║
-   ║  │◄─accessGranted(dashboard)───────────────     ║
-   ╠═[else: isValid == false]════════════════════════╣
-   ║  │◄─authenticationError("Invalid Private Key")  ║
-   ╚═════════════════════════════════════════════════╝
+ User      LoginCtrl     Desktop Auth/ApiClient      API Auth/Session       Azure SQL
+  │            │                   │                         │                  │
+  ├─username,password─────────────►│                         │                  │
+  │            │                   ├─POST /api/auth/login────►                  │
+  │            │                   │                         ├─find ACTIVE user─►
+  │            │                   │                         │◄─user+hash────────┤
+  │            │                   │                         ├─verify BCrypt     │
+  │            │                   │                         │  or legacy SHA-256│
+  │            │                   │                         ├─upgrade legacy────►
+  │            │                   │                         ├─store token hash──►
+  │            │                   │◄─user,token,expiresAt───┤                  │
+  │            │                   ├─cache token in memory   │                  │
+  │◄─role dashboard───────────────┤                         │                  │
+  │            │                   │                         │                  │
+  │            │ protected call    ├─Authorization: Bearer──►                  │
+  │            │                   │                         ├─hash+resolve/live user
+  │            │                   │                         │◄─SessionPrincipal─┤
 ```
 
 ---
@@ -710,11 +720,11 @@ Notes: NetSvc calls [Peer Nodes] for ping/height/download. Block.computeHash() c
 
 ```
   ┌───────────────────────────────┐      ┌──────────────────────────────┐
-  │ Wallet                        │◇─────│ AuthenticationSession        │
+  │ Wallet                        │      │ AuthenticationSession        │
   ├───────────────────────────────┤      ├──────────────────────────────┤
-  │ - privateKey: String          │      │ - wallet: Wallet             │
-  │ - publicKey: String           │      │ - loginTimestamp: long       │
-  │ - isBackedUp: boolean         │      │ - isActive: boolean          │
+  │ - privateKey: String          │      │ - sessionId: UUID            │
+  │ - publicKey: String           │      │ - publicKey: String          │
+  │ - isBackedUp: boolean         │      │ - tokenHash: String          │
   ├───────────────────────────────┤      └──────────────────────────────┘
   │ + setBackedUp(boolean)        │
   │ + getPublicKey(): String      │      ┌──────────────────────────────┐
@@ -749,7 +759,11 @@ Notes: NetSvc calls [Peer Nodes] for ping/height/download. Block.computeHash() c
   └───────────────────────────────┘
 ```
 
-Loaded by `SessionController` at login. Stored in `AuthenticationSession` for the duration of the session. All controllers read `session.getRole()` to gate operations.
+The class sketch above is conceptual; current API sessions are persisted in the
+`AuthenticationSession` table and exposed to controllers as `SessionPrincipal`.
+Spring Security resolves each bearer token against an unexpired active session joined
+to the live `Users` row. Desktop controllers use cached user metadata for display,
+but API authorization never trusts that client copy.
 
 ---
 

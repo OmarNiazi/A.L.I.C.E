@@ -55,7 +55,28 @@
     </dependencies>
 
     <build>
+        <finalName>alice-desktop</finalName>
         <plugins>
+            <!-- Collect runtime jars for the non-modular jpackage input directory. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.6.1</version>
+                <executions>
+                    <execution>
+                        <id>copy-jpackage-runtime-dependencies</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>copy-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <includeScope>runtime</includeScope>
+                            <outputDirectory>${project.build.directory}/jpackage-input</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
             <!-- Force test JVM to UTF-8 - overrides JAVA_TOOL_OPTIONS file.encoding=IBM437 -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

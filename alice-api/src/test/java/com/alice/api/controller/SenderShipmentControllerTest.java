@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static com.alice.api.controller.TestSessionPrincipals.principal;
 
 @Tag("unit")
 class SenderShipmentControllerTest {
@@ -49,7 +50,7 @@ class SenderShipmentControllerTest {
 
     @Test
     void getShipments_moreThanDashboardLimit_returnsAllRows() {
-        ResponseEntity<?> res = controller.getShipments("sender-pk");
+        ResponseEntity<?> res = controller.getShipments(principal("sender-pk"));
         assertEquals(HttpStatus.OK, res.getStatusCode());
         assertSame(shipments, res.getBody());
         assertEquals(12, ((List<?>) res.getBody()).size());
@@ -57,14 +58,14 @@ class SenderShipmentControllerTest {
 
     @Test
     void getShipments_senderPK_forwardsToDao() {
-        controller.getShipments("specific-sender-pk");
+        controller.getShipments(principal("specific-sender-pk"));
         assertEquals("specific-sender-pk", capturedCallerPK);
     }
 
     @Test
     void getShipments_unknownCaller_returns403() {
         simulateForbidden = true;
-        ResponseEntity<?> res = controller.getShipments("unknown-pk");
+        ResponseEntity<?> res = controller.getShipments(principal("unknown-pk"));
         assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("not recognised"));
     }
@@ -72,7 +73,7 @@ class SenderShipmentControllerTest {
     @Test
     void getShipments_databaseFailure_returns500WithDetails() {
         simulateSqlException = true;
-        ResponseEntity<?> res = controller.getShipments("sender-pk");
+        ResponseEntity<?> res = controller.getShipments(principal("sender-pk"));
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
         assertTrue(res.getBody().toString().contains("Simulated connection failure"));
     }

@@ -11,16 +11,20 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Thin HTTP client for the alice-api REST API.
  *
  * Set {@code -Dalice.api.baseUrl=http://localhost:8080} or the
  * {@code ALICE_API_BASE_URL} environment variable to use a local API.
- * All methods are stateless - session state (currentUser) is managed by AuthService.
+ * User and signing-key state is managed by AuthService. The short-lived bearer
+ * credential is held only in {@link BearerTokenStore} so every ApiClient instance
+ * created by an FXML controller shares the same authenticated API session.
  */
 public class ApiClient {
 
@@ -100,18 +104,11 @@ public class ApiClient {
      */
     public LoginResult login(String username, String password) throws IOException {
         record Payload(String username, String password) {}
-        HttpResponse<String> res = post("/api/auth/login", GSON.toJson(new Payload(username, password)));
+        HttpResponse<String> res = postPublic(
+            "/api/auth/login", GSON.toJson(new Payload(username, password)));
 
         return switch (res.statusCode()) {
-            case 200 -> {
-                JsonObject j = GSON.fromJson(res.body(), JsonObject.class);
-                yield new LoginResult(
-                    j.get("publicKey").getAsString(),
-                    j.get("username").getAsString(),
-                    j.get("friendlyName").getAsString(),
-                    j.get("role").getAsString()
-                );
-            }
+            case 200 -> parseLoginResult(res.body());
             case 401 -> null;
             default  -> throw new IOException(
                 "Login failed (" + res.statusCode() + "): " + res.body());
@@ -121,7 +118,8 @@ public class ApiClient {
     // -- Register ---------------------------------------------------------------
 
     /**
-     * Registers a new user. Key-pair generation and password hashing happen server-side.
+     * Registers a new user. Key-pair generation and adaptive password hashing
+     * happen server-side; the desktop never hashes or stores the password.
      *
      * @return {@link RegisterResult} on success (includes the one-time private key)
      * @throws IllegalArgumentException on 400 (username already taken)
@@ -130,30 +128,62 @@ public class ApiClient {
     public RegisterResult register(String username, String password,
                                    String friendlyName, String role) throws IOException {
         record Payload(String username, String password, String friendlyName, String role) {}
-        HttpResponse<String> res = post("/api/auth/register",
+        HttpResponse<String> res = postPublic("/api/auth/register",
             GSON.toJson(new Payload(username, password, friendlyName, role)));
 
         return switch (res.statusCode()) {
-            case 200 -> {
-                JsonObject j = GSON.fromJson(res.body(), JsonObject.class);
-                JsonObject u = j.getAsJsonObject("user");
-                yield new RegisterResult(
-                    u.get("publicKey").getAsString(),
-                    u.get("username").getAsString(),
-                    u.get("friendlyName").getAsString(),
-                    u.get("role").getAsString(),
-                    j.get("privateKey").getAsString()
-                );
-            }
+            case 200 -> parseRegisterResult(res.body());
             case 400 -> throw new IllegalArgumentException(res.body().strip());
             default  -> throw new IOException(
                 "Registration failed (" + res.statusCode() + "): " + res.body());
         };
     }
 
+    private LoginResult parseLoginResult(String body) throws IOException {
+        try {
+            JsonObject response = GSON.fromJson(body, JsonObject.class);
+            // Accept the former flat user shape during a rolling API deployment,
+            // but require the new bearer fields before treating login as successful.
+            JsonObject user = response.has("user")
+                ? response.getAsJsonObject("user")
+                : response;
+            return new LoginResult(
+                user.get("publicKey").getAsString(),
+                user.get("username").getAsString(),
+                user.get("friendlyName").getAsString(),
+                user.get("role").getAsString(),
+                response.get("accessToken").getAsString(),
+                response.get("expiresAt").getAsLong()
+            );
+        } catch (RuntimeException error) {
+            throw new IOException(
+                "Login response is missing required user or bearer-token fields", error);
+        }
+    }
+
+    private RegisterResult parseRegisterResult(String body) throws IOException {
+        try {
+            JsonObject response = GSON.fromJson(body, JsonObject.class);
+            JsonObject user = response.getAsJsonObject("user");
+            return new RegisterResult(
+                user.get("publicKey").getAsString(),
+                user.get("username").getAsString(),
+                user.get("friendlyName").getAsString(),
+                user.get("role").getAsString(),
+                response.get("privateKey").getAsString(),
+                response.get("accessToken").getAsString(),
+                response.get("expiresAt").getAsLong()
+            );
+        } catch (RuntimeException error) {
+            throw new IOException(
+                "Registration response is missing required user, key, or bearer-token fields",
+                error);
+        }
+    }
+
     // -- HTTP helpers -----------------------------------------------------------
 
-    private HttpResponse<String> post(String path, String jsonBody) throws IOException {
+    private HttpResponse<String> postPublic(String path, String jsonBody) throws IOException {
         HttpRequest request = HttpRequest.newBuilder()
             .uri(URI.create(baseUrl + path))
             .header("Content-Type", "application/json")
@@ -161,41 +191,94 @@ public class ApiClient {
             // 60s allows for Azure SQL auto-pause resume (~30-60s on first connection)
             .timeout(Duration.ofSeconds(60))
             .build();
-        try {
-            return http().send(request, HttpResponse.BodyHandlers.ofString());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("HTTP request interrupted", e);
-        }
+        return send(request, null);
     }
 
-    private HttpResponse<String> get(String path) throws IOException {
+    private HttpResponse<String> getProtected(String path) throws IOException {
+        BearerTokenStore.TokenState token = requireUsableToken();
         HttpRequest request = HttpRequest.newBuilder()
             .uri(URI.create(baseUrl + path))
+            .header("Authorization", "Bearer " + token.accessToken())
             .GET()
             .timeout(Duration.ofSeconds(60))
             .build();
-        try {
-            return http().send(request, HttpResponse.BodyHandlers.ofString());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("HTTP request interrupted", e);
-        }
+        return send(request, token.accessToken());
     }
 
-    private HttpResponse<String> patch(String path, String jsonBody) throws IOException {
+    private HttpResponse<String> postProtected(String path, String jsonBody) throws IOException {
+        BearerTokenStore.TokenState token = requireUsableToken();
         HttpRequest request = HttpRequest.newBuilder()
             .uri(URI.create(baseUrl + path))
+            .header("Authorization", "Bearer " + token.accessToken())
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+            .timeout(Duration.ofSeconds(60))
+            .build();
+        return send(request, token.accessToken());
+    }
+
+    private HttpResponse<String> patchProtected(String path, String jsonBody) throws IOException {
+        BearerTokenStore.TokenState token = requireUsableToken();
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(baseUrl + path))
+            .header("Authorization", "Bearer " + token.accessToken())
             .header("Content-Type", "application/json")
             .method("PATCH", HttpRequest.BodyPublishers.ofString(jsonBody))
             .timeout(Duration.ofSeconds(60))
             .build();
+        return send(request, token.accessToken());
+    }
+
+    private HttpResponse<String> send(HttpRequest request, String authenticatedToken)
+            throws IOException {
         try {
-            return http().send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response =
+                http().send(request, HttpResponse.BodyHandlers.ofString());
+            if (authenticatedToken != null && response.statusCode() == 401) {
+                if (BearerTokenStore.clearIfCurrent(authenticatedToken)) {
+                    BearerTokenStore.notifySessionExpired();
+                }
+                throw new SessionExpiredException(401, response.body());
+            }
+            return response;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("HTTP request interrupted", e);
         }
+    }
+
+    private BearerTokenStore.TokenState requireUsableToken()
+            throws SessionExpiredException {
+        BearerTokenStore.TokenState token = BearerTokenStore.snapshot();
+        if (token == null) {
+            throw new SessionExpiredException(401, "No authenticated API session.");
+        }
+        if (token.expiresAtEpochSeconds() <= Instant.now().getEpochSecond()) {
+            if (BearerTokenStore.clearIfCurrent(token.accessToken())) {
+                BearerTokenStore.notifySessionExpired();
+            }
+            throw new SessionExpiredException(401, "The API session has expired.");
+        }
+        return token;
+    }
+
+    /**
+     * Asks the API to revoke the current bearer session without delaying local logout.
+     * The caller should clear local state immediately after this method returns.
+     */
+    public CompletableFuture<Void> logoutAsync() {
+        BearerTokenStore.TokenState token = BearerTokenStore.snapshot();
+        if (token == null) {
+            return CompletableFuture.completedFuture(null);
+        }
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(baseUrl + "/api/auth/logout"))
+            .header("Authorization", "Bearer " + token.accessToken())
+            .POST(HttpRequest.BodyPublishers.noBody())
+            .timeout(Duration.ofSeconds(15))
+            .build();
+        return http().sendAsync(request, HttpResponse.BodyHandlers.discarding())
+            .handle((ignoredResponse, ignoredError) -> null);
     }
 
     private String encode(String value) {
@@ -205,11 +288,13 @@ public class ApiClient {
     // -- Result types -----------------------------------------------------------
 
     public record LoginResult(String publicKey, String username,
-                              String friendlyName, String role) {}
+                              String friendlyName, String role,
+                              String accessToken, long expiresAt) {}
 
     public record RegisterResult(String publicKey, String username,
                                  String friendlyName, String role,
-                                 String privateKey) {}
+                                 String privateKey, String accessToken,
+                                 long expiresAt) {}
 
     public record AssetStatusResult(
         String assetId,
@@ -365,8 +450,8 @@ public class ApiClient {
         List<ReceiverPackageRowResult> recentPackages
     ) {}
 
-    public AdminDashboardResult getAdminDashboard(String callerPK) throws IOException {
-        HttpResponse<String> res = get("/api/admin/dashboard?callerPK=" + encode(callerPK));
+    public AdminDashboardResult getAdminDashboard() throws IOException {
+        HttpResponse<String> res = getProtected("/api/admin/dashboard");
         return switch (res.statusCode()) {
             case 200 -> GSON.fromJson(res.body(), AdminDashboardResult.class);
             case 403 -> throw new IOException("Access denied: " + res.body());
@@ -375,8 +460,8 @@ public class ApiClient {
         };
     }
 
-    public SenderDashboardResult getSenderDashboard(String callerPK) throws IOException {
-        HttpResponse<String> res = get("/api/sender/dashboard?callerPK=" + encode(callerPK));
+    public SenderDashboardResult getSenderDashboard() throws IOException {
+        HttpResponse<String> res = getProtected("/api/sender/dashboard");
         return switch (res.statusCode()) {
             case 200 -> GSON.fromJson(res.body(), SenderDashboardResult.class);
             case 403 -> throw new IOException("Access denied: " + res.body());
@@ -385,8 +470,8 @@ public class ApiClient {
         };
     }
 
-    public List<SenderShipmentRowResult> getSenderShipments(String callerPK) throws IOException {
-        HttpResponse<String> res = get("/api/sender/shipments?callerPK=" + encode(callerPK));
+    public List<SenderShipmentRowResult> getSenderShipments() throws IOException {
+        HttpResponse<String> res = getProtected("/api/sender/shipments");
         return switch (res.statusCode()) {
             case 200 -> Arrays.asList(GSON.fromJson(res.body(), SenderShipmentRowResult[].class));
             case 403 -> throw new IOException("Access denied: " + res.body());
@@ -395,8 +480,8 @@ public class ApiClient {
         };
     }
 
-    public CourierDashboardResult getCourierDashboard(String callerPK) throws IOException {
-        HttpResponse<String> res = get("/api/courier/dashboard?callerPK=" + encode(callerPK));
+    public CourierDashboardResult getCourierDashboard() throws IOException {
+        HttpResponse<String> res = getProtected("/api/courier/dashboard");
         return switch (res.statusCode()) {
             case 200 -> GSON.fromJson(res.body(), CourierDashboardResult.class);
             case 403 -> throw new IOException("Access denied: " + res.body());
@@ -405,8 +490,8 @@ public class ApiClient {
         };
     }
 
-    public ReceiverDashboardResult getReceiverDashboard(String callerPK) throws IOException {
-        HttpResponse<String> res = get("/api/receiver/dashboard?callerPK=" + encode(callerPK));
+    public ReceiverDashboardResult getReceiverDashboard() throws IOException {
+        HttpResponse<String> res = getProtected("/api/receiver/dashboard");
         return switch (res.statusCode()) {
             case 200 -> GSON.fromJson(res.body(), ReceiverDashboardResult.class);
             case 403 -> throw new IOException("Access denied: " + res.body());
@@ -433,7 +518,7 @@ public class ApiClient {
             tx.formatPayload()
         );
 
-        HttpResponse<String> res = post("/api/shipments/initiate", GSON.toJson(p));
+        HttpResponse<String> res = postProtected("/api/shipments/initiate", GSON.toJson(p));
         if (res.statusCode() == 200) {
             return true;
         }
@@ -441,10 +526,10 @@ public class ApiClient {
     }
 
     /** UC-04 pre-transfer lookup for an eligible courier or administrator. */
-    public CustodyContextResult getCustodyContext(String assetId, String callerPK)
+    public CustodyContextResult getCustodyContext(String assetId)
             throws IOException {
-        HttpResponse<String> res = get("/api/shipments/custody/context/" + encode(assetId)
-            + "?callerPK=" + encode(callerPK));
+        HttpResponse<String> res = getProtected(
+            "/api/shipments/custody/context/" + encode(assetId));
         return switch (res.statusCode()) {
             case 200 -> GSON.fromJson(res.body(), CustodyContextResult.class);
             case 404 -> null;
@@ -473,7 +558,8 @@ public class ApiClient {
             tx.formatPayload()
         );
 
-        HttpResponse<String> res = post("/api/shipments/custody/accept", GSON.toJson(p));
+        HttpResponse<String> res = postProtected(
+            "/api/shipments/custody/accept", GSON.toJson(p));
         if (res.statusCode() == 200) {
             return res.body();
         }
@@ -499,7 +585,8 @@ public class ApiClient {
             tx.formatPayload()
         );
 
-        HttpResponse<String> res = post("/api/shipments/damage/report", GSON.toJson(p));
+        HttpResponse<String> res = postProtected(
+            "/api/shipments/damage/report", GSON.toJson(p));
         if (res.statusCode() == 200) {
             return res.body();
         }
@@ -508,9 +595,9 @@ public class ApiClient {
 
     // -- UC-09: Get Asset Status ------------------------------------------------
 
-    public AssetStatusResult getAssetStatus(String assetId, String callerPK) throws IOException {
-        HttpResponse<String> res = get("/api/shipments/" + encode(assetId)
-            + "/status?callerPK=" + encode(callerPK));
+    public AssetStatusResult getAssetStatus(String assetId) throws IOException {
+        HttpResponse<String> res = getProtected(
+            "/api/shipments/" + encode(assetId) + "/status");
         return switch (res.statusCode()) {
             case 200  -> GSON.fromJson(res.body(), AssetStatusResult.class);
             case 404  -> null;
@@ -522,9 +609,9 @@ public class ApiClient {
 
     // -- UC-10: View Audit Trail ------------------------------------------------
 
-    public List<AuditEntryResult> getAssetTrail(String assetId, String callerPK) throws IOException {
-        HttpResponse<String> res = get("/api/shipments/" + encode(assetId)
-            + "/trail?callerPK=" + encode(callerPK));
+    public List<AuditEntryResult> getAssetTrail(String assetId) throws IOException {
+        HttpResponse<String> res = getProtected(
+            "/api/shipments/" + encode(assetId) + "/trail");
         return switch (res.statusCode()) {
             case 200  -> Arrays.asList(GSON.fromJson(res.body(), AuditEntryResult[].class));
             case 404  -> Collections.emptyList();
@@ -553,7 +640,8 @@ public class ApiClient {
             tx.formatPayload()
         );
 
-        HttpResponse<String> res = post("/api/shipments/delivery/confirm", GSON.toJson(p));
+        HttpResponse<String> res = postProtected(
+            "/api/shipments/delivery/confirm", GSON.toJson(p));
         if (res.statusCode() == 200) {
             return res.body();
         }
@@ -562,8 +650,8 @@ public class ApiClient {
 
     // -- UC-11: Run Integrity Check ---------------------------------------------
 
-    public IntegrityCheckResult runIntegrityCheck(String callerPK) throws IOException {
-        HttpResponse<String> res = post("/api/integrity/check?callerPK=" + encode(callerPK), "");
+    public IntegrityCheckResult runIntegrityCheck() throws IOException {
+        HttpResponse<String> res = postProtected("/api/integrity/check", "");
         return switch (res.statusCode()) {
             case 200  -> GSON.fromJson(res.body(), IntegrityCheckResult.class);
             case 403  -> throw new IOException("Access denied: " + res.body());
@@ -572,8 +660,8 @@ public class ApiClient {
         };
     }
 
-    public List<IntegrityHistoryResult> getIntegrityHistory(String callerPK) throws IOException {
-        HttpResponse<String> res = get("/api/integrity/history?callerPK=" + encode(callerPK));
+    public List<IntegrityHistoryResult> getIntegrityHistory() throws IOException {
+        HttpResponse<String> res = getProtected("/api/integrity/history");
         return switch (res.statusCode()) {
             case 200 -> Arrays.asList(GSON.fromJson(res.body(), IntegrityHistoryResult[].class));
             case 400 -> throw new IllegalArgumentException(res.body().strip());
@@ -585,9 +673,9 @@ public class ApiClient {
 
     // -- UC-12: Manage Users ----------------------------------------------------
 
-    public List<ManagedUserResult> listUsers(String callerPK) throws IOException {
+    public List<ManagedUserResult> listUsers() throws IOException {
         // Use public directory endpoint - available to all authenticated users
-        HttpResponse<String> res = get("/api/directory?callerPK=" + encode(callerPK));
+        HttpResponse<String> res = getProtected("/api/directory");
         return switch (res.statusCode()) {
             case 200 -> Arrays.asList(GSON.fromJson(res.body(), ManagedUserResult[].class));
             case 403 -> throw new IOException("Access denied: " + res.body());
@@ -596,9 +684,9 @@ public class ApiClient {
         };
     }
 
-    public void updateUserRole(String callerPK, String targetPublicKey, String role) throws IOException {
+    public void updateUserRole(String targetPublicKey, String role) throws IOException {
         record Payload(String targetPublicKey, String role) {}
-        HttpResponse<String> res = patch("/api/admin/users/role?callerPK=" + encode(callerPK),
+        HttpResponse<String> res = patchProtected("/api/admin/users/role",
             GSON.toJson(new Payload(targetPublicKey, role)));
         switch (res.statusCode()) {
             case 200 -> { return; }
@@ -610,10 +698,10 @@ public class ApiClient {
         }
     }
 
-    public void updateUserStatus(String callerPK, String targetPublicKey,
-                                 String accountStatus) throws IOException {
+    public void updateUserStatus(String targetPublicKey, String accountStatus)
+            throws IOException {
         record Payload(String targetPublicKey, String accountStatus) {}
-        HttpResponse<String> res = patch("/api/admin/users/status?callerPK=" + encode(callerPK),
+        HttpResponse<String> res = patchProtected("/api/admin/users/status",
             GSON.toJson(new Payload(targetPublicKey, accountStatus)));
         switch (res.statusCode()) {
             case 200 -> { return; }

@@ -9,7 +9,9 @@ db.name=ALICE_Database
 db.user=alice-admin
 db.password=REPLACE_WITH_PASSWORD
 db.encrypt=true
+db.trustServerCertificate=false
 #
 # Local fallback (swap these values):
 # db.host=localhost\\SQLEXPRESS
 # db.encrypt=false
+# db.trustServerCertificate=false
