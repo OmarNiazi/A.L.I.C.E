@@ -27,7 +27,7 @@ Get the newest desktop build from the [latest release](https://github.com/OmarNi
 
 | Platform | Downloads |
 |---|---|
-| Windows | MSI installer (EXE fallback) and portable ZIP |
+| Windows | `ALICE-Setup-<version>.exe` installation wizard and portable ZIP |
 | macOS | DMG installer and portable app-image archive |
 | Linux | DEB installer and portable app-image archive |
 

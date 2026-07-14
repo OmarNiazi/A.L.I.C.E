@@ -78,7 +78,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes fakeroot
 
-      - name: Ensure WiX 3 is available for Windows installers
+      - name: Ensure WiX 3 is available for the Windows EXE installer
         if: matrix.platform == 'windows'
         shell: pwsh
         run: |

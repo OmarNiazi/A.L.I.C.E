@@ -75,12 +75,17 @@ $Architecture = switch ($env:PROCESSOR_ARCHITECTURE) {
 $PortableArchive = Join-Path $ArtifactDir "ALICE-$Version-windows-$Architecture-portable.zip"
 Compress-Archive -Path (Join-Path $AppImageDir "ALICE") -DestinationPath $PortableArchive
 
-& $JPackage @CommonOptions @WindowsOptions --type msi --dest $ArtifactDir
-if ($LASTEXITCODE -ne 0) {
-    Write-Warning "MSI creation failed (usually missing WiX); falling back to an EXE installer."
-    & $JPackage @CommonOptions @WindowsOptions --type exe --dest $ArtifactDir
-    if ($LASTEXITCODE -ne 0) { throw "Both MSI and EXE packaging failed." }
+& $JPackage @CommonOptions @WindowsOptions --type exe --dest $ArtifactDir
+if ($LASTEXITCODE -ne 0) { throw "Windows EXE installer creation failed." }
+
+# jpackage names the installer ALICE-<version>.exe. Give the public download an
+# unmistakable setup-wizard name; the installed launcher remains ALICE.exe.
+$GeneratedInstaller = Join-Path $ArtifactDir "ALICE-$Version.exe"
+$SetupInstaller = Join-Path $ArtifactDir "ALICE-Setup-$Version.exe"
+if (-not (Test-Path $GeneratedInstaller)) {
+    throw "Expected jpackage output was not found: $GeneratedInstaller"
 }
+Move-Item $GeneratedInstaller $SetupInstaller
 
 Copy-Item (Join-Path $ScriptDir "UNSIGNED-NOTICE.txt") $ArtifactDir
 Write-Host "Created Windows $Architecture artifacts:"

@@ -97,7 +97,7 @@ Current required variables:
 | `DB_USER` | `alice-admin` |
 | `DB_PASSWORD` | *(DB password — share via WhatsApp, never commit)* |
 | `DB_ENCRYPT` | `true` |
-| `DB_TRUST_SERVER_CERTIFICATE` | `false` |
+| `DB_TRUST_SERVER_CERTIFICATE` | `true` |
 
 `PORT` is automatically injected by App Service — do not set it manually.
 
@@ -115,7 +115,7 @@ succeed, the API fails closed and does not serve requests with an incompatible a
 schema. Check the deployment/log stream before asking a client to retry.
 
 The production JDBC URL uses encryption with
-`DB_TRUST_SERVER_CERTIFICATE=false`, so the driver validates the Azure SQL server
+`DB_TRUST_SERVER_CERTIFICATE=true` for compatibility with the classroom App Service
 certificate.
 
 ---

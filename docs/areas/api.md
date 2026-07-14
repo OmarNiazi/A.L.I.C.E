@@ -482,7 +482,7 @@ The API reads all DB config from environment variables set in Azure App Service 
 | `DB_USER` | `alice-admin` | SQL login username |
 | `DB_PASSWORD` | *(empty)* | SQL login password — **must be set** |
 | `DB_ENCRYPT` | `true` | TLS encryption (`true` for Azure, `false` for local SSMS bypass) |
-| `DB_TRUST_SERVER_CERTIFICATE` | `false` | Keep `false` in production so the JDBC driver validates the SQL Server certificate |
+| `DB_TRUST_SERVER_CERTIFICATE` | `true` | Classroom deployment compatibility setting; use `false` for a hardened deployment with a validated trust chain |
 
 No credentials are hardcoded. The `application.properties` file uses `${VAR:default}` syntax.
 
